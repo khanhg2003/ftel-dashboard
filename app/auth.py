@@ -106,7 +106,7 @@ class SessionUser(UserMixin):
 
     @property
     def duoc_di_thi_truong(self) -> bool:
-        """Mục Đi thị trường: BGĐ; trưởng phòng bán hàng DNG chỉ khi BGĐ bật công tắc mở (`app/thi_truong/quyen.py`)."""
+        """Mục Đi thị trường: BGĐ (không gồm tài khoản kỹ thuật); trưởng phòng bán hàng DNG chỉ khi BGĐ bật công tắc mở (`app/thi_truong/quyen.py`)."""
         from app.thi_truong import quyen
         return quyen.duoc_vao(self)
 

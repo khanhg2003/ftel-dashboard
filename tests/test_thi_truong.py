@@ -130,6 +130,17 @@ def test_chi_ap_dung_phong_ban_hang_dng_va_quyen_theo_cong_tac():
     assert quyen.duoc_vao(tp) and tp.duoc_di_thi_truong and not _tk("nvkd", [ds[0]]).duoc_di_thi_truong and not _tk("operator").duoc_di_thi_truong
 
 
+def test_tai_khoan_ky_thuat_khong_thay_muc_nay_ke_ca_khi_mo():
+    from app.auth import ADMIN_USERNAME
+    from app.thi_truong import quyen
+    kt = _tk("admin", ten=ADMIN_USERNAME)
+    for mo in (False, True):
+        if mo:
+            _bat()
+        assert not quyen.duoc_vao(kt) and not kt.duoc_di_thi_truong and quyen.phong_cua(kt) == [] and not quyen.la_bgd(kt)
+    assert _tk("admin", ten="bgd.thu").duoc_di_thi_truong
+
+
 def test_cai_dat_mac_dinh_tat_va_chan_gia_tri_vo_ly():
     from app.thi_truong import cai_dat
     assert cai_dat.doc()["mo"] is False and cai_dat.doc()["chan"] is False and cai_dat.doc()["ngay_do"] == 14

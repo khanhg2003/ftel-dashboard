@@ -1,6 +1,6 @@
 """Ai được dùng "Đi thị trường" và phòng nào áp dụng.
 
-- BGĐ (role admin): xem mọi phòng, duyệt ô đỏ, tạo chiến dịch, chỉnh cài đặt.
+- BGĐ (role admin, KHÔNG gồm tài khoản kỹ thuật `ADMIN_USERNAME`, CEO yêu cầu ẩn 29/11/2026): xem mọi phòng, duyệt ô đỏ, tạo chiến dịch, chỉnh cài đặt.
 - Trưởng phòng (role phong) có phòng bán hàng DNG trong phạm vi: chỉ khi BGĐ bật "mở"; đăng ký và quản lý link cho phòng mình.
 - Sale không đăng nhập: dùng link cá nhân (`link.py`). Vai trò khác không vào.
 """
@@ -20,7 +20,7 @@ def phong_ap_dung() -> list[str]:
 
 
 def la_bgd(user) -> bool:
-    return getattr(user, "role", None) == "admin"
+    return getattr(user, "role", None) == "admin" and not getattr(user, "la_superadmin", False)
 
 
 def phong_cua(user) -> list[str]:
