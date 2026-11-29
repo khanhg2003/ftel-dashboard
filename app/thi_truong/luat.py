@@ -35,7 +35,7 @@ def _khu_theo_buoi(s, buoi_ids: list[int]) -> dict[int, list[dict]]:
 
 
 def lan_di(tu: date, den: date, ch: dict | None = None) -> list[dict]:
-    """Các lần ĐÃ ĐI thật trong [tu, den]: {buoi_id, ngay, phong, chien_dich, loai: "o"|"cc", o, lat, lon, ten}."""
+    """Các lần ĐÃ ĐI thật trong [tu, den]: {buoi_id, ngay, phong, chien_dich, loai: "o"|"cc", o, lat, lon, ten, phuong}. Ô ngoài khu đã đăng ký thì ten, phuong rỗng."""
     dam_bao_bang()
     ch = ch or cai_dat.doc()
     with session_scope() as s:
@@ -48,12 +48,12 @@ def lan_di(tu: date, den: date, ch: dict | None = None) -> list[dict]:
         khu = _khu_theo_buoi(s, sorted({r.buoi_id for r in dong}))
     ra = []
     for r in dong:
-        v = {"buoi_id": r.buoi_id, "ngay": r.ngay, "phong": r.phong_code, "chien_dich": r.chien_dich or "", "loai": "o", "o": r.o, "lat": None, "lon": None, "ten": ""}
+        v = {"buoi_id": r.buoi_id, "ngay": r.ngay, "phong": r.phong_code, "chien_dich": r.chien_dich or "", "loai": "o", "o": r.o, "lat": None, "lon": None, "ten": "", "phuong": ""}
         trong = [k for k in khu.get(r.buoi_id, []) if r.o in k["o"]]
         if trong and all(k["loai"] == "chung_cu" for k in trong):       # ô chỉ được đăng ký cho một toà nhà: tính là đã đi TOÀ đó
-            v.update(loai="cc", lat=trong[0]["lat"], lon=trong[0]["lon"], ten=trong[0]["ten"])
+            v.update(loai="cc", lat=trong[0]["lat"], lon=trong[0]["lon"], ten=trong[0]["ten"], phuong=trong[0]["phuong"])
         elif trong:
-            v["ten"] = trong[0]["ten"]
+            v.update(ten=trong[0]["ten"], phuong=trong[0]["phuong"])
         ra.append(v)
     return ra
 

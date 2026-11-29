@@ -1,4 +1,4 @@
-"""Ba tab còn lại của trang "Đi thị trường": Theo dõi (bản đồ + bảng sale + đo đi trùng), Link cho sale, Cài đặt (BGĐ). Trưởng phòng chỉ xem chi tiết sale phòng mình."""
+"""Ba tab của trang "Đi thị trường" (tab Điểm phường ở `thitruong_diem.py`): Theo dõi (bản đồ + bảng sale + đo đi trùng), Link cho sale, Cài đặt (BGĐ). Trưởng phòng chỉ xem chi tiết sale phòng mình."""
 from __future__ import annotations
 
 import os
@@ -117,7 +117,7 @@ def du_lieu_theo_doi(ngay: str, pham_vi: str) -> tuple:
 # ------------------------------------------------------------------ callback
 def cb_tab(tab):
     an = {"display": "none"}
-    return ({} if tab == "dk" else an), ({} if tab == "dk" else an), ({} if tab == "td" else an), ({} if tab == "link" else an), ({} if tab == "cd" else an)
+    return tuple({} if tab == t else an for t in ("dk", "dk", "td", "dp", "link", "cd"))
 
 
 def cb_theo_doi(tab, ngay, pham_vi, _n):
@@ -160,7 +160,7 @@ def cb_luu_cai_dat(n, bat, gia_tri, ids):
 
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
-    cb(Output("dtt-vung-dk", "style"), Output("dtt-vung-ds", "style"), Output("dtt-vung-td", "style"), Output("dtt-vung-link", "style"), Output("dtt-vung-cd", "style"), Input("dtt-tab", "value"))(cb_tab)
+    cb(Output("dtt-vung-dk", "style"), Output("dtt-vung-ds", "style"), Output("dtt-vung-td", "style"), Output("dtt-vung-dp", "style"), Output("dtt-vung-link", "style"), Output("dtt-vung-cd", "style"), Input("dtt-tab", "value"))(cb_tab)
     cb(Output("dtt-td-kpi", "children"), Output("dtt-td-chu", "children"), Output("dtt-td-bd", "data"), Output("dtt-td-bang", "rowData"),
        Input("dtt-tab", "value"), Input("dtt-td-ngay", "date"), Input("dtt-td-pham-vi", "value"), Input("dtt-td-moi", "n_clicks"))(cb_theo_doi)
     cb(Output("dtt-link-ds", "children"), Input("dtt-tab", "value"), Input("dtt-link-phong", "value"), Input("dtt-link-moi", "data"))(cb_link)

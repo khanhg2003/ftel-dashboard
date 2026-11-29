@@ -71,9 +71,10 @@ def _form_dang_ky(ch: dict) -> html.Div:
 
 
 def layout():
+    from app.ui.pages import thitruong_diem
     from app.ui.pages import thitruong_theo_doi as td
     ch = cai_dat.doc()
-    tab = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("link", "Link cho sale")] + ([("cd", "Cài đặt")] if quyen.la_bgd(current_user) else [])
+    tab = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("dp", "Điểm phường"), ("link", "Link cho sale")] + ([("cd", "Cài đặt")] if quyen.la_bgd(current_user) else [])
     return html.Div([
         dcc.Store(id="dtt-chon", data={"o": [], "diem": None}), dcc.Store(id="dtt-khu", data=[]), dcc.Store(id="dtt-bd"), dcc.Store(id="dtt-moi", data=0), dcc.Store(id="dtt-ve1"),
         html.Div(_che_do(ch), id="dtt-che-do"),
@@ -83,6 +84,7 @@ def layout():
                  id="dtt-vung-dk", className="dtt-hai-cot"),
         html.Div(card(html.Div(id="dtt-ds-buoi"), title="Các buổi trong ngày đã chọn", desc="Gồm buổi của mọi phòng DNG, để biết khu nào đã có đội giữ."), id="dtt-vung-ds"),
         *td.vung(ch),
+        *thitruong_diem.vung(),
     ], className="dtt-trang")
 
 
@@ -232,3 +234,5 @@ def register(app):
                         Input("dtt-bd", "data"), Input("dtt-chon", "data"), Input("dtt-loai", "value"), Input("dtt-tab", "value"))
     from app.ui.pages import thitruong_theo_doi as td
     td.register(app)
+    from app.ui.pages import thitruong_diem
+    thitruong_diem.register(app)

@@ -2290,3 +2290,6 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 @media (max-width: 900px) { .dtt-link-dong { grid-template-columns: auto auto 1fr; } .dtt-link-ten, .dtt-link-o { grid-column: 1 / -1; } .dtt-link-dong > :last-child { justify-self: start; } }
 .dtt-chep { cursor: pointer; font-size: 18px; color: var(--fpt-blue, #0072BC); }
 .dtt-luoi-so { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 12px 0; }
+.dtt-dp-moc { margin-bottom: 8px; }
+.dtt-dp-khoi h4 { margin: 12px 0 4px; font-size: 14px; }
+.dtt-dp-khoi p { margin: 2px 0; font-size: 14px; line-height: 1.5; }
