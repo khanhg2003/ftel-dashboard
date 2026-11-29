@@ -102,6 +102,9 @@ from app.api_ban_tin import bp as _api_ban_tin  # noqa: E402
 from app.api_zalo_gia import bp as _api_zalo_gia  # noqa: E402
 from app.api_lead import bp as _api_lead  # noqa: E402
 from app.api_thuyet_trinh import bp as _api_thuyet_trinh  # noqa: E402
+from app.api_thi_truong import bp as _api_thi_truong  # noqa: E402
+
+server.register_blueprint(_api_thi_truong)
 
 server.register_blueprint(_api_thuyet_trinh)
 server.register_blueprint(_api_ads)
@@ -122,6 +125,8 @@ def _bat_buoc_dang_nhap():
     if path.startswith("/api/zalo-gia/"):     # bot Zalo Tra cứu giá: xác thực bằng khoá webhook (app/api_zalo_gia.py)
         return None
     if path.startswith("/api/lead/"):         # cron cảnh báo SLA lead + webhook Messenger/Zalo nhận lead: tự xác thực (app/api_lead.py)
+        return None
+    if path.startswith(("/thi-truong/s", "/thi-truong/nen/", "/api/thi-truong/")):   # trang + đường ghi điểm của sale đi thị trường: xác thực bằng mã trong link cá nhân (app/api_thi_truong.py)
         return None
     if not current_user.is_authenticated:
         if path.startswith("/_dash"):
@@ -155,6 +160,7 @@ NAV = [
         ("/soanmail", "Soạn email", "mail", "soanmail"),
         ("/danhba", "Danh bạ", "book", "soanmail"),
         ("/giafpt", "Tra cứu giá", "tag", None),
+        ("/dithitruong", "Đi thị trường", "compare", "thitruong"),
     ]),
     ("Phòng & nhân sự", [
         ("/phong", "Báo cáo phòng", "table", "nhansu"),
@@ -237,6 +243,8 @@ def _sidebar(path: str, khoi_dang_xem: str = kh.KD):
             if quyen == "duoc_nap_dvkh" and not current_user.duoc_nap_dvkh:
                 continue
             if quyen == "nhapton" and not current_user.duoc_nhap_ton:
+                continue
+            if quyen == "thitruong" and not current_user.duoc_di_thi_truong:
                 continue
             if quyen == "baocaongay" and not current_user.duoc_bao_cao_ngay:
                 continue
@@ -467,6 +475,11 @@ def _router(path, search=None, store=None):
     if path == "/nhapton":
         from app.ui.pages import nhapton
         return nhapton.layout(), nhapton.topbar()
+    if path == "/dithitruong":
+        from app.ui.pages import thitruong
+        if not current_user.duoc_di_thi_truong:
+            return html.Div("Tài khoản này chưa được mở mục Đi thị trường."), _topbar_simple("Đi thị trường")
+        return thitruong.layout(), thitruong.topbar()
     if path == "/giafpt":
         from app.ui.pages import giafpt
         return giafpt.layout(), giafpt.topbar()
@@ -561,11 +574,11 @@ def _register_pages():
     from app.ui.pages import ads as ads_page
     from app.ui.pages import baocaongay, danhba, giafpt, nhapton, quantri_ban_tin, soanmail
     from app.ui.pages import dvkh as dvkh_page
-    from app.ui.pages import phongonline, thuyettrinh, trolydh
+    from app.ui.pages import phongonline, thitruong, thuyettrinh, trolydh
     from app.ui.pages import leads as leads_page
     for mod in (dvkh_page, tongquan, phong, phongonline, leads_page, phantich, tracking, sosanh, dienbien, hr_page, chatluong, upload, quantri,
                 settings_page, huongdan, taikhoan, tro_ly, ads_page, nhapton, baocaongay, ngan_nhan_su,
-                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, trolydh, thuyettrinh):
+                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, trolydh, thuyettrinh, thitruong):
         mod.register(app)
 
 

@@ -1,0 +1,104 @@
+"""Bảng của "Đi thị trường" (tiền tố `tt_`). Mọi mốc giờ lưu theo GIỜ VIỆT NAM (không múi giờ), vì quy tắc 14h / 16h / theo ngày đều tính theo giờ VN."""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from sqlalchemy import Boolean, Date, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base, engine
+
+
+class TtBuoi(Base):
+    """Một buổi đi thị trường của một đội (một phòng có thể có nhiều đội trong một ngày)."""
+    __tablename__ = "tt_buoi"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    phong_code: Mapped[str] = mapped_column(String(20), index=True)
+    chien_dich: Mapped[str] = mapped_column(String(80), default="")      # tên chiến dịch chi nhánh ("" = buổi thường); cùng chiến dịch không tính đi trùng nhau
+    tao_boi: Mapped[str] = mapped_column(String(60))
+    tao_luc: Mapped[datetime] = mapped_column(DateTime)
+    huy_luc: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    huy_boi: Mapped[str | None] = mapped_column(String(60), nullable=True)
+
+
+class TtKhu(Base):
+    """Một khu trong buổi: vài ô liền nhau (tuyến đường / cụm tổ) hoặc một chung cư (một điểm)."""
+    __tablename__ = "tt_khu"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    buoi_id: Mapped[int] = mapped_column(Integer, index=True)
+    ten: Mapped[str] = mapped_column(String(120))
+    phuong: Mapped[str] = mapped_column(String(80))                      # đúng chữ trong file Internet (cột Quận/Huyện) để sau này ghép số bán
+    loai: Mapped[str] = mapped_column(String(12))                        # khu | chung_cu
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)      # chỉ chung cư: vị trí toà nhà
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ly_do: Mapped[str | None] = mapped_column(String(300), nullable=True)       # lý do khi đăng ký ô vàng / đỏ
+    trang_thai: Mapped[str] = mapped_column(String(12), default="giu")   # giu | cho_duyet | tu_choi
+    duyet_boi: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    duyet_luc: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TtO(Base):
+    """Ô lưới thuộc một khu."""
+    __tablename__ = "tt_o"
+    __table_args__ = (UniqueConstraint("khu_id", "o", name="uq_tt_o"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    khu_id: Mapped[int] = mapped_column(Integer, index=True)
+    o: Mapped[str] = mapped_column(String(24), index=True)
+
+
+class TtThanhVien(Base):
+    """Sale được chọn đi trong buổi (mỗi người chỉ ở một buổi mỗi ngày)."""
+    __tablename__ = "tt_thanh_vien"
+    __table_args__ = (UniqueConstraint("buoi_id", "acc_norm", name="uq_tt_tv"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    buoi_id: Mapped[int] = mapped_column(Integer, index=True)
+    acc_norm: Mapped[str] = mapped_column(String(80), index=True)
+    ho_ten: Mapped[str] = mapped_column(String(120))
+
+
+class TtLink(Base):
+    """Link cá nhân của một sale. Mã trong link được TÍNH từ khoá bí mật của app (không lưu), gắn với điện thoại đầu tiên dùng nó; cấp link mới = tăng `phien`."""
+    __tablename__ = "tt_link"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    acc_norm: Mapped[str] = mapped_column(String(80), unique=True)
+    ho_ten: Mapped[str] = mapped_column(String(120))
+    phong_code: Mapped[str] = mapped_column(String(20), index=True)
+    phien: Mapped[int] = mapped_column(Integer, default=1)
+    may_bam: Mapped[str | None] = mapped_column(String(64), nullable=True)      # SHA-256 của mã thiết bị
+    may_luc: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    tao_boi: Mapped[str] = mapped_column(String(60))
+    tao_luc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TtDiem(Base):
+    """Một lượt sale bấm "Ghi điểm". Sau 6 tháng toạ độ bị xoá (`lat`, `lon` = NULL), còn giữ ô và ngày."""
+    __tablename__ = "tt_diem"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ma_may: Mapped[str] = mapped_column(String(48), unique=True)         # mã do điện thoại sinh: gửi lại (mất mạng) không ghi trùng
+    buoi_id: Mapped[int] = mapped_column(Integer, index=True)
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    acc_norm: Mapped[str] = mapped_column(String(80), index=True)
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sai_so: Mapped[float | None] = mapped_column(Float, nullable=True)   # mét
+    o: Mapped[str] = mapped_column(String(24), index=True)
+    luc: Mapped[datetime] = mapped_column(DateTime, index=True)          # giờ bấm trên điện thoại (đổi ra giờ VN)
+    nhan_luc: Mapped[datetime] = mapped_column(DateTime)                 # giờ máy chủ nhận
+    hanh_dong: Mapped[str] = mapped_column(String(80), default="")       # sticker,gap_khach,tiem_nang,doi_thu
+    doi_thu: Mapped[str] = mapped_column(String(40), default="")
+    ghi_chu: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hop_le: Mapped[bool] = mapped_column(Boolean, default=True)
+    canh_bao: Mapped[str] = mapped_column(String(120), default="")
+
+
+_da_tao = False
+
+
+def dam_bao_bang() -> None:
+    """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
+    global _da_tao
+    if not _da_tao:
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem):
+            bang.__table__.create(engine, checkfirst=True)
+        _da_tao = True

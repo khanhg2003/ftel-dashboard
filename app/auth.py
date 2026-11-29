@@ -105,6 +105,12 @@ class SessionUser(UserMixin):
         return self.role == "admin" and not self.la_superadmin
 
     @property
+    def duoc_di_thi_truong(self) -> bool:
+        """Mục Đi thị trường: BGĐ; trưởng phòng bán hàng DNG chỉ khi BGĐ bật công tắc mở (`app/thi_truong/quyen.py`)."""
+        from app.thi_truong import quyen
+        return quyen.duoc_vao(self)
+
+    @property
     def duoc_xem_nhan_su(self) -> bool:
         return self.role in ROLE_XEM_NHAN_SU
 

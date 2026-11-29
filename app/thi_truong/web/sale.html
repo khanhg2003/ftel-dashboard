@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>Đi thị trường</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #F4F7FB; color: #17212E; }
+  header { background: #0F2742; color: #fff; padding: 12px 16px; }
+  header h1 { margin: 0; font-size: 18px; }
+  header div { font-size: 14px; color: #CFE0F2; }
+  main { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
+  .hop { background: #fff; border: 1px solid #DCE4EE; border-radius: 12px; padding: 12px; }
+  .canh { background: #FFF4E5; border-color: #F2C27B; }
+  .loi { background: #FBEAE8; border-color: #E7A9A2; color: #8E231B; }
+  #ban-do { height: 42vh; min-height: 240px; border-radius: 12px; border: 1px solid #DCE4EE; }
+  .khu { margin: 0; padding-left: 18px; }
+  .chon { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chon button { border: 1px solid #B9C8DA; background: #fff; border-radius: 999px; padding: 9px 14px; font: inherit; color: inherit; }
+  .chon button[aria-pressed="true"] { background: #0072BC; border-color: #0072BC; color: #fff; }
+  textarea { width: 100%; border: 1px solid #B9C8DA; border-radius: 8px; padding: 8px 10px; font: inherit; resize: vertical; }
+  #ghi { width: 100%; border: 0; border-radius: 12px; background: #F37021; color: #fff; font: 700 19px/1 system-ui, sans-serif; padding: 18px; }
+  #ghi:disabled { opacity: .6; }
+  .nho { font-size: 13px; color: #5B6B7D; }
+  .dem b { font-size: 20px; }
+  #tin { white-space: pre-line; }
+  #tin.tot { color: #04643A; }
+  #tin.xau { color: #A12B22; }
+</style>
+</head>
+<body>
+<header><h1>Đi thị trường</h1><div id="toi">Đang tải…</div></header>
+<main>
+  <div id="trong-app" class="hop canh" hidden>Bạn đang mở trong Zalo / Facebook. Hãy bấm ⋯ rồi chọn <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari) để lấy được vị trí và giữ đúng máy đã gắn.</div>
+  <div id="loi" class="hop loi" hidden></div>
+  <div id="noi-dung" hidden>
+    <div class="hop"><div id="khu"></div></div>
+    <div id="ban-do" style="margin-top:12px"></div>
+    <div class="nho" id="vi-tri" style="margin:6px 0 12px">Vị trí của bạn hiện trên bản đồ sau khi bấm Ghi điểm.</div>
+    <div class="hop">
+      <div style="margin-bottom:8px"><b>Bạn vừa làm gì ở đây?</b></div>
+      <div class="chon" id="viec"></div>
+      <div class="chon" id="doi-thu" style="margin-top:8px" hidden></div>
+      <textarea id="ghi-chu" rows="2" maxlength="200" placeholder="Ghi chú (không ghi tên, số điện thoại khách)" style="margin-top:10px"></textarea>
+    </div>
+    <div style="margin-top:12px"><button id="ghi" type="button">📍 Ghi điểm tại đây</button></div>
+    <div class="hop" style="margin-top:12px">
+      <div class="dem" id="dem"></div>
+      <div id="cho" class="nho"></div>
+      <div id="tin" role="status" aria-live="polite" style="margin-top:6px"></div>
+    </div>
+    <p class="nho">App chỉ lấy vị trí đúng lúc bạn bấm Ghi điểm, không theo dõi liên tục. Vị trí được lưu tối đa 6 tháng.</p>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/thi-truong/sale.js"></script>
+</body>
+</html>
