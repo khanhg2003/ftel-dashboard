@@ -2198,6 +2198,7 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .tt-bang th { text-align: left; background: #EEF3F9; color: var(--fpt-blue-900); padding: 8px 10px; border-bottom: 1px solid var(--border-strong); }
 .tt-bang td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .tt-chan { margin-top: 12px; font-size: 12px; color: var(--text-soft); }
+.tt-slide.tt-bo-sung .tt-so { background: #F37021; }
 .tt-tam { margin-top: 8px; font-size: 13px; color: #C2791B; }
 .tt-hoi-khung { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
 .tt-hoi-khung h3 { margin: 0 0 10px; font-size: 15px; }

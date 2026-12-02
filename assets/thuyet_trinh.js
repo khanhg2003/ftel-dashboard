@@ -1,7 +1,9 @@
 /* Thuyết trình AI (trang /thuyettrinh): đọc to slide bằng GIỌNG AI TIẾNG VIỆT (Gemini, máy chủ tạo từng câu, người nghe chọn giọng), hiện PHỤ ĐỀ từng câu cạnh hình con cáo, tự chuyển slide, nghe giọng nói để tạo bài / ra lệnh / đặt câu hỏi.
    Nghe dùng Web Speech API của trình duyệt (miễn phí, âm thanh không gửi lên máy chủ: chỉ chữ đã nhận dạng được gửi đi như một yêu cầu hoặc câu hỏi gõ tay). Mọi nút là nút Dash; ở đây chỉ bấm hộ và đặt giá trị ô nhập. */
 (function () {
-  var TT = { phat: false, ma: 0, san: false, xong: 0, tong: 0, maChuan: 0, loiChuan: "", loiTatCa: [], daBd: false, ketThuc: false, moi: false, pause: false, coTamDung: false, cho: null, nghe: null, dangNghe: false };
+  /* traLoi: câu trả lời đang chờ slide bổ sung hiện ra; dangTraLoi: đang đọc câu trả lời; sauTraLoi: vừa đọc xong, bấm Tiếp tục thì sang slide kế; dauSan: đoạn giọng đầu đã có, bắt đầu được */
+  var TT = { phat: false, ma: 0, san: false, dauSan: false, xong: 0, tong: 0, maChuan: 0, loiChuan: "", loiTatCa: [], daBd: false, ketThuc: false, moi: false, pause: false, coTamDung: false, cho: null, nghe: null, dangNghe: false,
+    traLoi: null, dangTraLoi: false, sauTraLoi: false };
   var SO_CHU = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
 
   function el(id) { return document.getElementById(id); }
@@ -25,20 +27,23 @@
   function yeuCau(chu) { var e = el("tt-yc-hien"); if (e) e.textContent = chu ? "🗣 " + chu : ""; }
   function phuDe(chu) { var e = el("tt-phu-de-chu"); if (e) e.textContent = chu || ""; }
   function dangChuan() { return TT.tong > 0 && !TT.san && !TT.loiChuan; }
+  /* slide đã hiện nhưng máy chủ còn đang viết lời (máy chủ gắn lớp tt-cho-loi) */
+  function dangViet() { return !!document.querySelector("#tt-slide .tt-slide.tt-cho-loi"); }
   function veNut() {
-    var m = el("tt-mic"), f = el("tt-phu-de"), cho = dangChuan() && !TT.phat && !TT.daBd;
+    var m = el("tt-mic"), f = el("tt-phu-de"), viet = dangViet(), cho = (viet || (dangChuan() && !TT.dauSan)) && !TT.phat && !TT.daBd;
     var chu = TT.phat ? "⏸ Tạm dừng" : TT.daBd ? "▶ Tiếp tục" : TT.ketThuc ? "↻ Thuyết trình lại" : "▶ Bắt đầu thuyết trình";
     var b = el("tt-phat"), b2 = el("tt-phat2");
-    if (b) { b.textContent = cho ? "⏳ Đang chuẩn bị giọng " + TT.xong + "/" + TT.tong : chu; b.disabled = cho; b.classList.toggle("dang-noi", TT.phat); }
-    if (b2) { b2.textContent = cho ? "▶ Bắt đầu ngay" : chu; b2.classList.toggle("dang-noi", TT.phat); }
+    if (b) { b.textContent = !cho ? chu : viet ? "⏳ Fox đang viết lời…" : "⏳ Đang chuẩn bị giọng slide đầu…"; b.disabled = cho; b.classList.toggle("dang-noi", TT.phat); }
+    if (b2) { b2.textContent = !cho ? chu : viet ? "⏳ Đang viết lời…" : "▶ Bắt đầu ngay"; b2.disabled = cho && viet; b2.classList.toggle("dang-noi", TT.phat); }
     if (m) m.classList.toggle("dang-nghe", TT.dangNghe);
     if (f) f.classList.toggle("dang-noi", TT.phat);
   }
-  /* Thông báo trạng thái chuẩn bị giọng (chỉ khi chưa bắt đầu thuyết trình) */
+  /* Thông báo trạng thái chuẩn bị giọng (chỉ khi chưa bắt đầu thuyết trình, không chen ngang lúc đang trả lời) */
   function chipChuan() {
-    if (TT.phat || TT.daBd) return;
+    if (TT.phat || TT.daBd || TT.traLoi || TT.dangTraLoi) return;
     if (TT.loiChuan) { chip("Chưa chuẩn bị xong giọng đọc", "loi"); phuDe(TT.loiChuan + " Bấm Bắt đầu thuyết trình để thử lại."); return; }
-    if (dangChuan()) { chip("Em đang chuẩn bị giọng đọc cho cả bài: " + TT.xong + "/" + TT.tong, "nghi"); phuDe("Anh xem lướt các slide trong lúc chờ. Chuẩn bị xong em sẽ báo, rồi anh bấm Bắt đầu thuyết trình."); return; }
+    if (dangChuan() && !TT.dauSan) { chip("Em đang chuẩn bị giọng đọc cho slide đầu…", "nghi"); phuDe("Chuẩn bị xong slide đầu là anh bấm Bắt đầu được ngay."); return; }
+    if (dangChuan()) { chip("Bắt đầu được rồi. Em chuẩn bị tiếp giọng đọc: " + TT.xong + "/" + TT.tong, "dung"); phuDe("Anh bấm “Bắt đầu thuyết trình” luôn được, các slide sau em tạo trong lúc đọc."); return; }
     if (TT.tong > 0) { chip("Giọng đọc đã sẵn sàng", "dung"); phuDe("Đã chuẩn bị xong giọng đọc cho cả bài. Bấm “Bắt đầu thuyết trình” để nghe."); }
   }
 
@@ -114,22 +119,23 @@
     return ds;
   }
 
-  /* Tạo sẵn giọng đọc cho CẢ BÀI ngay khi bài hiện ra (mỗi slide thường một lần tạo duy nhất nên giọng đều hơn, và khi thuyết trình không phải chờ giữa các slide).
-     Làm tuần tự hai luồng để không vượt giới hạn của Google; lỗi thì dừng và báo, vẫn cho bấm Bắt đầu để thử lại. */
+  /* Tạo sẵn giọng đọc cho cả bài theo thứ tự slide ngay khi bài có lời (mỗi slide thường một lần tạo duy nhất nên giọng đều hơn). Có đoạn đầu là BẮT ĐẦU được, phần sau tạo trong lúc đọc.
+     Làm hai luồng để không vượt giới hạn của Google; lỗi thì dừng và báo, vẫn cho bấm Bắt đầu để thử lại. */
   function batDauChuanBi() {
     var ds = TT.loiTatCa || [], giong = giongDangDung(), hang = [], ma = ++TT.maChuan;
     ds.forEach(function (chu) { gomDoan(tachCau(chu)).forEach(function (d) { hang.push(d.chu); }); });
-    TT.xong = 0; TT.tong = hang.length; TT.san = hang.length === 0; TT.loiChuan = "";
+    TT.xong = 0; TT.tong = hang.length; TT.san = hang.length === 0; TT.dauSan = false; TT.loiChuan = "";
     veNut(); chipChuan();
     if (!hang.length) return;
     var k = 0;
     function chay() {
       if (ma !== TT.maChuan) return;
       if (k >= hang.length) return;
-      var chu = hang[k++];
+      var thu = k++, chu = hang[thu];
       layAm(chu, giong).then(function () {
         if (ma !== TT.maChuan) return;
         TT.xong++;
+        if (thu === 0) TT.dauSan = true;
         if (TT.xong >= TT.tong) { TT.san = true; }
         veNut(); chipChuan();
         chay();
@@ -152,7 +158,7 @@
     if (dep.length !== cau.length) dep = cau;
     function loi(e) {
       if (ma !== TT.ma) return;
-      TT.phat = false; TT.coTamDung = false; veNut();
+      TT.phat = false; TT.coTamDung = false; TT.dangTraLoi = false; veNut();
       var m = (e && e.message) || "lỗi";
       chip("Chưa đọc được bằng giọng " + giong, "loi"); phuDe(m); baoGiong("Chưa đọc được bằng giọng " + giong + ": " + m, "loi");
     }
@@ -166,7 +172,7 @@
       if (ma !== TT.ma) return;
       if (k >= ds.length) { if (xong) xong(); return; }
       var d = ds[k++], ke = k < ds.length ? ds[k].chu : (dsSau[0] && dsSau[0].chu);
-      phuDe(dep[d.tu]); chip("Em đang chuẩn bị giọng đọc…", "nghi");
+      phuDe(dep[d.tu]); chip(TT.dangTraLoi ? "Em đang tạo giọng trả lời…" : "Em đang chuẩn bị giọng đọc…", "nghi");
       var cho = setTimeout(function () { if (ma === TT.ma) phuDe("Đang chờ Gemini tạo giọng đọc (gói miễn phí chỉ được 3 lượt mỗi phút, có thể chờ tới 1 phút)…"); }, 25000);
       layAm(d.chu, giong).then(function (url) {
         clearTimeout(cho);
@@ -179,7 +185,7 @@
           a.ontimeupdate = function () { if (a.duration > 0) hienCau(d, a.currentTime / a.duration); };
           var p = a.play();
           if (p && p.catch) p.catch(function () { loi(new Error("trình duyệt chặn phát âm thanh, bấm Tiếp tục để thử lại.")); });
-          chip("Em đang thuyết trình…", "noi");
+          chip(TT.dangTraLoi ? "Em đang trả lời…" : "Em đang thuyết trình…", "noi");
           if (ke) layAm(ke, giong).catch(function () { /* lỗi sẽ báo khi tới đoạn đó */ });
         }
         if (TT.pause) TT.cho = chay; else chay();
@@ -220,11 +226,41 @@
     noi(loiHienTai(), xongSlide, loiHien(), s ? s.textContent : "");
   }
 
+  /* Câu trả lời cho câu hỏi: đọc to trên slide bổ sung rồi dừng; bấm Tiếp tục thì sang slide kế. */
+  function docTraLoi(chu, hien) {
+    TT.dangTraLoi = true; TT.phat = true; TT.daBd = true; TT.ketThuc = false; TT.sauTraLoi = false; veNut();
+    noi(chu, xongTraLoi, hien);
+  }
+  function xongTraLoi() {
+    TT.dangTraLoi = false; TT.phat = false; TT.daBd = true; TT.coTamDung = false; TT.sauTraLoi = true; veNut();
+    chip("Em trả lời xong. Anh hỏi tiếp, hoặc bấm Tiếp tục để sang slide kế.", "dung");
+  }
+  /* Bắt đầu một câu hỏi: dừng đọc, tạm ngưng tạo giọng nền (để giọng trả lời được tạo trước) và mở khoá phát âm thanh ngay trong lúc bấm. */
+  function batDauHoi(chu) {
+    dung(); TT.phat = false; TT.daBd = false; TT.ketThuc = false; TT.sauTraLoi = false; TT.traLoi = null; TT.dangTraLoi = false;
+    TT.maChuan++; TT.tong = 0; TT.xong = 0;
+    moKhoa(TT.am || (TT.am = new Audio()));
+    veNut(); yeuCau(chu); chip("Em đang tra số để trả lời…", "nghi"); phuDe("Tra xong em trả lời bằng giọng, kèm một slide bổ sung.");
+  }
+  function batDauBai(chu) {
+    dung(); TT.phat = false; TT.daBd = false; TT.ketThuc = false; TT.sauTraLoi = false; TT.traLoi = null; TT.dangTraLoi = false;
+    TT.moi = true; TT.maChuan++; TT.san = false; TT.dauSan = false; TT.tong = 0; TT.xong = 0; TT.loiChuan = ""; TT.loiTatCa = [];
+    veNut(); chip("Em đang dựng slide…", "nghi"); yeuCau(chu || "Báo cáo toàn bộ chi nhánh"); phuDe("Slide hiện sau vài giây, sau đó em viết lời thuyết trình.");
+  }
+  function boTraLoi() { TT.traLoi = null; TT.dangTraLoi = false; TT.sauTraLoi = false; }
+
   /* Nút Bắt đầu thuyết trình / Tạm dừng / Tiếp tục (bấm là mở khoá phát âm thanh của trình duyệt). */
   function phatHoacDung() {
     if (!coBai()) { bam("tt-tao"); return; }
+    if (dangViet()) { bao("Fox đang viết lời, chờ ít giây rồi bấm Bắt đầu."); return; }
     if (TT.phat) { tamDung(); return; }
     var a = TT.am || (TT.am = new Audio());
+    if (TT.sauTraLoi) {       /* vừa trả lời xong: sang slide kế và đọc tiếp */
+      var sau = el("tt-tiep");
+      TT.sauTraLoi = false; dung(); moKhoa(a);       /* dung() gỡ việc "đọc xong" của câu trả lời, nếu không đoạn im lặng mở khoá sẽ gọi lại nó */
+      if (sau && !sau.disabled) { TT.phat = true; TT.daBd = true; veNut(); bam("tt-tiep"); } else docSlideHienTai();
+      return;
+    }
     if (TT.daBd && TT.coTamDung) {
       TT.pause = false; TT.coTamDung = false; TT.phat = true; veNut(); chip("Em đang thuyết trình…", "noi");
       if (TT.cho) { var f = TT.cho; TT.cho = null; f(); }
@@ -261,16 +297,15 @@
   function xuLy(chu) {
     var l = phanTich(chu, coBai());
     if (l.lenh === "tao") taoTuYeuCau(l.chu);
-    else if (l.lenh === "slide") { if (TT.daBd) { dung(); TT.phat = true; veNut(); } datGiaTri("tt-nhay", l.so + ":" + Date.now()); }
+    else if (l.lenh === "slide") { boTraLoi(); if (TT.daBd) { dung(); TT.phat = true; veNut(); } datGiaTri("tt-nhay", l.so + ":" + Date.now()); }
     else if (l.lenh === "phat") { if (!TT.phat) phatHoacDung(); }
     else if (l.lenh === "dung") tamDung();
-    else if (l.lenh === "lai") docSlideHienTai();
-    else if (l.lenh === "tiep") { if (TT.daBd) { dung(); TT.phat = true; veNut(); } bam("tt-tiep"); }
-    else if (l.lenh === "lui") { if (TT.daBd) { dung(); TT.phat = true; veNut(); } bam("tt-lui"); }
+    else if (l.lenh === "lai") { boTraLoi(); docSlideHienTai(); }
+    else if (l.lenh === "tiep") { boTraLoi(); if (TT.daBd) { dung(); TT.phat = true; veNut(); } bam("tt-tiep"); }
+    else if (l.lenh === "lui") { boTraLoi(); if (TT.daBd) { dung(); TT.phat = true; veNut(); } bam("tt-lui"); }
     else {
-      dung(); TT.phat = false; TT.daBd = false; veNut(); yeuCau(l.chu); chip("Em đang trả lời…", "nghi");
       datGiaTri("tt-cau-hoi", l.chu);
-      setTimeout(function () { bam("tt-hoi"); }, 80);
+      setTimeout(function () { bam("tt-hoi"); }, 80);       /* bấm nút Hỏi sẽ gọi batDauHoi */
     }
   }
 
@@ -294,13 +329,9 @@
     if (!b || !b.id || b.id.indexOf("tt-") !== 0) return;
     if (b.id === "tt-phat" || b.id === "tt-phat2") phatHoacDung();
     else if (b.id === "tt-mic") nghe();
-    else if (b.id === "tt-tao") {
-      dung(); TT.phat = false; TT.daBd = false; TT.ketThuc = false; TT.moi = true; TT.maChuan++; TT.san = false; TT.tong = 0; TT.xong = 0; TT.loiChuan = ""; TT.loiTatCa = []; veNut(); chip("Em đang chuẩn bị bài thuyết trình…", "nghi");
-      var y = el("tt-yeu-cau"); yeuCau(y && y.value ? y.value : "Báo cáo toàn bộ chi nhánh");
-      phuDe("Đang dựng slide và viết lời thuyết trình, anh chờ khoảng nửa phút…");
-    }
-    else if (b.id === "tt-lui" || b.id === "tt-tiep") { if (e.isTrusted) dung(); }
-    else if (b.id === "tt-hoi") { dung(); TT.phat = false; TT.daBd = false; veNut(); var q = el("tt-cau-hoi"); if (q && q.value) yeuCau(q.value); chip("Em đang trả lời…", "nghi"); }
+    else if (b.id === "tt-tao") { var y = el("tt-yeu-cau"); batDauBai(y && y.value); }
+    else if (b.id === "tt-lui" || b.id === "tt-tiep") { if (e.isTrusted) { dung(); boTraLoi(); } }
+    else if (b.id === "tt-hoi") { var q = el("tt-cau-hoi"); if (q && q.value.trim()) batDauHoi(q.value); }
     else if (b.id === "tt-toan-man") { var k = el("tt-khung"); if (k && k.requestFullscreen) k.requestFullscreen(); }
   }, true);
 
@@ -311,6 +342,8 @@
     if (b.classList.contains("tt-gv-nghe")) ngheThu(ten, b); else datGiong(ten);
   });
   if (window.MutationObserver) new MutationObserver(function () {
+    var viet = document.querySelector("#tt-slide .tt-slide.tt-cho-loi:not([data-ve])");
+    if (viet) { viet.setAttribute("data-ve", "1"); veNut(); chip("Slide đã dựng xong. Em đang viết lời thuyết trình…", "nghi"); phuDe("Anh xem trước các slide trong lúc chờ."); }
     if (document.querySelector(".tt-gv:not([data-ve])")) {
       document.querySelectorAll(".tt-gv").forEach(function (g) { g.setAttribute("data-ve", "1"); });
       veGiong();
@@ -322,8 +355,8 @@
     if (!el("tt-khung")) return;
     var o = e.target && e.target.tagName;
     if (o === "INPUT" || o === "TEXTAREA" || o === "SELECT") {
-      if (e.key === "Enter" && e.target.id === "tt-cau-hoi") { dung(); TT.phat = false; TT.daBd = false; veNut(); if (e.target.value) yeuCau(e.target.value); chip("Em đang trả lời…", "nghi"); }
-      if (e.key === "Enter" && e.target.id === "tt-yeu-cau") { dung(); TT.phat = false; TT.daBd = false; TT.ketThuc = false; TT.moi = true; TT.maChuan++; TT.san = false; TT.tong = 0; TT.xong = 0; TT.loiChuan = ""; TT.loiTatCa = []; veNut(); chip("Em đang chuẩn bị bài thuyết trình…", "nghi"); yeuCau(e.target.value || "Báo cáo toàn bộ chi nhánh"); }
+      if (e.key === "Enter" && e.target.id === "tt-cau-hoi" && e.target.value.trim()) { var h = el("tt-hoi"); if (h && !h.disabled) batDauHoi(e.target.value); }
+      if (e.key === "Enter" && e.target.id === "tt-yeu-cau") batDauBai(e.target.value);
       return;
     }
     if (e.key === "ArrowRight") bam("tt-tiep");
@@ -346,18 +379,19 @@
       },
       noiSlide: function (chu) {
         veNut();
-        if (TT.phat && chu) { var s = el("tt-loi-sau"); chip("Em đang thuyết trình…", "noi"); noi(chu, xongSlide, loiHien(), s ? s.textContent : ""); }
+        if (TT.traLoi && chu) { TT.traLoi = null; docTraLoi(chu, loiHien()); }       /* slide bổ sung vừa hiện: đọc câu trả lời */
+        else if (TT.phat && chu) { var s = el("tt-loi-sau"); chip("Em đang thuyết trình…", "noi"); noi(chu, xongSlide, loiHien(), s ? s.textContent : ""); }
         else if (chu) {
           phuDe(loiHien());
           if (TT.moi) { TT.moi = false; if (TT.tong > 0) chipChuan(); else chip("Bài thuyết trình đã dựng xong. Đang chuẩn bị giọng đọc…", "nghi"); }
         }
         return window.dash_clientside.no_update;
       },
-      /* câu trả lời của AI về slide: đọc to rồi dừng ở đó (bấm "Phát" / nói "đọc tiếp" để nghe tiếp bài) */
+      /* câu trả lời của AI về slide: LUÔN đọc to. Có slide bổ sung thì chờ slide đó hiện ra rồi đọc (noiSlide); không có thì đọc ngay. */
       noiTraLoi: function (du_lieu) {
         if (du_lieu && du_lieu.text) {
-          TT.phat = false; veNut(); chip("Em đang trả lời…", "noi");
-          noi(du_lieu.text, function () { chip("Anh hỏi tiếp hoặc nói “đọc tiếp”.", "dung"); }, du_lieu.hien);
+          if (du_lieu.slide) { TT.traLoi = du_lieu; chip("Em đang tạo giọng trả lời…", "nghi"); }
+          else { docTraLoi(du_lieu.text, du_lieu.hien); if (TT.loiTatCa.length) batDauChuanBi(); }
         }
         return window.dash_clientside.no_update;
       }

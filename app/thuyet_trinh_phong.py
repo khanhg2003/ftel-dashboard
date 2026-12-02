@@ -74,23 +74,12 @@ def _nhip(c: dict, code: str, d: dict) -> dict:
     nay = [_num(hang_nay.loc[code].get(k, 0)) if code in hang_nay.index else 0 for k in ngays]
     truoc = [_num(hang_truoc.loc[code].get(k, 0)) if code in hang_truoc.index else 0 for k in ngays]
     can = None if pd.isna(db["can_moi_ngay"]) else float(db["can_moi_ngay"])
-    tb7 = round(sum(nay[-7:]) / len(nay[-7:]), 1) if nay else 0.0
-    tb7_truoc = round(sum(nay[-14:-7]) / 7, 1) if ngay >= 14 else None
-    xet = nay[:-1] if c["tam_tinh"] and len(nay) > 1 else nay
-    cao_d = max(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
-    thap_d = min(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
-    ngay_khong = sum(1 for v in xet if v == 0)
-    xu_huong = "" if tb7_truoc is None else (" Đang tăng nhịp." if tb7 > tb7_truoc * 1.05 else " Đang chậm nhịp." if tb7 < tb7_truoc * 0.95 else " Nhịp đi ngang.")
-    diem = [f"Bình quân cả tháng {_so(db['tb_ngay'], 1)} online mỗi ngày" + (f", cần {_so(can)} để kịp mục tiêu." if can is not None else "."),
-            f"7 ngày gần nhất bình quân {_so(tb7, 1)}/ngày" + (f", 7 ngày trước đó {_so(tb7_truoc, 1)}/ngày.{xu_huong}" if tb7_truoc is not None else "."),
-            (f"Ngày cao nhất: ngày {cao_d} ({xet[cao_d - 1]} online); thấp nhất: ngày {thap_d} ({xet[thap_d - 1]} online)." if xet else ""),
-            (f"Có {ngay_khong} ngày phòng không có online nào." if ngay_khong else "")]
-    su_that = _co(c, phong=ten, tb_ngay=round(float(db["tb_ngay"]), 1), can_moi_ngay=can, tb_7_ngay=tb7, tb_7_ngay_truoc=tb7_truoc, ngay_cao_nhat=cao_d, so_ngay_cao_nhat=xet[cao_d - 1] if xet else None,
-                  ngay_thap_nhat=thap_d, so_ngay_thap_nhat=xet[thap_d - 1] if xet else None, so_ngay_khong_co_online=ngay_khong, theo_ngay={str(k): v for k, v in zip(ngays, nay)})
-    loi = (f"Về nhịp của {ten}, bình quân cả tháng là {_so(db['tb_ngay'], 1)} online mỗi ngày" + (f", trong khi cần {_so(can)} mỗi ngày để kịp mục tiêu. " if can is not None else ". ")
-           + f"Bảy ngày gần nhất bình quân {_so(tb7, 1)} mỗi ngày" + (f", so với {_so(tb7_truoc, 1)} của bảy ngày trước đó.{xu_huong} " if tb7_truoc is not None else ". ")
-           + (f"Ngày cao nhất là ngày {cao_d} với {xet[cao_d - 1]} online, thấp nhất là ngày {thap_d} với {xet[thap_d - 1]} online." if xet else ""))
-    return _slide("nhip_phong", f"Nhịp online từng ngày · {ten}", [x for x in diem if x], su_that, loi, hinh=ve.nhip_theo_ngay(ngays, nay, truoc, can, f"Tháng {pm[5:7].lstrip('0')}"), phong_chinh={"ma": code, "ten": ten})
+    diem, so, loi = tt.y_nhip(nay, can, c["tam_tinh"])
+    ngay_khong = sum(1 for v in (nay[:-1] if c["tam_tinh"] and len(nay) > 1 else nay) if v == 0)
+    if ngay_khong:
+        diem.append(f"Có {ngay_khong} ngày phòng không có online nào.")
+    return _slide("nhip_phong", f"Nhịp online từng ngày · {ten}", diem, _co(c, phong=ten, so_ngay_khong_co_online=ngay_khong, **so), f"Về nhịp của {ten}. " + loi,
+                  hinh=ve.nhip_theo_ngay(ngays, nay, truoc, can, f"Tháng {pm[5:7].lstrip('0')}"), phong_chinh={"ma": code, "ten": ten})
 
 
 def _nhan_su(c: dict, code: str, d: dict) -> dict:
@@ -172,14 +161,13 @@ def _ket_luan(c: dict, code: str, d: dict) -> dict:
         loi.append(f"Chốt mục tiêu cả phòng {can} online mỗi ngày, chia bình quân {_so(moi, 1)} online mỗi người trong {c['con_lai']} ngày còn lại.")
         su.update(can_moi_ngay=can, moi_nguoi=moi, so_nguoi=n_nguoi)
     if len(giam):
-        ds, bu = ", ".join(str(x) for x in giam["ho_ten"].head(3)), int(-giam["chenh"].sum())
-        diem.append(f"Trưởng phòng kèm {len(giam)} người đang giảm, trước hết {ds}; nếu về mức cùng kỳ thì phòng thêm {_so(bu)} online.")
-        loi.append(f"Trưởng phòng kèm {len(giam)} người đang giảm, trước hết {ds}; nếu họ về mức cùng kỳ thì phòng thêm {bu} online.")
+        bu = int(-giam["chenh"].sum())
+        diem.append(f"Trưởng phòng kèm riêng nhóm đang giảm; lấy lại mức cùng kỳ thì phòng thêm {_so(bu)} online.")
+        loi.append(f"Trưởng phòng kèm riêng nhóm đang giảm; nếu họ lấy lại mức cùng kỳ thì phòng thêm {bu} online.")
         su.update(nguoi_giam=len(giam), bu_duoc=bu)
     if lau:
-        top = ", ".join(str(r.ho_ten) for r in ns.assign(l=pd.to_numeric(ns["ton_qua_7"], errors="coerce").fillna(0)).sort_values("l", ascending=False).head(3).itertuples() if r.l > 0)
-        diem.append(f"Xử lý dứt điểm {_so(lau)} hợp đồng tồn lâu" + (f", tập trung {top}." if top else "."))
-        loi.append(f"Xử lý dứt điểm {lau} hợp đồng tồn lâu" + (f", tập trung {top}." if top else "."))
+        diem.append("Xử lý dứt điểm hợp đồng tồn lâu, bắt đầu từ người đang giữ nhiều nhất.")
+        loi.append("Xử lý dứt điểm hợp đồng tồn lâu, bắt đầu từ người đang giữ nhiều nhất.")
         su.update(ton_lau=lau)
     for nhan, p, ch in (("V.VIP", tq["vvip_ty_le"], tong["vvip_ty_le"]), ("Camera", bnd._ty_le_camera(tq["online"], tq["camera"]), bnd._ty_le_camera(tong["online"], tong["camera"]))):
         if p is not None and ch is not None and float(ch) - float(p) >= bnd.CHENH_CHAT_LUONG:

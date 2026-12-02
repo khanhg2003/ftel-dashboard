@@ -181,41 +181,52 @@ def _cung_ky(c: dict) -> dict:
     giam = [(t, v) for t, v in zip(ten, chenh) if v < 0][:3]
     tang = [(t, v) for t, v in list(zip(ten, chenh))[::-1] if v > 0][:3]
     n_giam, n_tang = sum(1 for v in chenh if v < 0), sum(1 for v in chenh if v > 0)
-    tong = sum(chenh)
-    diem = [f"{n_tang} phòng tăng, {n_giam} phòng giảm so với cùng kỳ tháng trước; cộng các phòng bán hàng: {tong:+d} online.",
+    rui_ro = set(sl["phong"][sl["phong"]["danh_gia"] == du_bao.RUI_RO]["phong_code"])
+    kep = [str(r.phong) for r in d.itertuples() if r.phong_code in rui_ro and r.chenh < 0][:4]                 # vừa Rủi ro vừa giảm: ý mới so với slide dự báo
+    diem = [f"{n_tang} phòng tăng, {n_giam} phòng giảm so với cùng kỳ tháng trước.",
             ("Giảm nhiều nhất: " + ", ".join(f"{t} ({v:+d})" for t, v in giam) + ".") if giam else "Không phòng nào giảm.",
-            ("Tăng nhiều nhất: " + ", ".join(f"{t} ({v:+d})" for t, v in tang) + ".") if tang else "Không phòng nào tăng."]
-    su_that = _co(c, phong_tang=n_tang, phong_giam=n_giam, tong_chenh=tong, tong_chenh_tuyet_doi=abs(tong), giam_nhieu={t: v for t, v in giam}, tang_nhieu={t: v for t, v in tang},
+            ("Tăng nhiều nhất: " + ", ".join(f"{t} ({v:+d})" for t, v in tang) + ".") if tang else "Không phòng nào tăng.",
+            ("Vừa ở mức Rủi ro vừa giảm so cùng kỳ, nên xử lý trước: " + ", ".join(kep) + ".") if kep else ""]
+    su_that = _co(c, phong_tang=n_tang, phong_giam=n_giam, giam_nhieu={t: v for t, v in giam}, tang_nhieu={t: v for t, v in tang}, vua_rui_ro_vua_giam=kep,
                   chenh_phong={t: v for t, v in zip(ten, chenh)})
-    loi = (f"So với cùng kỳ tháng trước, có {n_tang} phòng tăng và {n_giam} phòng giảm, cộng lại các phòng bán hàng {_doi(tong)} online. "
+    loi = (f"So với cùng kỳ tháng trước, có {n_tang} phòng tăng và {n_giam} phòng giảm. "
            + (("Giảm nhiều nhất là " + ", ".join(f"{t} giảm {abs(v)}" for t, v in giam) + ". ") if giam else "")
-           + (("Tăng nhiều nhất là " + ", ".join(f"{t} tăng {v}" for t, v in tang) + ".") if tang else ""))
-    return _slide("cung_ky", "So với cùng kỳ tháng trước", diem, su_that, loi, hinh=ve.chenh_cung_ky(ten, chenh))
+           + (("Tăng nhiều nhất là " + ", ".join(f"{t} tăng {v}" for t, v in tang) + ". ") if tang else "")
+           + (("Đáng chú ý, " + ", ".join(kep) + " vừa ở mức rủi ro vừa giảm, nên xử lý trước.") if kep else ""))
+    return _slide("cung_ky", "So với cùng kỳ tháng trước", [x for x in diem if x], su_that, loi, hinh=ve.chenh_cung_ky(ten, chenh))
+
+
+def y_nhip(nay: list[int], can: float | None, tam_tinh: bool) -> tuple[list[str], dict, str]:
+    """(gạch đầu dòng, số cho `su_that`, lời mẫu) của slide nhịp ngày, dùng chung bài chi nhánh và bài phòng. Slide đầu đã nói bình quân cả tháng và số cần mỗi ngày
+    nên ở đây chỉ nói điều MỚI: 7 ngày gần nhất so 7 ngày trước, mấy ngày đạt vạch cần, ngày cao / thấp nhất."""
+    tb7 = round(sum(nay[-7:]) / len(nay[-7:]), 1) if nay else 0.0
+    tb7_truoc = round(sum(nay[-14:-7]) / 7, 1) if len(nay) >= 14 else None
+    xet = nay[:-1] if tam_tinh and len(nay) > 1 else nay                # ngày cuối còn tạm tính thì không coi là "ngày thấp nhất"
+    cao_d = max(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
+    thap_d = min(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
+    gan = xet[-7:]
+    dat = sum(1 for v in gan if v >= can) if can and gan else None
+    xu_huong = "" if tb7_truoc is None else (" Đang tăng nhịp." if tb7 > tb7_truoc * 1.05 else " Đang chậm nhịp." if tb7 < tb7_truoc * 0.95 else " Nhịp đi ngang.")
+    diem = [f"7 ngày gần nhất bình quân {_so(tb7, 1)} online/ngày" + (f", 7 ngày trước đó {_so(tb7_truoc, 1)}.{xu_huong}" if tb7_truoc is not None else "."),
+            (f"Trong {len(gan)} ngày gần nhất có {dat} ngày đạt vạch cần mỗi ngày (đường đứt)." if dat is not None else ""),
+            (f"Ngày cao nhất: ngày {cao_d} ({xet[cao_d - 1]} online); thấp nhất: ngày {thap_d} ({xet[thap_d - 1]} online)." if xet else "")]
+    so = {"tb_7_ngay": tb7, "tb_7_ngay_truoc": tb7_truoc, "so_ngay_xet": len(gan), "so_ngay_dat_vach_can": dat, "ngay_cao_nhat": cao_d, "so_ngay_cao_nhat": xet[cao_d - 1] if xet else None,
+          "ngay_thap_nhat": thap_d, "so_ngay_thap_nhat": xet[thap_d - 1] if xet else None, "theo_ngay": {str(k): v for k, v in enumerate(nay, 1)}}
+    loi = (f"Bảy ngày gần nhất bình quân {_so(tb7, 1)} online mỗi ngày" + (f", so với {_so(tb7_truoc, 1)} của bảy ngày trước đó.{xu_huong} " if tb7_truoc is not None else ". ")
+           + (f"Số ngày đạt vạch cần mỗi ngày trong đợt này là {dat}. " if dat is not None else "")
+           + (f"Ngày cao nhất là ngày {cao_d} với {xet[cao_d - 1]} online, thấp nhất là ngày {thap_d} với {xet[thap_d - 1]} online." if xet else ""))
+    return [x for x in diem if x], so, loi
 
 
 def _nhip(c: dict) -> dict:
-    sl = c["sl"]
     thang, ngay, pm = c["thang"], c["ngay"], metrics.prev_month(c["thang"])
     nay_s, truoc_s = metrics.daily_counts(thang, "online").sum(axis=0), metrics.daily_counts(pm, "online").sum(axis=0)
     ngays = list(range(1, ngay + 1))
     nay, truoc = [int(nay_s.get(k, 0)) for k in ngays], [int(truoc_s.get(k, 0)) for k in ngays]
-    db = sl["du_bao"]
+    db = c["sl"]["du_bao"]
     can = None if pd.isna(db["can_moi_ngay"]) else float(db["can_moi_ngay"])
-    tb7 = round(sum(nay[-7:]) / len(nay[-7:]), 1) if nay else 0.0
-    tb7_truoc = round(sum(nay[-14:-7]) / 7, 1) if ngay >= 14 else None
-    xet = nay[:-1] if c["tam_tinh"] and len(nay) > 1 else nay                # ngày cuối còn tạm tính thì không coi là "ngày thấp nhất"
-    cao_d = max(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
-    thap_d = min(range(len(xet)), key=lambda i: xet[i]) + 1 if xet else None
-    xu_huong = "" if tb7_truoc is None else (" Đang tăng nhịp." if tb7 > tb7_truoc * 1.05 else " Đang chậm nhịp." if tb7 < tb7_truoc * 0.95 else " Nhịp đi ngang.")
-    diem = [f"Bình quân cả tháng {_so(db['tb_ngay'], 1)} online mỗi ngày" + (f", cần {_so(can)} để kịp mục tiêu." if can is not None else "."),
-            f"7 ngày gần nhất bình quân {_so(tb7, 1)}/ngày" + (f", 7 ngày trước đó {_so(tb7_truoc, 1)}/ngày.{xu_huong}" if tb7_truoc is not None else "."),
-            (f"Ngày cao nhất: ngày {cao_d} ({xet[cao_d - 1]} online); thấp nhất: ngày {thap_d} ({xet[thap_d - 1]} online)." if xet else "")]
-    su_that = _co(c, tb_ngay=round(float(db["tb_ngay"]), 1), can_moi_ngay=can, tb_7_ngay=tb7, tb_7_ngay_truoc=tb7_truoc, ngay_cao_nhat=cao_d, so_ngay_cao_nhat=xet[cao_d - 1] if xet else None,
-                  ngay_thap_nhat=thap_d, so_ngay_thap_nhat=xet[thap_d - 1] if xet else None, theo_ngay={str(k): v for k, v in zip(ngays, nay)})
-    loi = (f"Về nhịp bán hàng, bình quân cả tháng là {_so(db['tb_ngay'], 1)} online mỗi ngày" + (f", trong khi cần {_so(can)} mỗi ngày để kịp mục tiêu. " if can is not None else ". ")
-           + f"Bảy ngày gần nhất bình quân {_so(tb7, 1)} mỗi ngày" + (f", so với {_so(tb7_truoc, 1)} của bảy ngày trước đó.{xu_huong} " if tb7_truoc is not None else ". ")
-           + (f"Ngày cao nhất là ngày {cao_d} với {xet[cao_d - 1]} online, thấp nhất là ngày {thap_d} với {xet[thap_d - 1]} online." if xet else ""))
-    return _slide("nhip", "Nhịp online từng ngày", [x for x in diem if x], su_that, loi, hinh=ve.nhip_theo_ngay(ngays, nay, truoc, can, f"Tháng {pm[5:7].lstrip('0')}"))
+    diem, so, loi = y_nhip(nay, can, c["tam_tinh"])
+    return _slide("nhip", "Nhịp online từng ngày", diem, _co(c, **so), "Đi vào nhịp từng ngày. " + loi, hinh=ve.nhip_theo_ngay(ngays, nay, truoc, can, f"Tháng {pm[5:7].lstrip('0')}"))
 
 
 def _chat_luong(c: dict) -> dict:
@@ -341,19 +352,33 @@ def _nguyen_nhan(c: dict, user) -> dict | None:
     return slide_nguyen_nhan(c, user, str(can.iloc[0]["phong_code"]), str(can.iloc[0]["phong"]), hut_nhieu_nhat=True)
 
 
+def _dong_nguyen_nhan(van_ban: str, da_noi_nguoi: bool) -> list[str]:
+    """Chọn dòng của bản chẩn đoán để lên slide: theo người (bỏ nếu slide nhân sự của phòng đã nói), theo nguồn hợp đồng, đầu vào - đầu ra, rồi tuần hụt.
+    Không lấy dòng "Kết quả" (tổng chênh so cùng kỳ đã nói ở slide trước)."""
+    phan: dict[str, list[str]] = {}
+    muc = ""
+    for x in van_ban.split("\n"):
+        if re.match(r"\d\) ", x):
+            muc = x[0]
+        elif x.startswith("   - "):
+            phan.setdefault(muc, []).append(re.sub(r"\s*\((?:xem|cộng)[^)]*\)", "", x[5:]).strip())
+    nguoi = [] if da_noi_nguoi else phan.get("1", [])[:2]
+    vao_ra = [x for x in phan.get("4", []) if x.startswith(("Bán mới", "Cách đọc"))] + ([x for x in phan.get("4", []) if x.startswith("Tốc độ")] if da_noi_nguoi else [])
+    tuan = [x for x in phan.get("3", []) if x.startswith("Tuần hụt")] if da_noi_nguoi else []
+    return (nguoi + phan.get("2", [])[:2] + vao_ra + tuan)[:TOI_DA_DONG_NGUYEN_NHAN]
+
+
 def slide_nguyen_nhan(c: dict, user, code: str, ten: str, hut_nhieu_nhat: bool = False) -> dict:
-    """Chẩn đoán nguyên nhân một phòng (`fox_nguyen_nhan.nguyen_nhan`, đã tách sẵn theo người, nguồn hợp đồng, tuần, đầu vào - đầu ra); dùng chung bài chi nhánh và bài từng phòng."""
+    """Chẩn đoán nguyên nhân một phòng (`fox_nguyen_nhan.nguyen_nhan`, đã tách sẵn theo người, nguồn hợp đồng, tuần, đầu vào - đầu ra); dùng chung bài chi nhánh và bài từng phòng.
+    Bài phòng (`hut_nhieu_nhat` = False) đã có slide nhân sự ngay trước nên không nêu lại phần theo người."""
     from app.fox_nguyen_nhan import nguyen_nhan
     van_ban = nguyen_nhan(user, c["ngay_iso"], code)
-    dong = [x.strip() for x in van_ban.split("\n")]
-    ket_qua = next((x for x in dong if x.startswith("Kết quả:")), "")
-    gach = [x.strip()[2:].strip() for x in van_ban.split("\n") if x.startswith("   - ")][:TOI_DA_DONG_NGUYEN_NHAN]
-    ket_qua = re.sub(r"\s*Mỗi phần dưới đây[^.]*\.", "", ket_qua)
-    diem = ([_cat(ket_qua)] if ket_qua else []) + [_cat(x) for x in gach]
+    gach = _dong_nguyen_nhan(van_ban, da_noi_nguoi=not hut_nhieu_nhat)
+    diem = gach or ["Chưa đủ số liệu cùng kỳ để tách nguyên nhân."]
     su_that = _co(c, phong=ten, van_ban_chan_doan=van_ban)
-    mo = f"Đi sâu vào {ten}" + (", phòng đang hụt nhiều nhất so với mục tiêu" if hut_nhieu_nhat else ", xem vì sao số online tăng giảm so với cùng kỳ")
-    loi = " ".join(x.rstrip(".") + "." for x in [mo, re.sub(r"\s*=\s*", ", tức ", ket_qua.replace("Kết quả:", "").strip()), *gach[:3]] if x)
-    return _slide("nguyen_nhan", f"Vì sao {ten} đang hụt?" if hut_nhieu_nhat else f"Phòng {ten}: vì sao tăng giảm so với cùng kỳ", diem, su_that, loi, phong_chinh={"ma": code, "ten": ten})
+    mo = f"Đi sâu vào {ten}" + (", phòng đang hụt nhiều nhất so với mục tiêu" if hut_nhieu_nhat else ", xem số tăng giảm đến từ khâu nào")
+    loi = " ".join(x.rstrip(".") + "." for x in [mo, *gach[:3]] if x)
+    return _slide("nguyen_nhan", f"Vì sao {ten} đang hụt?" if hut_nhieu_nhat else f"Phòng {ten}: số tăng giảm đến từ khâu nào", diem, su_that, loi, phong_chinh={"ma": code, "ten": ten})
 
 
 def _ket_luan(c: dict, nhan_su: dict | None) -> dict:
@@ -372,18 +397,18 @@ def _ket_luan(c: dict, nhan_su: dict | None) -> dict:
         su.update(phong_hop=ds, hut_can_bu=hut)
     for ten_cs, ds_ in thap.items():
         if ds_:
-            diem.append(f"{ds_[0][0]} nâng {ten_cs} lên từ {_so(ds_[0][2])}% (mức chung của chi nhánh).")
-            loi.append(f"Nâng tỷ lệ {ten_cs} của {ds_[0][0]} lên từ {_so(ds_[0][2])} phần trăm, bằng mức chung.")
+            diem.append(f"{ds_[0][0]} nâng tỷ lệ {ten_cs} lên bằng mức chung của chi nhánh.")
+            loi.append(f"Nâng tỷ lệ {ten_cs} của {ds_[0][0]} lên bằng mức chung.")
             su[f"nang_{ten_cs}"] = {ds_[0][0]: round(ds_[0][2])}
     top = [(c["ten_phong"].get(p, p), int(n)) for p, n in ton_theo.head(bnd.TOI_DA_PHONG_TON).items()]
     if top and sum(n for _, n in top) > 0:
-        diem.append(f"{', '.join(t for t, _ in top)} xử lý dứt điểm {_so(sum(n for _, n in top))} hợp đồng tồn lâu.")
-        loi.append(f"{', '.join(t for t, _ in top)} xử lý dứt điểm {sum(n for _, n in top)} hợp đồng tồn lâu.")
+        diem.append(f"{', '.join(t for t, _ in top)} lên lịch xử lý dứt điểm hợp đồng tồn lâu.")
+        loi.append(f"{', '.join(t for t, _ in top)} lên lịch xử lý dứt điểm hợp đồng tồn lâu.")
         su.update(ton_xu_ly=sum(n for _, n in top))
     if nhan_su:
         cao, tong = int(nhan_su["su_that"]["so_muc_cao"]), int(nhan_su["su_that"]["so_nguoi"])
-        diem.append(f"Trưởng phòng trao đổi trước với {cao} nhân sự ở mức cao (trong {tong} người cần chú ý, xem slide Nhân sự cần chú ý).")
-        loi.append(f"Trưởng phòng trao đổi trước với {cao} nhân sự ở mức cao, trong tổng {tong} người cần chú ý.")
+        diem.append("Trưởng phòng trao đổi trước với nhóm nhân sự ở mức cao.")
+        loi.append("Trưởng phòng trao đổi trước với nhóm nhân sự ở mức cao.")
         su.update(nhan_su_muc_cao=cao, nhan_su_can_chu_y=tong)
     if not diem:
         diem.append("Chưa có phòng nào cần can thiệp: giữ nhịp và rà hợp đồng tồn mỗi ngày.")
@@ -403,21 +428,16 @@ def dung_bai(user, ngay_iso: str | None = None, phong: str | None = None) -> dic
         from app import thuyet_trinh_phong
         slides = thuyet_trinh_phong.dung_slide(c, user, phong)
         return _bai(c, slides, phong=phong)
-    slides = [_tong_quan(c)]
-    nhan_su = None
-    for ham in (_phong_du_bao, _cung_ky, _nhip, _chat_luong, _ton, _tinh):
+    slides, nhan_su = [_tong_quan(c)], None
+    # thứ tự để slide sau làm rõ slide trước: kết quả chung -> nhịp ngày -> từng phòng -> so cùng kỳ -> vì sao phòng hụt nhất -> chất lượng, tồn, tỉnh, nhân sự
+    for ham in (_nhip, _phong_du_bao, _cung_ky, _nguyen_nhan, _chat_luong, _ton, _tinh, _nhan_su):
         try:
-            slides.append(ham(c))
+            s = ham(c, user) if ham in (_nguyen_nhan, _nhan_su) else ham(c)
         except Exception:
             continue
-    for ten, ham in (("nhan_su", _nhan_su), ("nguyen_nhan", _nguyen_nhan)):
-        try:
-            s = ham(c, user)
-        except Exception:
-            s = None
         if s:
             slides.append(s)
-            if ten == "nhan_su":
+            if ham is _nhan_su:
                 nhan_su = s
     slides.append(_ket_luan(c, nhan_su))
     return _bai(c, slides)

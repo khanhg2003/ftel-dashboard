@@ -1,9 +1,9 @@
 """Trang "Thuyết trình AI" (`/thuyettrinh`, chỉ Ban Giám đốc, không gồm tài khoản kỹ thuật - `duoc_thuyet_trinh`), khối Kinh doanh (chủ app chốt 23/11/2026, bản đầu).
 
 Gõ hoặc nói YÊU CẦU ("báo cáo toàn bộ chi nhánh từ đầu tháng 11 đến 22/11", "phân tích phòng IBB7"; để trống = toàn chi nhánh, số mới nhất): `app/thuyet_trinh_yeu_cau.py` hiểu yêu cầu bằng luật,
-máy chủ dựng các slide phù hợp từ số liệu của app (`app/thuyet_trinh.py` cho chi nhánh, `thuyet_trinh_phong.py` cho một phòng) rồi nhờ AI viết lời nói (`app/thuyet_trinh_ai.py`).
-Trình duyệt đọc to từng slide bằng giọng sẵn có (`assets/thuyet_trinh.js`, miễn phí), hiện phụ đề từng câu cạnh con cáo, tự chuyển slide, nghe giọng nói để tạo bài, ra lệnh (tiếp, lùi, dừng, nói lại,
-slide N) hoặc đặt câu hỏi về slide đang xem; câu hỏi gửi lên máy chủ, AI trả lời bằng chính bộ công cụ số liệu của Fox rồi trình duyệt đọc câu trả lời. Mọi callback kiểm quyền ở máy chủ.
+máy chủ dựng các slide phù hợp từ số liệu của app (`app/thuyet_trinh.py` cho chi nhánh, `thuyet_trinh_phong.py` cho một phòng) và hiện NGAY; lượt sau mới nhờ AI viết lời nói (`app/thuyet_trinh_ai.py`).
+Trình duyệt đọc to từng slide bằng giọng AI (`assets/thuyet_trinh.js`), hiện phụ đề từng câu cạnh con cáo, tự chuyển slide, nghe giọng nói để tạo bài, ra lệnh (tiếp, lùi, dừng, nói lại,
+slide N) hoặc đặt câu hỏi về slide đang xem; câu hỏi gửi lên máy chủ, AI trả lời bằng chính bộ công cụ số liệu của Fox, app chèn một slide bổ sung (`app/thuyet_trinh_hoi.py`) rồi trình duyệt đọc câu trả lời. Mọi callback kiểm quyền ở máy chủ.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from dash import ClientsideFunction, Input, Output, State, clientside_callback, 
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
-from app import metrics, thuyet_trinh as tt, thuyet_trinh_ai as ai, thuyet_trinh_giong as giong_ai, thuyet_trinh_google as gc, thuyet_trinh_yeu_cau as yc, tro_ly
+from app import metrics, thuyet_trinh as tt, thuyet_trinh_ai as ai, thuyet_trinh_giong as giong_ai, thuyet_trinh_google as gc, thuyet_trinh_hoi as hd, thuyet_trinh_yeu_cau as yc, tro_ly
 from app.org import phong_order
 from app.ui.components import alert, callback_can_quyen, card
 from app.ui.icons import icon
@@ -56,10 +56,17 @@ def ve_slide(s: dict, i: int, n: int, bai: dict) -> html.Div:
         than = [_bang(s["bang"]), diem]
     else:
         than = [diem]
-    chan = "Lời nói do AI viết, số liệu do hệ thống tính." if s["nguon_loi"] == "ai" else "Lời nói mẫu do hệ thống viết (số liệu do hệ thống tính)."
+    cho = bool(bai.get("cho_loi"))
+    if cho:
+        chan = "Slide đã dựng xong. Fox đang viết lời thuyết trình…"
+    elif s["nguon_loi"] == "hoi":
+        chan = "Slide bổ sung theo câu vừa hỏi. Số trong các ý đã được đối chiếu với số liệu của hệ thống; lời đọc là câu trả lời của AI."
+    else:
+        chan = "Lời nói do AI viết, số liệu do hệ thống tính." if s["nguon_loi"] == "ai" else "Lời nói mẫu do hệ thống viết (số liệu do hệ thống tính)."
     tam = html.Div("Số của ngày cuối còn tạm tính.", className="tt-tam") if bai.get("tam_tinh") and i == 0 else None
     tien = html.Div(html.Div(style={"width": f"{(i + 1) / n * 100:.0f}%"}), className="tt-tien-do")
-    return html.Div([html.Div([html.Span(f"{i + 1}/{n}", className="tt-so"), html.H2(s["tieu_de"])], className="tt-dau"), tien, *than, tam, html.Div(chan, className="tt-chan")], className="tt-slide")
+    lop = "tt-slide" + (" tt-cho-loi" if cho else "") + (" tt-bo-sung" if s["nguon_loi"] == "hoi" else "")
+    return html.Div([html.Div([html.Span(f"{i + 1}/{n}", className="tt-so"), html.H2(s["tieu_de"])], className="tt-dau"), tien, *than, tam, html.Div(chan, className="tt-chan")], className=lop)
 
 
 def _bong(lich_su: list[dict]) -> list:
@@ -151,7 +158,7 @@ def layout():
     hoi = html.Div([dcc.Input(id="tt-cau-hoi", type="text", placeholder="Hỏi về slide đang xem, ví dụ: vì sao IBB5 hụt nhiều nhất?", debounce=False, n_submit=0, className="tt-o-hoi"),
                     _nut("tt-hoi", "Hỏi", "btn primary")], className="tt-hang-hoi")
     return html.Div([
-        dcc.Store(id="tt-bai"), dcc.Store(id="tt-i", data=0), dcc.Store(id="tt-hoi-thoai", data=[]), dcc.Store(id="tt-tra-loi"), dcc.Store(id="tt-d1"), dcc.Store(id="tt-d2"),
+        dcc.Store(id="tt-bai"), dcc.Store(id="tt-i", data=0), dcc.Store(id="tt-hoi-thoai", data=[]), dcc.Store(id="tt-tra-loi"), dcc.Store(id="tt-cho-loi"), dcc.Store(id="tt-d1"), dcc.Store(id="tt-d2"),
         dcc.Input(id="tt-nhay", type="text", value="", style={"display": "none"}),
         card([yeu_cau, dieu_khien, html.Div(id="tt-js-bao", className="desc"), dcc.Loading(html.Div(id="tt-thongbao"), type="dot")], title="Yêu cầu thuyết trình",
              desc="Gõ yêu cầu rồi bấm “Tạo bài thuyết trình”, hoặc bấm “Nói yêu cầu” và nói (vd “phân tích phòng IBB7”). Có bài rồi thì nói “tiếp”, “lùi”, “dừng”, “đọc tiếp”, “nói lại”, “slide ba”; câu khác là câu hỏi về slide đang xem. "
@@ -166,21 +173,35 @@ def layout():
 
 # ------------------------------------------------------------------ callback
 def cb_tao(_n, _enter, yeu_cau):
-    """Hiểu yêu cầu (`thuyet_trinh_yeu_cau`), dựng slide chi nhánh hoặc một phòng, nhờ AI viết lời nói. Báo lại cách app đã hiểu yêu cầu để người dùng sửa nếu hiểu sai."""
+    """Hiểu yêu cầu (`thuyet_trinh_yeu_cau`), dựng slide chi nhánh hoặc một phòng và hiện ngay (vài giây); lời nói do `cb_viet_loi` viết tiếp ở lượt sau.
+    Báo lại cách app đã hiểu yêu cầu để người dùng sửa nếu hiểu sai."""
     if not _cho_phep() or not (ctx.triggered and ctx.triggered[0]["value"]):
         raise PreventUpdate
     try:
         y = yc.phan_tich(yeu_cau or "", metrics.cac_ngay_co_du_lieu(), list(phong_order()))
         bai = tt.dung_bai(current_user, y["ngay"], y["phong"])
     except ValueError as e:
-        return no_update, no_update, no_update, alert(str(e), "bad")
+        return no_update, no_update, no_update, alert(str(e), "bad"), no_update
     except Exception as e:                                   # lỗi nguồn dữ liệu không được làm trang đứng
-        return no_update, no_update, no_update, alert(f"Chưa dựng được bài thuyết trình ({type(e).__name__}). Xem lại dữ liệu rồi thử lại.", "bad")
-    bai["yeu_cau"], bai["ghi_chu"] = (yeu_cau or "").strip()[:300], y["ghi_chu"]
-    ai.viet_loi(current_user, bai)
-    _ghi("thuyet_trinh", f"phong={y['phong'] or 'all'} ngay={bai['ngay']} slide={len(bai['slides'])} ai={bai['dung_ai']} yc={bai['yeu_cau'][:100]}")
-    tin = [html.Div(y["ghi_chu"]), html.Div(f"Đã dựng {len(bai['slides'])} slide. " + ("Lời nói do AI viết." if bai["dung_ai"] and not bai["ly_do_luat"] else f"Đang dùng lời nói mẫu một phần hoặc toàn bộ. Lý do: {bai['ly_do_luat']}"))]
-    return bai, 0, [], alert(tin, "ok" if bai["dung_ai"] and not bai["ly_do_luat"] else "warn")
+        return no_update, no_update, no_update, alert(f"Chưa dựng được bài thuyết trình ({type(e).__name__}). Xem lại dữ liệu rồi thử lại.", "bad"), no_update
+    bai["yeu_cau"], bai["ghi_chu"], bai["cho_loi"] = (yeu_cau or "").strip()[:300], y["ghi_chu"], True
+    tin = [html.Div(y["ghi_chu"]), html.Div(f"Đã dựng {len(bai['slides'])} slide, xem trước được ngay. Fox đang viết lời thuyết trình…")]
+    return bai, 0, [], alert(tin, "ok"), f"{bai['tao_luc']}|{_n}|{_enter}"
+
+
+def cb_viet_loi(ma, bai):
+    """Lượt hai: nhờ AI viết lời nói cho bài vừa dựng. Lỗi gì cũng phải trả bài về (giữ lời mẫu), không để trang kẹt ở trạng thái đang viết."""
+    if not _cho_phep() or not ma or not bai or not bai.get("cho_loi"):
+        raise PreventUpdate
+    try:
+        ai.viet_loi(current_user, bai)
+    except Exception as e:
+        bai["dung_ai"], bai["ly_do_luat"] = False, f"lỗi khi viết lời ({type(e).__name__})"
+    bai["cho_loi"] = False
+    _ghi("thuyet_trinh", f"phong={bai.get('phong') or 'all'} ngay={bai['ngay']} slide={len(bai['slides'])} ai={bai['dung_ai']} yc={bai.get('yeu_cau', '')[:100]}")
+    du = bai["dung_ai"] and not bai["ly_do_luat"]
+    tin = [html.Div(bai.get("ghi_chu", "")), html.Div(f"Đã dựng {len(bai['slides'])} slide. " + ("Lời nói do AI viết." if du else f"Đang dùng lời nói mẫu một phần hoặc toàn bộ. Lý do: {bai['ly_do_luat']}"))]
+    return bai, alert(tin, "ok" if du else "warn")
 
 
 def cb_chuyen(_lui, _tiep, nhay, i, bai):
@@ -207,6 +228,8 @@ def cb_ve(bai, i):
         raise PreventUpdate
     n, i = len(bai["slides"]), max(0, min(int(i or 0), len(bai["slides"]) - 1))
     s = bai["slides"][i]
+    if bai.get("cho_loi"):                                                         # chưa có lời: không đưa lời mẫu ra để khỏi đọc / tạo giọng thừa
+        return ve_slide(s, i, n, bai), "", "", "", i == 0, i >= n - 1
     sau = tt.cho_giong(bai["slides"][i + 1]["loi_noi"]) if i + 1 < n else ""       # trình duyệt xin sẵn giọng đọc của slide kế tiếp
     return ve_slide(s, i, n, bai), tt.cho_giong(s["loi_noi"]), s["loi_noi"], sau, i == 0, i >= n - 1
 
@@ -215,24 +238,28 @@ def cb_loi_tat_ca(bai):
     """Lời đọc của MỌI slide (đã chuẩn hoá cho giọng đọc) để trình duyệt tạo sẵn giọng cho cả bài trước khi thuyết trình."""
     if not _cho_phep() or not bai:
         raise PreventUpdate
-    return json.dumps([tt.cho_giong(s["loi_noi"]) for s in bai["slides"]], ensure_ascii=False)
+    return json.dumps([] if bai.get("cho_loi") else [tt.cho_giong(s["loi_noi"]) for s in bai["slides"]], ensure_ascii=False)
 
 
 def cb_hoi(_n, _enter, cau, bai, i, lich_su):
-    if not _cho_phep() or not bai or not (cau or "").strip():
+    """Trả lời câu hỏi về slide đang xem; có slide bổ sung thì chèn ngay sau slide đó và chuyển tới, trình duyệt đọc câu trả lời trên slide mới."""
+    if not _cho_phep() or not bai or bai.get("cho_loi") or not (cau or "").strip():
         raise PreventUpdate
     i = max(0, min(int(i or 0), len(bai["slides"]) - 1))
     lich_su = list(lich_su or [])
-    nhan = bai["slides"][i]["tieu_de"]
+    nhan, moi = bai["slides"][i]["tieu_de"], None
     try:
-        tra_loi = ai.hoi(current_user, bai, i, cau, [{"role": m["role"], "content": m["content"]} for m in lich_su])
+        tra_loi, moi = hd.hoi(current_user, bai, i, cau, [{"role": m["role"], "content": m["content"]} for m in lich_su])
         _ghi("thuyet_trinh_hoi", f"slide={bai['slides'][i]['id']} {cau.strip()[:150]}")
     except tro_ly.LoiAI as e:
         tra_loi = str(e)
     except Exception as e:
         tra_loi = f"Chưa trả lời được ({type(e).__name__}). Bạn hỏi lại giúp mình nhé."
     lich_su += [{"role": "user", "content": cau.strip()[:500], "slide": nhan}, {"role": "assistant", "content": tra_loi, "slide": nhan}]
-    return lich_su[-2 * TOI_DA_LICH_SU:], "", {"n": len(lich_su), "text": tt.cho_giong(tra_loi), "hien": tra_loi}
+    doc = {"n": len(lich_su), "text": tt.cho_giong(tra_loi), "hien": tra_loi, "slide": bool(moi)}
+    if moi:
+        bai["slides"].insert(i + 1, moi)
+    return lich_su[-2 * TOI_DA_LICH_SU:], "", doc, bai if moi else no_update, i + 1 if moi else no_update
 
 
 def cb_khoa(_gc_luu, _gc_xoa, _gm_luu, _gm_xoa, gc_khoa, gm_khoa):
@@ -279,14 +306,17 @@ def _ghi(hanh_dong: str, chi_tiet: str) -> None:
 def register(app):
     """Callback nào cũng kiểm `duoc_thuyet_trinh` ở máy chủ (`callback_can_quyen`). Phần đọc to và nghe giọng nói chạy ở trình duyệt (`assets/thuyet_trinh.js`)."""
     cb = callback_can_quyen(app, QUYEN)
-    cb(Output("tt-bai", "data"), Output("tt-i", "data"), Output("tt-hoi-thoai", "data"), Output("tt-thongbao", "children"), Input("tt-tao", "n_clicks"), Input("tt-yeu-cau", "n_submit"),
-       State("tt-yeu-cau", "value"), prevent_initial_call=True,
+    cb(Output("tt-bai", "data"), Output("tt-i", "data"), Output("tt-hoi-thoai", "data"), Output("tt-thongbao", "children"), Output("tt-cho-loi", "data"), Input("tt-tao", "n_clicks"),
+       Input("tt-yeu-cau", "n_submit"), State("tt-yeu-cau", "value"), prevent_initial_call=True,
        running=[(Output("tt-tao", "disabled"), True, False), (Output("tt-phat", "disabled"), True, False)])(cb_tao)
+    cb(Output("tt-bai", "data", allow_duplicate=True), Output("tt-thongbao", "children", allow_duplicate=True), Input("tt-cho-loi", "data"), State("tt-bai", "data"), prevent_initial_call=True,
+       running=[(Output("tt-tao", "disabled"), True, False), (Output("tt-hoi", "disabled"), True, False), (Output("tt-phat", "disabled"), True, False)])(cb_viet_loi)
     cb(Output("tt-i", "data", allow_duplicate=True), Input("tt-lui", "n_clicks"), Input("tt-tiep", "n_clicks"), Input("tt-nhay", "value"), State("tt-i", "data"), State("tt-bai", "data"),
        prevent_initial_call=True)(cb_chuyen)
     cb(Output("tt-slide", "children"), Output("tt-loi", "children"), Output("tt-loi-hien", "children"), Output("tt-loi-sau", "children"), Output("tt-lui", "disabled"), Output("tt-tiep", "disabled"), Input("tt-bai", "data"),
        Input("tt-i", "data"))(cb_ve)
-    cb(Output("tt-hoi-thoai", "data", allow_duplicate=True), Output("tt-cau-hoi", "value"), Output("tt-tra-loi", "data"), Input("tt-hoi", "n_clicks"), Input("tt-cau-hoi", "n_submit"),
+    cb(Output("tt-hoi-thoai", "data", allow_duplicate=True), Output("tt-cau-hoi", "value"), Output("tt-tra-loi", "data"), Output("tt-bai", "data", allow_duplicate=True),
+       Output("tt-i", "data", allow_duplicate=True), Input("tt-hoi", "n_clicks"), Input("tt-cau-hoi", "n_submit"),
        State("tt-cau-hoi", "value"), State("tt-bai", "data"), State("tt-i", "data"), State("tt-hoi-thoai", "data"), prevent_initial_call=True,
        running=[(Output("tt-hoi", "disabled"), True, False)])(cb_hoi)
     cb(Output("tt-hoi-thoai-hien", "children"), Input("tt-hoi-thoai", "data"))(lambda ls: _bong(ls or []))

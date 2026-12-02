@@ -113,23 +113,50 @@ def test_viet_loi_loi_cam_json_hong_ai_tat_thi_dung_loi_mau(monkeypatch):
 
 # ------------------------------------------------------------------ hỏi đáp
 def test_hoi_gui_ngu_canh_slide_va_lam_sach_markdown(monkeypatch):
-    from app import thuyet_trinh_ai as ai, tro_ly
+    from app import thuyet_trinh_hoi as hd, tro_ly
     thu = {}
 
     def chat(user, lich_su, cau, ngu_canh, cong_cu, chay):
         thu.update(cau=cau, ngu_canh=ngu_canh, cong_cu={c["function"]["name"] for c in cong_cu}, lich_su=lich_su)
         return "**Kết luận:** phòng này hụt.\n\n- Do hai người giảm.\n- Cần kèm cặp."
     monkeypatch.setattr(tro_ly, "chat", chat)
-    kq = ai.hoi(_tk("admin"), _bai_nho(), 1, "  vì sao con số này thấp?  ", [{"role": "user", "content": "câu trước"}])
-    assert thu["cau"] == "vì sao con số này thấp?" and "SLIDE 2/2: B" in thu["ngu_canh"][1] and '"ton": 279' in thu["ngu_canh"][1] and "ĐANG THUYẾT TRÌNH BẰNG GIỌNG NÓI" in thu["ngu_canh"][1]
+    kq, slide = hd.hoi(_tk("admin"), _bai_nho(), 1, "  con số này nghĩa là gì?  ", [{"role": "user", "content": "câu trước"}])
+    assert thu["cau"] == "con số này nghĩa là gì?" and "SLIDE 2/2: B" in thu["ngu_canh"][1] and '"ton": 279' in thu["ngu_canh"][1] and "ĐANG THUYẾT TRÌNH BẰNG GIỌNG NÓI" in thu["ngu_canh"][1]
     assert "phan_tich_nguyen_nhan" in thu["cong_cu"] and thu["lich_su"][0]["content"] == "câu trước"
-    assert "**" not in kq and "\n" not in kq and "- " not in kq and kq.startswith("Kết luận:")
+    assert "**" not in kq and "\n" not in kq and "- " not in kq and kq.startswith("Kết luận:") and slide is None, "không có số nào thì không tạo slide"
     monkeypatch.setattr(tro_ly, "chat", lambda *a, **k: "Phòng này hụt vì hai người giảm. Fox")
-    assert ai.hoi(_tk("admin"), _bai_nho(), 0, "câu hỏi", []) == "Phòng này hụt vì hai người giảm."
+    assert hd.hoi(_tk("admin"), _bai_nho(), 0, "câu hỏi", []) == ("Phòng này hụt vì hai người giảm.", None)
+
+
+def test_hoi_tra_ve_loi_noi_ngan_va_slide_bo_sung_chi_giu_y_dung_so(monkeypatch):
+    from app import thuyet_trinh_hoi as hd, tro_ly, tro_ly_du_lieu as dl
+    monkeypatch.setattr(dl, "chay_cong_cu", lambda user, ten, ts: "Chờ từ 7 ngày: 42 hợp đồng")
+
+    def chat(user, lich_su, cau, ngu_canh, cong_cu, chay):
+        chay("so_ton", {})
+        return ("Tồn đang là điểm nghẽn, em đề nghị xử lý ngay.\n\n===SLIDE===\nTiêu đề: Tồn đang kẹt ở đâu\n- Tổng tồn 279 hợp đồng\n- Chờ từ 7 ngày 42 hợp đồng\n"
+                "- Có tới 999 hợp đồng bị huỷ\n- Rà từng hợp đồng trong tuần này")
+    monkeypatch.setattr(tro_ly, "chat", chat)
+    b = _bai_nho()
+    noi, s = hd.hoi(_tk("admin"), b, 1, "con số này nghĩa là gì", [])
+    assert noi == "Tồn đang là điểm nghẽn, em đề nghị xử lý ngay.", "khối slide không được đọc thành tiếng"
+    assert s["id"] == "hoi_1" and s["tieu_de"] == "Hỏi thêm: Tồn đang kẹt ở đâu" and s["nguon_loi"] == "hoi" and s["loi_noi"] == noi
+    assert s["diem"] == ["Tổng tồn 279 hợp đồng", "Chờ từ 7 ngày 42 hợp đồng", "Rà từng hợp đồng trong tuần này"], "số của slide và của công cụ được nhận, số 999 bị loại"
+    b["slides"].insert(2, s)
+    noi2, s2 = hd.hoi(_tk("admin"), b, 2, "nói rõ hơn", [])
+    assert s2["id"] == "hoi_2" and s2["su_that"]["slide_goc"] == {"ton": 279}, "hỏi tiếp trên slide bổ sung vẫn giữ số của slide gốc, không lồng chồng"
+
+
+def test_hoi_vi_sao_ve_mot_phong_co_bieu_do_nguoi_tang_giam(bai, monkeypatch):
+    from app import fox_nguyen_nhan, thuyet_trinh_hoi as hd, tro_ly
+    monkeypatch.setattr(fox_nguyen_nhan, "nguyen_nhan", lambda user, den, code: "chẩn đoán giả")
+    monkeypatch.setattr(tro_ly, "chat", lambda *a, **k: "Phòng đang đi lên nhờ phần lớn nhân sự tăng.")
+    noi, s = hd.hoi(_tk("admin"), bai, 0, "vì sao IBB7 tăng", [])
+    assert s and s["hinh"]["data"] and s["phong_chinh"]["ma"] == "IBB7" and s["diem"]
 
 
 def test_cau_hoi_vi_sao_duoc_tra_san_nguyen_nhan_dung_phong(monkeypatch):
-    from app import fox_nguyen_nhan, thuyet_trinh_ai as ai, tro_ly
+    from app import fox_nguyen_nhan, thuyet_trinh_hoi as ai, tro_ly
     goi, thu = [], {}
     monkeypatch.setattr(fox_nguyen_nhan, "nguyen_nhan", lambda user, den, code: goi.append((den, code)) or "CHẨN ĐOÁN GIẢ: người A giảm 5")
     monkeypatch.setattr(tro_ly, "chat", lambda user, ls, cau, nc, cc, chay: thu.update(nc=nc) or "ok")
@@ -156,7 +183,8 @@ def test_chi_ban_giam_doc_goi_duoc_callback_va_thay_menu():
     for role in ("phong", "operator", "nvkd", "online", "dvkh"):
         with server.test_request_context("/"):
             login_user(_tk(role, ["IBB7"]))
-            for ham, tham in ((thuyettrinh.cb_tao, (1, 0, "")), (thuyettrinh.cb_hoi, (1, 0, "hỏi", {"slides": [{}]}, 0, [])), (thuyettrinh.cb_ve, ({"slides": [{}]}, 0))):
+            for ham, tham in ((thuyettrinh.cb_tao, (1, 0, "")), (thuyettrinh.cb_viet_loi, ("ma", {"slides": [{}], "cho_loi": True})),
+                              (thuyettrinh.cb_hoi, (1, 0, "hỏi", {"slides": [{}]}, 0, [])), (thuyettrinh.cb_ve, ({"slides": [{}]}, 0))):
                 with pytest.raises(PreventUpdate):
                     ham(*tham)
             assert ung_dung.MUC_THUYET_TRINH not in ung_dung._muc_he_thong([], "KD"), role
@@ -574,6 +602,81 @@ def test_loi_tat_ca_cho_trinh_duyet_tao_san_giong_va_bo_nho_tam_theo_dung_luong(
     assert len(g._nho) == 2 and g._tong_byte == sum(len(v) for v in g._nho.values()) <= 2500
     g._nho.clear()
     g._tong_byte = 0
+
+
+# ------------------------------------------------------------------ nhanh hơn và bớt lặp ý (02/12/2026)
+def test_slide_sau_khong_noi_lai_y_slide_truoc(bai):
+    theo = {s["id"]: s for s in bai["slides"]}
+    ids = list(theo)
+    assert ids.index("nhip") == 1 and ids.index("cung_ky") + 1 == ids.index("nguyen_nhan"), "slide sau làm rõ slide trước"
+    assert "can_moi_ngay" not in theo["nhip"]["su_that"] and "tb_ngay" not in theo["nhip"]["su_that"], "slide đầu đã nói bình quân và số cần mỗi ngày"
+    assert "tong_chenh" not in theo["cung_ky"]["su_that"]
+    assert not any(d.startswith("Kết quả:") for d in theo["nguyen_nhan"]["diem"]), "tổng chênh đã nói ở slide so cùng kỳ"
+
+
+def test_bai_phong_slide_vi_sao_khong_lap_phan_theo_nguoi(bai):
+    from app import thuyet_trinh as tt
+    b = tt.dung_bai(_tk("admin"), bai["ngay"], "IBB7")
+    nn = next(s for s in b["slides"] if s["id"] == "nguyen_nhan")
+    assert nn["diem"] and not any(d.startswith(("Người ", "Giữ nguyên số", "Số người", "Mức phụ thuộc")) for d in nn["diem"])
+
+
+def test_dung_slide_hien_truoc_loi_viet_sau(monkeypatch):
+    from flask_login import login_user
+    from app import thuyet_trinh_ai as ai
+    from app.ui.app import server
+    from app.ui.pages import thuyettrinh
+    monkeypatch.setattr(ai, "viet_loi", lambda u, b: (_ for _ in ()).throw(RuntimeError("hỏng")))
+    monkeypatch.setattr(thuyettrinh, "ctx", SimpleNamespace(triggered=[{"value": 1}], triggered_id="tt-tao"))
+    monkeypatch.setattr(thuyettrinh, "_ghi", lambda *a: None)
+    with server.test_request_context("/"):
+        login_user(_tk("admin"))
+        bai_, i, ht, _, ma = thuyettrinh.cb_tao(1, 0, "")
+        assert bai_["cho_loi"] and i == 0 and ht == [] and ma
+        ve = thuyettrinh.cb_ve(bai_, 0)
+        assert ve[1] == "" and "tt-cho-loi" in ve[0].className and json.loads(thuyettrinh.cb_loi_tat_ca(bai_)) == [], "chưa có lời thì không tạo giọng"
+        xong, _ = thuyettrinh.cb_viet_loi(ma, bai_)
+        assert xong["cho_loi"] is False and "RuntimeError" in xong["ly_do_luat"], "AI hỏng vẫn trả bài về, trang không kẹt"
+        assert json.loads(thuyettrinh.cb_loi_tat_ca(xong))
+
+
+def test_hoi_chen_slide_bo_sung_ngay_sau_slide_dang_xem(bai, monkeypatch):
+    import copy
+    from flask_login import login_user
+    from app import thuyet_trinh_hoi as hd
+    from app.ui.app import server
+    from app.ui.pages import thuyettrinh
+    moi = {"id": "hoi_1", "tieu_de": "Hỏi thêm: x", "kpi": [], "hinh": None, "bang": None, "diem": ["ý"], "su_that": {}, "loi_noi": "Trả lời 12 online.", "nguon_loi": "hoi", "phong_chinh": None}
+    monkeypatch.setattr(hd, "hoi", lambda *a: ("Trả lời 12 online.", dict(moi)))
+    monkeypatch.setattr(thuyettrinh, "_ghi", lambda *a: None)
+    b = copy.deepcopy(bai)
+    n = len(b["slides"])
+    with server.test_request_context("/"):
+        login_user(_tk("admin"))
+        ls, o, doc, bai_moi, i = thuyettrinh.cb_hoi(1, 0, "câu hỏi", b, 2, [])
+        assert len(bai_moi["slides"]) == n + 1 and bai_moi["slides"][3]["id"] == "hoi_1" and i == 3 and o == "" and doc["slide"] is True
+        assert doc["text"] == tt_cho_giong(moi["loi_noi"]) == thuyettrinh.cb_ve(bai_moi, 3)[1], "chữ đọc trên slide mới trùng câu trả lời"
+        assert "tt-bo-sung" in thuyettrinh.cb_ve(bai_moi, 3)[0].className
+
+
+def test_viet_loi_chia_luot_song_song_kem_de_cuong(monkeypatch):
+    from app import thuyet_trinh_ai as ai, tro_ly
+    monkeypatch.setattr(tro_ly, "kiem_tra", lambda u: {"model_chat": "m", "key": "k"})
+    cac = []
+
+    def hoi(messages, *a, **k):
+        nd = json.loads(messages[1]["content"])
+        cac.append(nd)
+        return {"content": json.dumps({"loi_noi": {s["id"]: "Đây là lời nói đủ dài cho slide này, không có con số nào cả." for s in nd["slides"]}}, ensure_ascii=False)}
+    monkeypatch.setattr(tro_ly, "hoi", hoi)
+    bai_ = {"ngay_hien": "11/09/2026", "slides": [{"id": f"s{i}", "tieu_de": "T", "diem": [f"ý {i}"], "su_that": {}, "loi_noi": "mẫu", "nguon_loi": "luat"} for i in range(10)]}
+    from flask_login import current_user, login_user
+    from app.ui.app import server
+    with server.test_request_context("/"):                     # `current_user` thật như trang gọi: luồng phụ không có phiên đăng nhập
+        login_user(_tk("admin"))
+        ai.viet_loi(current_user, bai_)
+    assert len(cac) == 3 and sorted(s["id"] for c in cac for s in c["slides"]) == sorted(f"s{i}" for i in range(10))
+    assert all(len(c["de_cuong"]) == 10 for c in cac) and all(s["nguon_loi"] == "ai" for s in bai_["slides"])
 
 
 def tt_cho_giong(chu):
