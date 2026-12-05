@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.bo_nho import nho
 from app.db import engine
 from app.phan_tich import ten_xa
+from app.thi_truong.dia_ban import ten_dep
 
 CN_QUAN_LY = ("DNG_01", "DNG_02")        # "chi nhánh DNG" = hợp đồng có CN quản lý một trong hai mã này (CEO chốt 29/11/2026)
 
@@ -33,4 +34,4 @@ def ds_phuong() -> list[dict]:
     sql = text("""SELECT quan_huyen, COUNT(*) AS so FROM fact_internet WHERE cn_quan_ly IN (:a, :b) AND quan_huyen IS NOT NULL AND quan_huyen <> ''
                   GROUP BY quan_huyen ORDER BY so DESC""")
     df = pd.read_sql_query(sql, engine, params={"a": CN_QUAN_LY[0], "b": CN_QUAN_LY[1]})
-    return [{"gia_tri": r.quan_huyen, "nhan": ten_xa(r.quan_huyen)} for r in df.itertuples() if ten_xa(r.quan_huyen) != "Không rõ"]
+    return [{"gia_tri": r.quan_huyen, "nhan": ten_dep(ten_xa(r.quan_huyen))} for r in df.itertuples() if ten_xa(r.quan_huyen) != "Không rõ"]

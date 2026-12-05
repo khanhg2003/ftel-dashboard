@@ -2297,3 +2297,13 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-dp-moc { margin-bottom: 8px; }
 .dtt-dp-khoi h4 { margin: 12px 0 4px; font-size: 14px; }
 .dtt-dp-khoi p { margin: 2px 0; font-size: 14px; line-height: 1.5; }
+.dtt-trang > .tab-parent, .dtt-trang > .tab-parent > .tab-container.seg { overflow: visible; flex-wrap: wrap; height: auto; }   /* 8 tab nhỏ: màn hẹp thì xuống hàng, không bị cắt */
+.dtt-doi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.dtt-doi > * { min-width: 0; }
+@media (max-width: 1100px) { .dtt-doi { grid-template-columns: 1fr; } }
+.dtt-loc > * { min-width: 170px; }
+.dtt-ss { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+.dtt-ss th { text-align: left; background: #EEF3F9; color: var(--fpt-blue-900); padding: 7px 10px; border-bottom: 1px solid var(--border-strong); }
+.dtt-ss td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.dtt-ly h4 { margin: 12px 0 4px; font-size: 14px; }
+.dtt-ly ul { margin: 4px 0 8px 18px; font-size: 14px; line-height: 1.6; }

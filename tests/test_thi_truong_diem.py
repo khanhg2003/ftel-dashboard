@@ -99,33 +99,25 @@ def test_lan_di_theo_phuong_lay_lan_gan_nhat_va_chi_tinh_o_da_du_diem():
     assert dp.lan_di_theo_phuong(NAY.date())[ten] == {"ngay": NAY.date(), "phong": [p1]}
 
 
-def test_tab_diem_phuong_ve_bang_cua_so_chi_tiet_va_quyen(monkeypatch):
-    from dash.exceptions import PreventUpdate
-
+def test_diem_can_di_hien_o_dia_ban_va_quyen(monkeypatch):
     from app.thi_truong import diem_phuong as dp
     from app.ui.app import app
-    from app.ui.pages import thitruong_diem as trang
+    from app.ui.pages import thitruong_dia_ban as trang
     kq = _tinh([_dong("Phuong A", "HCM_03", 20, 5), _dong("Phuong A", "DNG_01", 30, 40), _dong("Phuong B", "DNG_01", 5, 2)])
     gia = {**{k: kq[k] for k in ("phuong", "khong_ro", "cao_nhat")}, "den": DEN, "tu": DEN - timedelta(days=89), "moi_tu": DEN - timedelta(days=29),
            "truoc_tu": DEN - timedelta(days=59), "truoc_den": DEN - timedelta(days=30), "co_lich_su": False}
     monkeypatch.setattr(dp, "bang_diem", lambda _now: gia)
-    moc, dong = trang.du_lieu_bang()
-    assert "đến 28/11/2026" in moc and "Chưa có lần đi nào" in moc
-    assert [d["phuong"] for d in dong] == ["Phường A", "Phường B"] and dong[0]["lan_di"] == "Chưa ghi nhận" and dong[1]["diem"] is None
-    assert set(dong[0]) == {c["field"] for c in trang.COT}
-    tieu_de, than = trang.chi_tiet("Phường A")
-    chu = repr(than)
-    assert "100 / 100 điểm" in tieu_de and "20 trong 50 hợp đồng" in chu and "HCM_03 20" in chu and "giảm 100,0%" in chu
-    assert "ít dữ liệu" in trang.chi_tiet("Phường B")[0]
-    assert "Không còn số liệu" in repr(trang.chi_tiet("Phường lạ")[1])
-    with pytest.raises(PreventUpdate):
-        trang.cb_diem("dk")
-    with pytest.raises(PreventUpdate):
-        trang.cb_chi_tiet([])
+    dong = trang.them_can_di([{"ten": "Phường A", "khu": "DNG"}, {"ten": "Phường B", "khu": "DNG"}, {"ten": "Phường A", "khu": "QNM"}], trang._can_di())
+    assert dong[0]["can_di"] == 100 and dong[0]["lan_di"] == "Chưa ghi nhận" and dong[1]["can_di"] is None
+    assert dong[2]["can_di"] is None and dong[2]["lan_di"] == "–", "điểm Cần đi chỉ áp phường Đà Nẵng"
+    chu = repr(trang.can_di("Phường A"))
+    assert "100 / 100 điểm" in chu and "20 trong 50 hợp đồng" in chu and "HCM_03 20" in chu and "giảm 100,0%" in chu
+    assert "ít dữ liệu" in repr(trang.can_di("Phường B")) and "không có số" in repr(trang.can_di("Phường lạ"))
     with app.server.test_request_context():
         from flask_login import login_user
 
         from app.ui.pages import thitruong
         _bat()
         login_user(_tk("phong", [_phong(0)]))
-        assert "dtt-dp-bang" in repr(thitruong.layout()) and "Điểm phường" in repr(thitruong.layout())
+        ve = repr(thitruong.layout())
+        assert "dtt-db-bang" in ve and "Địa bàn" in ve and "Tư vấn triển khai" not in ve and "Nguồn dữ liệu" not in ve

@@ -1,5 +1,5 @@
 """Trang "Đi thị trường" (`/dithitruong`): BGĐ và trưởng phòng bán hàng DNG (khi BGĐ bật mở). Tab Đăng ký buổi đi ở đây; Theo dõi, Link cho sale, Cài đặt ở
-`thitruong_theo_doi.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
+`thitruong_theo_doi.py`; Tổng quan, Địa bàn ở `thitruong_dia_ban.py`; Tư vấn triển khai, Nguồn dữ liệu ở `thitruong_tu_van.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -20,7 +20,7 @@ TEN_MAU = {"do": "đỏ", "vang": "vàng"}
 
 
 def topbar():
-    return [html.Div([html.H1("Đi thị trường"), html.Div("Đăng ký khu trước khi đi để không trùng phòng khác; sale ghi điểm tại chỗ bằng link riêng (chi nhánh DNG)", className="sub")])]
+    return [html.Div([html.H1("Đi thị trường"), html.Div("Xem địa bàn, chọn nơi đi, đăng ký để không trùng phòng khác, sale ghi điểm tại chỗ", className="sub")])]
 
 
 def hom_nay() -> date:
@@ -70,21 +70,34 @@ def _form_dang_ky(ch: dict) -> html.Div:
     ], className="dtt-form")
 
 
+def _tab(bgd: bool) -> list[tuple[str, str]]:
+    """Các tab nhỏ của mục (không thêm mục ở menu trái, CEO chốt 05/12/2026). Đi theo trình tự nhìn, chọn, đi, đánh giá."""
+    if not bgd:
+        return [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("db", "Địa bàn"), ("link", "Link cho sale")]
+    return [("tq", "Tổng quan"), ("db", "Địa bàn"), ("tv", "Tư vấn triển khai"), ("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("link", "Link cho sale"),
+            ("nd", "Nguồn dữ liệu"), ("cd", "Cài đặt")]
+
+
 def layout():
-    from app.ui.pages import thitruong_diem
+    from app.thi_truong import dia_ban
+    from app.ui.pages import thitruong_dia_ban, thitruong_tu_van
     from app.ui.pages import thitruong_theo_doi as td
     ch = cai_dat.doc()
-    tab = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("dp", "Điểm phường"), ("link", "Link cho sale")] + ([("cd", "Cài đặt")] if quyen.la_bgd(current_user) else [])
+    bgd = quyen.la_bgd(current_user)
+    mo_dau = "tq" if bgd else "dk"
+    an = {"display": "none"} if mo_dau != "dk" else {}
+    den = dia_ban.ngay_cuoi(hom_nay())
     return html.Div([
         dcc.Store(id="dtt-chon", data={"o": [], "diem": None}), dcc.Store(id="dtt-khu", data=[]), dcc.Store(id="dtt-bd"), dcc.Store(id="dtt-moi", data=0), dcc.Store(id="dtt-ve1"),
         html.Div(_che_do(ch), id="dtt-che-do"),
-        seg_control("dtt-tab", tab, "dk"),
+        seg_control("dtt-tab", _tab(bgd), mo_dau),
+        *thitruong_dia_ban.vung(dia_ban.cac_thang(dia_ban.doc(den)) if den else []),
+        *thitruong_tu_van.vung(),
         html.Div([card(_form_dang_ky(ch), title="Đăng ký"),
                   card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH)})], title="Bản đồ chọn khu")],
-                 id="dtt-vung-dk", className="dtt-hai-cot"),
-        html.Div(card(html.Div(id="dtt-ds-buoi"), title="Các buổi trong ngày đã chọn", desc="Gồm buổi của mọi phòng DNG, để biết khu nào đã có đội giữ."), id="dtt-vung-ds"),
+                 id="dtt-vung-dk", className="dtt-hai-cot", style=an),
+        html.Div(card(html.Div(id="dtt-ds-buoi"), title="Các buổi trong ngày đã chọn", desc="Gồm buổi của mọi phòng DNG, để biết khu nào đã có đội giữ."), id="dtt-vung-ds", style=an),
         *td.vung(ch),
-        *thitruong_diem.vung(),
     ], className="dtt-trang")
 
 
@@ -234,5 +247,6 @@ def register(app):
                         Input("dtt-bd", "data"), Input("dtt-chon", "data"), Input("dtt-loai", "value"), Input("dtt-tab", "value"))
     from app.ui.pages import thitruong_theo_doi as td
     td.register(app)
-    from app.ui.pages import thitruong_diem
-    thitruong_diem.register(app)
+    from app.ui.pages import thitruong_dia_ban, thitruong_tu_van
+    thitruong_dia_ban.register(app)
+    thitruong_tu_van.register(app)
