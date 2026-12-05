@@ -18,6 +18,7 @@ from app.bo_nho import nho
 from app.db import engine
 from app.org import phong_all
 from app.phan_tich import ten_xa
+from app.thi_truong import nguon_dvkh
 
 KHU = {"DNG": ("DNG_01", "DNG_02"), "QNM": ("QNM",)}
 TEN_KHU = {"DNG": "Đà Nẵng", "QNM": "Quảng Nam"}
@@ -229,21 +230,28 @@ def _hoi(sql: str):
         return None
 
 
+def _dong_dvkh(kq: dict | None) -> dict:
+    ten = "Dịch vụ khách hàng: yêu cầu, rời mạng, công nợ"
+    if kq is None:
+        return {"nguon": ten, "trang_thai": "Chưa có", "den": "–", "ghi_chu": "Nạp file DVKH ở khối Dịch vụ khách hàng."}
+    cuoi = max(v[1] if isinstance(v, tuple) else v for v in kq["moc"].values() if v)
+    so = sum(1 for x in kq["phuong"].values() if x["diem"] is not None)
+    return {"nguon": ten, "trang_thai": "Đang dùng, số cũ" if kq["cu"] else "Đang dùng", "den": f"{cuoi:%d/%m/%Y}", "ghi_chu": nguon_dvkh.chu_moc(kq) + f" Chấm được {so} phường."}
+
+
 def nguon(nay: date) -> list[dict]:
     """Tình trạng từng nguồn của bức tranh địa bàn, kèm giai đoạn đưa vào đề xuất."""
     den = ngay_cuoi(nay)
     t = tom_tat(doc(den), "", "") if den else None
     di = _hoi("SELECT (SELECT COUNT(*) FROM tt_buoi), (SELECT COUNT(*) FROM tt_diem)")
-    sr = _hoi("SELECT MAX(ngay_yc), COUNT(*) FROM dv_sr_bi_dong")
-    rm = _hoi("SELECT MAX(ngay_chot), COUNT(*) FROM dv_roi_mang")
+    kq = nguon_dvkh.bang(nay)
     ngay = lambda v: f"{pd.to_datetime(v):%d/%m/%Y}" if v else "–"                      # noqa: E731
     return [
         {"nguon": "Kinh doanh: hợp đồng Internet", "trang_thai": "Đang dùng" if t else "Chưa có", "den": ngay(den),
          "ghi_chu": f"{t['tao']:,} hợp đồng tạo trong {SO_THANG} tháng, {t['co_pop']:.0f}% có mã POP.".replace(",", ".") if t else ""},
         {"nguon": "Lịch sử đi thị trường", "trang_thai": "Đang ghi trong app" if di and di[0] else "Chưa có", "den": "–",
          "ghi_chu": f"{di[0]} buổi đăng ký, {di[1]} điểm ghi. File lịch sử cũ: chờ nạp." if di else "Chờ file lịch sử."},
-        {"nguon": "Dịch vụ khách hàng: SR, rời mạng", "trang_thai": "Giai đoạn 2" if sr and sr[1] else "Chưa có", "den": ngay(sr[0] if sr else None),
-         "ghi_chu": f"Rời mạng chốt {ngay(rm[0] if rm else None)}. Cần nạp đều để đề xuất đúng."},
+        _dong_dvkh(kq),
         {"nguon": "Kỹ thuật: sự cố, checklist, nhân lực", "trang_thai": "Giai đoạn 3", "den": "–", "ghi_chu": "Chưa có file của Đà Nẵng, Quảng Nam."},
         {"nguon": "Hạ tầng: port theo POP", "trang_thai": "Giai đoạn 3", "den": "–", "ghi_chu": "Chưa có. Cần báo cáo port, hoặc map.fpt.net sau khi được đơn vị quản lý cho phép."},
     ]

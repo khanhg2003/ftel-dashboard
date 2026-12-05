@@ -110,7 +110,7 @@ def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
         login_user(_tk("admin"))
         ve = repr(thitruong.layout())
         assert all(i in ve for i in ("dtt-tq-kpi", "dtt-db-bang", "dtt-tv-bang", "dtt-nd-bang", "Tư vấn triển khai"))
-        moc, the, hinh, tiem, can = tab_db.tong_quan("", "")
+        moc, the, hinh, tiem, can, _, _ = tab_db.tong_quan("", "")
         assert "Hợp đồng Internet" in moc and len(the) == 5 and hinh.data and tiem
         _, cot, rows, chon = tab_db.bang_dia_ban("DNG", "", "phuong")
         assert any(c["field"] == "can_di" for c in cot) and rows and len(chon) == len(rows)

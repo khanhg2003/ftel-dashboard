@@ -12,6 +12,7 @@ from app.org import phong_order
 from app.phan_tich import ten_xa
 from app.thi_truong import cai_dat, danh_muc, quyen, tu_van
 from app.thi_truong import dia_ban as db
+from app.thi_truong import nguon_dvkh as dv
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, chu_giai, field, seg_control, so_vn
 from app.ui.icons import icon
@@ -21,6 +22,7 @@ from app.ui.pages.thitruong_dia_ban import KHU_CHON
 COT = [{"field": "ngay_hien", "headerName": "Ngày", "width": 80, "pinned": "left"}, {"field": "phong_ten", "headerName": "Phòng", "width": 115, "pinned": "left"},
        {"field": "pop", "headerName": "POP", "width": 110, "cellClass": "o-bam"}, {"field": "phuong_nhan", "headerName": "Phường / xã", "minWidth": 170, "flex": 1},
        {"field": "khu", "headerName": "Khu vực", "width": 115}, {"field": "diem", "headerName": "Điểm phù hợp", "type": "numericColumn", "width": 125, "valueFormatter": SO},
+       {"field": "luu_y", "headerName": "Lưu ý", "minWidth": 200, "flex": 1, "tooltipField": "luu_y"},
        {"field": "du_phong", "headerName": "Dự phòng", "minWidth": 210, "flex": 1, "tooltipField": "du_phong"}]
 COT_NGUON = [{"field": "nguon", "headerName": "Nguồn", "minWidth": 260, "flex": 1}, {"field": "trang_thai", "headerName": "Tình trạng", "width": 175},
              {"field": "den", "headerName": "Số tới ngày", "width": 125}, {"field": "ghi_chu", "headerName": "Ghi chú", "minWidth": 320, "flex": 2, "tooltipField": "ghi_chu"}]
@@ -62,6 +64,7 @@ def du_lieu(ngay: str, so_ngay: int, khu: str, phong: str | None) -> tuple[str, 
     ten, thu_tu = db.ten_phong(), {p["code"]: i for i, p in enumerate(phong_order())}
     dong = [{**x, "khoa": f"{x['ngay']}|{x['phong']}", "phong_ten": ten.get(x["phong"], x["phong"])} for x in kq["dong"] if not phong or x["phong"] == phong]
     dong.sort(key=lambda x: (x["ngay"], thu_tu.get(x["phong"], 999)))                  # cùng thứ tự phòng như Báo cáo Tổng
+    them_luu_y(dong, dv.bang(now.date()))
     moc = f"Dựa trên hợp đồng từ {kq['tu']:%d/%m} đến {kq['den']:%d/%m/%Y} (90 ngày). {so_vn(len(dong))} gợi ý."
     thieu = [p for p in kq["chua_xep"] if not phong or p == phong]
     if thieu:
@@ -69,6 +72,16 @@ def du_lieu(ngay: str, so_ngay: int, khu: str, phong: str | None) -> tuple[str, 
     if (date.fromisoformat(ngay[:10]) - den).days > 7:
         moc += " Số hợp đồng đã cách ngày đi hơn 7 ngày, nạp file mới để gợi ý đúng hơn."
     return moc, dong
+
+
+def them_luu_y(dong: list[dict], kq: dict | None) -> list[dict]:
+    """Gợi ý rơi vào phường đang cần giữ khách thì nhắc đi cùng Dịch vụ khách hàng (không đổi điểm phù hợp)."""
+    for r in dong:
+        x = dv.cua_phuong(kq, r["phuong"]) if r["khu"] == db.TEN_KHU["DNG"] else None
+        r["luu_y"] = f"Cần giữ khách ({x['diem']} điểm): đi cùng DVKH" if x and x["can_giu"] else ""
+        if r["luu_y"]:
+            r["ly_do"] = r["ly_do"] + [f"Phường đang cần giữ khách ({x['diem']} / 100): ngoài bán mới nên ghé chăm sóc khách cũ cùng Dịch vụ khách hàng." + (" Số DVKH đã cũ." if kq["cu"] else "")]
+    return dong
 
 
 def ve_ly_do(r: dict | None):
