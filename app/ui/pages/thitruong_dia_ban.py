@@ -93,7 +93,7 @@ def vung(thang: list[str]) -> list:
               html.Div(id="dtt-db-moc", className="desc dtt-dp-moc"),
               bang("dtt-db-bang", cot_bang("phuong", bgd), cao=520, lop=f"{LOP} luoi-ke", tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),
               html.Div([icon("zoom_in", 14), html.Span("Bấm vào một địa bàn để xem chi tiết")], className="goi-y-bam"),
-              chu_giai("Cách tính", [("Số liệu", "Hợp đồng Internet theo CN quản lý Đà Nẵng và Quảng Nam. Khác cách đếm của Báo cáo Tổng."),
+              chu_giai("Cách tính", [("Số liệu", "Hợp đồng Internet theo CN quản lý Đà Nẵng và Quảng Nam, không tính hợp đồng chi nhánh khác bán hộ (riêng điểm Cần đi có tính). Khác cách đếm của Báo cáo Tổng."),
                                      ("Tiềm năng", TIP_TIEM_NANG.replace("\n", " ")), ("Cần đi", TIP_CAN_DI.replace("\n", " ") + " Tính trên 90 ngày gần nhất, không đổi theo ô Kỳ."),
                                      *([("Cần giữ", TIP_CAN_GIU.replace("\n", " "))] if bgd else []),
                                      ("Năng lực", TIP_NANG_LUC.replace("\n", " ") + " Số lấy từ file Kỹ thuật và bảng port do Ban Giám đốc nạp.")])], title="Địa bàn"),
@@ -108,6 +108,10 @@ def vung(thang: list[str]) -> list:
 def _can_di() -> dict:
     kq = dp.bang_diem(gio_viet_nam())
     return {x["phuong"]: x for x in (kq or {}).get("phuong", [])}
+
+
+def _canh_bao_ngoai() -> str:
+    return (dp.bang_diem(gio_viet_nam()) or {}).get("canh_bao", "")
 
 
 def _lan_di_chu(x: dict | None) -> str:
@@ -174,7 +178,7 @@ def _moc(df, den: date, thang: str) -> str:
     dau = df.ngay_tao.min()
     tu = db.tu_ngay(den) if dau != dau else dau.date()                                  # database mới nạp có thể chưa đủ 6 tháng: ghi ngày thật
     ky = f"tháng {thang[5:]}/{thang[:4]}" if thang else f"tạo từ {tu:%d/%m/%Y}"
-    return f"Hợp đồng Internet {ky}, số tới {den:%d/%m/%Y} (chưa tính hôm nay). Khu vực theo CN quản lý của hợp đồng."
+    return f"Hợp đồng Internet {ky}, số tới {den:%d/%m/%Y} (chưa tính hôm nay). Khu vực theo CN quản lý của hợp đồng, không tính hợp đồng chi nhánh khác bán hộ."
 
 
 def hinh_thang(dong: list[dict], cao: int = 280) -> go.Figure:
@@ -199,7 +203,8 @@ def tong_quan(khu: str, thang: str):
     can = sorted((r for r in phuong if r["can_di"] is not None), key=lambda r: -r["can_di"])[:8]
     kq = dv.bang(gio_viet_nam().date())
     giu = [] if khu == "QNM" else dong_giu(phuong, kq)                          # DVKH chỉ có Đà Nẵng
-    return _moc(df, den, thang), the, hinh_thang(db.theo_thang(df, khu)), [r for r in phuong if r["diem"] is not None][:8], can, _moc_dvkh(kq), giu
+    moc = " ".join(x for x in (_moc(df, den, thang), _canh_bao_ngoai()) if x)
+    return moc, the, hinh_thang(db.theo_thang(df, khu)), [r for r in phuong if r["diem"] is not None][:8], can, _moc_dvkh(kq), giu
 
 
 def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
@@ -213,6 +218,7 @@ def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
     moc = _moc(df, den, thang) + f" {so_vn(len(rows))} địa bàn, {so_vn(sum(1 for r in rows if r['diem'] is not None))} đủ mẫu để chấm. {nl.chu_moc(nang)}"
     if cap == "phuong":
         them_can_di(rows, _can_di())
+        moc = " ".join(x for x in (moc, _canh_bao_ngoai()) if x)
         if bgd:
             kq = dv.bang(gio_viet_nam().date())
             them_can_giu(rows, kq)
@@ -254,7 +260,7 @@ def can_di(phuong: str) -> list:
     lan = ("Chưa có lần đi nào được ghi nhận ở phường này." if not x["lan_cuoi"] else
            f"Lần đi gần nhất: {date.fromisoformat(x['lan_cuoi']):%d/%m/%Y} ({', '.join(x['phong_cuoi'])}), cách {x['so_ngay']} ngày.")
     dau = f"Cần đi: ít dữ liệu, không chấm (dưới {dp.IT_DU_LIEU} hợp đồng)" if it else f"Cần đi: {x['diem']} / 100 điểm, hạng {x['hang']}"
-    return [html.H3(dau),
+    return [html.H3(dau), alert(kq["canh_bao"], "warn") if kq.get("canh_bao") else None,
             _khoi("Bên ngoài bán vào", x["d_ngoai"], dp.TOI_DA["ngoai"], f"{so_vn(x['ngoai'])} trong {so_vn(x['so_hd'])} hợp đồng mới 90 ngày ({so_vn(x['ty_le_ngoai'], 1)}%) do đơn vị ngoài Đà Nẵng, Quảng Nam bán.",
                   None if it else f"Phường cao nhất là {so_vn(kq['cao_nhat'], 1)}%, được đủ {dp.TOI_DA['ngoai']} điểm.", f"Đơn vị ngoài bán nhiều nhất: {don_vi}." if don_vi else None),
             _khoi("Sale mình giảm", x["d_giam"], dp.TOI_DA["giam"], f"{kq['moi_tu']:%d/%m}–{kq['den']:%d/%m} mình bán {so_vn(x['minh_moi'])} hợp đồng; {kq['truoc_tu']:%d/%m}–{kq['truoc_den']:%d/%m} bán {so_vn(x['minh_truoc'])}.", doi),

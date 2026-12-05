@@ -9,6 +9,7 @@ import pytest
 from tests.test_thi_truong import NAY, _bat, _phong, _tk, pytestmark, sach  # noqa: F401
 
 from app.thi_truong import dia_ban as db, nguon, tu_van
+from app.thi_truong import diem_phuong as dp
 
 DEN = date(2026, 9, 30)
 
@@ -32,6 +33,16 @@ def test_chuan_hoa_khu_phuong_va_ma_pop():
     assert db.ma_pop("dngp123 abc") == "DNGP123" and db.ma_pop("QNMP044/2") == "QNMP044" and db.ma_pop("HCMP123") == "" and db.ma_pop(None) == ""
     assert db.ten_dep("Phường Hai Chau") == "Phường Hải Châu" and db.ten_dep("Xã Duy Xuyen") == "Xã Duy Xuyên" and db.ten_dep("Phường Lạ Hoắc") == "Phường Lạ Hoắc"
     assert db.tu_ngay(DEN) == date(2026, 4, 1) and db.tu_ngay(date(2027, 2, 3)) == date(2026, 9, 1)
+
+
+def test_hop_dong_ban_ho_khong_tinh_vao_dia_ban():
+    dong = _hd("Phuong Hai Chau", "2026-09-05", "2026-09-06", 3) + _hd("Phuong Hai Chau", "2026-07-05", "2026-07-06", 5, phong="NGOAI_CN") + _hd("Phuong Hai Chau", "2026-09-05", None, 1, phong=None)
+    assert len(db.chuan_hoa(pd.DataFrame(dong), db.tu_ngay(DEN), DEN)) == 4
+
+
+def test_canh_bao_khi_thieu_hop_dong_ben_ngoai_gan_day():
+    assert dp.canh_bao_ngoai(DEN, None) == "" and dp.canh_bao_ngoai(DEN, DEN - timedelta(days=14)) == ""
+    assert "mới có tới 15/09" in dp.canh_bao_ngoai(DEN, date(2026, 9, 15))
 
 
 def test_diem_tiem_nang_theo_san_luong_ty_le_va_da_tang():

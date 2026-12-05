@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from app.bo_nho import nho
 from app.db import engine
-from app.org import phong_all
+from app.org import ma_ngoai_chi_nhanh, phong_all
 from app.phan_tich import ten_xa
 
 KHU = {"DNG": ("DNG_01", "DNG_02"), "QNM": ("QNM",)}
@@ -93,7 +93,9 @@ def doc(den: date) -> pd.DataFrame:
 
 
 def chuan_hoa(df: pd.DataFrame, tu: date, den: date) -> pd.DataFrame:
-    """Hàm thuần: dòng thô của file -> dòng địa bàn."""
+    """Hàm thuần: dòng thô của file -> dòng địa bàn. HĐ chi nhánh khác bán hộ không tính (quy tắc 16/10/2026); loại này lại chỉ có trong vài file nạp riêng,
+    để lại thì các tháng không có file đó trông như giảm mạnh."""
+    df = df[df.phong_code != ma_ngoai_chi_nhanh()]
     ve = {c: k for k, ds in KHU.items() for c in ds}
     ra = pd.DataFrame({"khu": df.cn_quan_ly.map(ve),
                        "phuong": [ten_xa(x) for x in df.quan_huyen], "pop": [ma_pop(x) for x in df.tap_diem], "phong": df.phong_code.fillna("")})
