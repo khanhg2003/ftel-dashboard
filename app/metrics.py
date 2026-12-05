@@ -118,23 +118,28 @@ def tracking_table(thang: str, metric: str = "online", cong_don: bool = False,
 # File Internet xuất riêng từng chi nhánh (Đà Nẵng: DNG_01 + DNG_02, Quảng Nam: QNM) - mỗi file là
 # bản chụp riêng, nên "file mới nhất" phải xét theo từng chi nhánh (như sheet dán cả hai file).
 NHOM_FILE_INTERNET = {"DNG": ("DNG_01", "DNG_02"), "QNM": ("QNM",)}
+# File hiện trạng (bản chụp cuộn) luôn có hợp đồng mới tạo. Lần nạp mà hợp đồng mới nhất của nó cũ hơn chừng này ngày so với dữ liệu mới nhất của chi nhánh
+# là file LỊCH SỬ nạp bù: không được coi là bản chụp, cũng không được lấy làm mốc "một nửa" (05/12/2026: file lịch sử tới 31/07 lớn gấp đôi làm số tồn Đà Nẵng còn 6).
+NGAY_FILE_HIEN_TRANG = 30
 
 
 @nho("so_lieu", 30)
 def lan_nap_moi_nhat_theo_chi_nhanh() -> dict[str, int]:
     """{nhóm chi nhánh: mã lần nạp đầy đủ gần nhất của file chi nhánh đó}.
 
-    Đếm trên chính bảng hợp đồng: dòng mang mã lần nạp cuối cùng đã ghi nó. Lần nạp mới nhất có số
-    hợp đồng của chi nhánh chỉ bằng dưới một nửa lần nhiều nhất thì coi là file lẻ, bỏ qua.
+    Đếm trên chính bảng hợp đồng: dòng mang mã lần nạp cuối cùng đã ghi nó. Bỏ các lần nạp file lịch sử (xem `NGAY_FILE_HIEN_TRANG`); trong số còn lại, lần nạp mới
+    nhất có số hợp đồng của chi nhánh chỉ bằng dưới một nửa lần nhiều nhất thì coi là file lẻ, bỏ qua.
     """
-    df = pd.read_sql_query(text("""SELECT batch_id, cn_ban, COUNT(*) AS n FROM fact_internet
+    df = pd.read_sql_query(text("""SELECT batch_id, cn_ban, COUNT(*) AS n, MAX(ngay_tao_hd) AS moi FROM fact_internet
                              WHERE batch_id IS NOT NULL GROUP BY batch_id, cn_ban"""), engine)
+    df["moi"] = pd.to_datetime(df["moi"], errors="coerce")
     out = {}
     for nhom, cns in NHOM_FILE_INTERNET.items():
-        g = df[df.cn_ban.isin(cns)].groupby("batch_id").n.sum().sort_index(ascending=False)
+        g = df[df.cn_ban.isin(cns)].groupby("batch_id").agg(n=("n", "sum"), moi=("moi", "max")).sort_index(ascending=False)
         if g.empty:
             continue
-        day_du = g[g >= 0.5 * g.max()]
+        g = g[g.moi.isna() | (g.moi >= g.moi.max() - pd.Timedelta(days=NGAY_FILE_HIEN_TRANG))]
+        day_du = g.n[g.n >= 0.5 * g.n.max()]
         out[nhom] = int(day_du.index[0])
     return out
 

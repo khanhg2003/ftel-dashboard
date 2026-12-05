@@ -80,8 +80,8 @@ def test_ban_ngoai_tinh_la_phan_bu_cua_pttb_cnql():
 # ---------------------------------------------------------- file cuộn 3 tháng
 def _gia_lap_lan_nap(monkeypatch, dong):
     import app.metrics as m
-    df = pd.DataFrame(dong, columns=["batch_id", "cn_ban", "n"])
-    monkeypatch.setattr(m.pd, "read_sql_query", lambda *a, **k: df)
+    df = pd.DataFrame([d if len(d) == 4 else (*d, "2026-12-05") for d in dong], columns=["batch_id", "cn_ban", "n", "moi"])        # moi = ngày tạo HĐ mới nhất
+    monkeypatch.setattr(m.pd, "read_sql_query", lambda *a, **k: df.copy())
     return m
 
 
@@ -100,6 +100,23 @@ def test_file_le_khong_dung_de_loc_so_ton(monkeypatch):
     m = _gia_lap_lan_nap(monkeypatch, [(60, "DNG_01", 30), (59, "DNG_01", 3394), (59, "DNG_02", 4771),
                                        (58, "QNM", 2063)])
     assert m.lan_nap_moi_nhat_theo_chi_nhanh() == {"DNG": 59, "QNM": 58}
+
+
+def test_file_lich_su_nap_bu_khong_lam_file_hang_ngay_thanh_file_le(monkeypatch):
+    # đúng tình huống 05/12/2026: file lịch sử (hợp đồng tới 31/07) còn 24.641 dòng, file hằng ngày 10.296 dòng chưa tới một nửa -> trước đây số tồn Đà Nẵng còn 6
+    m = _gia_lap_lan_nap(monkeypatch, [(1343, "DNG_01", 4203, "2026-12-05"), (1343, "DNG_02", 6093, "2026-12-05"), (1342, "DNG_02", 2, "2026-12-05"),
+                                       (1333, "DNG_01", 1370, "2026-12-04"), (1333, "DNG_02", 1911, "2026-12-03"),
+                                       (1319, "DNG_01", 11444, "2026-07-31"), (1319, "DNG_02", 13197, "2026-07-31"), (1339, "QNM", 3630, "2026-12-04")])
+    assert m.lan_nap_moi_nhat_theo_chi_nhanh() == {"DNG": 1343, "QNM": 1339}
+    # file lịch sử nạp SAU cùng cũng không được lấy làm bản chụp
+    m = _gia_lap_lan_nap(monkeypatch, [(1400, "DNG_01", 30000, "2026-06-30"), (1343, "DNG_01", 9000, "2026-12-05")])
+    from app.bo_nho import xoa
+    xoa("so_lieu")
+    assert m.lan_nap_moi_nhat_theo_chi_nhanh() == {"DNG": 1343}
+    # lần nạp không có ngày tạo hợp đồng nào thì vẫn xét như cũ
+    m = _gia_lap_lan_nap(monkeypatch, [(5, "QNM", 100, None)])
+    xoa("so_lieu")
+    assert m.lan_nap_moi_nhat_theo_chi_nhanh() == {"QNM": 5}
 
 
 def test_chua_nap_file_nao_thi_ton_la_moi_hop_dong_chua_online(monkeypatch):
