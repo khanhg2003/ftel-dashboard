@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import session_scope
 from app.thi_truong import buoi as bm
-from app.thi_truong import cai_dat, o_luoi
+from app.thi_truong import cai_dat, luat, o_luoi
 from app.thi_truong.models import TtDiem, dam_bao_bang
 from app.thoi_gian import LECH_GIO_VN
 
@@ -96,7 +96,9 @@ def _ghi_mot(acc_norm: str, ma_may: str, sach: dict, buoi: dict, now: datetime, 
             return {"ok": False, "loi": f"Đã đủ {TOI_DA_MOI_NGAY} điểm trong ngày."}
         hop_le, canh_bao = danh_gia_diem(sach, truoc, ch)
         s.add(TtDiem(ma_may=ma_may, buoi_id=buoi["id"], ngay=ngay, acc_norm=acc_norm, o=o, nhan_luc=now, hop_le=hop_le, canh_bao=canh_bao, **sach))
-    trong_khu = any(o in k["o"] for k in buoi["khu"] if k["trang_thai"] != "tu_choi")
+    khus = [k for k in buoi["khu"] if k["trang_thai"] != "tu_choi"]
+    trong_khu = (luat.toa_cua_diem(khus, o, sach["lat"], sach["lon"], ch["ban_kinh_chung_cu"]) is not None
+                 or any(o in k["o"] for k in khus if k["loai"] != "chung_cu"))
     return {"ok": True, "hop_le": hop_le, "canh_bao": canh_bao, "o": o, "trong_khu": trong_khu}
 
 

@@ -11,12 +11,12 @@ from app.models import AuditLog, CaiDat
 KHOA = "tt.cau_hinh"
 MAC_DINH = {
     "mo": False, "chan": False,
-    "ngay_do": 14, "ngay_do_chung_cu": 30, "ngay_vang": 30,
+    "ngay_do": 14, "ngay_do_chung_cu": 30, "ngay_vang": 30, "ban_kinh_chung_cu": 100,
     "diem_toi_thieu": 3, "sai_so_toi_da": 100,
     "khu_toi_da": 2, "o_toi_da": 15, "dang_ky_truoc_ngay": 2, "gio_dang_ky": 14, "gio_tu_nha": 16,
 }
 # (nhỏ nhất, lớn nhất) cho từng con số BGĐ được chỉnh
-GIOI_HAN = {"ngay_do": (1, 90), "ngay_do_chung_cu": (1, 180), "ngay_vang": (1, 180), "diem_toi_thieu": (1, 20), "sai_so_toi_da": (20, 500),
+GIOI_HAN = {"ngay_do": (1, 90), "ngay_do_chung_cu": (1, 180), "ngay_vang": (1, 180), "ban_kinh_chung_cu": (50, 300), "diem_toi_thieu": (1, 20), "sai_so_toi_da": (20, 500),
             "khu_toi_da": (1, 10), "o_toi_da": (1, 80), "dang_ky_truoc_ngay": (0, 14), "gio_dang_ky": (0, 24), "gio_tu_nha": (0, 24)}
 BAN_KINH_CHUNG_CU_M = 80            # hai điểm chung cư cách nhau không quá chừng này là cùng một toà
 SO_NGAY_GIU_TOA_DO = 183            # sau 6 tháng xoá toạ độ, giữ ô và ngày

@@ -87,7 +87,7 @@ def toi():
            for k in (b["khu"] if b else []) if k["trang_thai"] != "tu_choi"]
     return jsonify({"ok": True, "ten": lk["ho_ten"], "phong": lk["phong"], "ngay": f"{now:%d/%m/%Y}", "co_buoi": b is not None, "khu": khu,
                     "dem": diem.so_diem_hom_nay(lk["acc_norm"], now.date()), "luoi": o_luoi.hang_so(), "viec": [list(x) for x in diem.HANH_DONG.items()], "doi_thu": list(diem.DOI_THU),
-                    "sai_so_toi_da": cai_dat.doc()["sai_so_toi_da"]})
+                    "sai_so_toi_da": cai_dat.doc()["sai_so_toi_da"], "ban_kinh_chung_cu": cai_dat.doc()["ban_kinh_chung_cu"]})
 
 
 @bp.post("/api/thi-truong/diem")

@@ -1,4 +1,4 @@
-"""Danh sách sale của một phòng và các phường / xã của chi nhánh DNG (chỉ đọc dữ liệu có sẵn của app)."""
+"""Danh sách sale của một phòng và các phường / xã đăng ký đi được (chỉ đọc dữ liệu có sẵn của app)."""
 from __future__ import annotations
 
 from datetime import date
@@ -12,6 +12,7 @@ from app.phan_tich import ten_xa
 from app.thi_truong.dia_ban import ten_dep
 
 CN_QUAN_LY = ("DNG_01", "DNG_02")        # "chi nhánh DNG" = hợp đồng có CN quản lý một trong hai mã này (CEO chốt 29/11/2026)
+CN_QUANG_NAM = "QNM"
 
 
 def ds_sale(phong: str, ngay: date) -> list[dict]:
@@ -30,8 +31,15 @@ def ds_sale(phong: str, ngay: date) -> list[dict]:
 
 @nho("so_lieu")
 def ds_phuong() -> list[dict]:
-    """[{gia_tri: chữ trong file, nhan: tên có dấu}] của hợp đồng Internet chi nhánh DNG, nơi nhiều hợp đồng đứng trước."""
-    sql = text("""SELECT quan_huyen, COUNT(*) AS so FROM fact_internet WHERE cn_quan_ly IN (:a, :b) AND quan_huyen IS NOT NULL AND quan_huyen <> ''
-                  GROUP BY quan_huyen ORDER BY so DESC""")
-    df = pd.read_sql_query(sql, engine, params={"a": CN_QUAN_LY[0], "b": CN_QUAN_LY[1]})
-    return [{"gia_tri": r.quan_huyen, "nhan": ten_dep(ten_xa(r.quan_huyen))} for r in df.itertuples() if ten_xa(r.quan_huyen) != "Không rõ"]
+    """Phường / xã đăng ký đi được: [{gia_tri: chữ trong file, nhan: tên có dấu, khu: "DNG"|"QNM"}]. Đà Nẵng trước, rồi Quảng Nam; nơi nhiều hợp đồng đứng trước.
+    Phòng Đà Nẵng đi sang Quảng Nam là bình thường (CEO chốt 05/12/2026)."""
+    sql = text("""SELECT quan_huyen, COUNT(*) AS so, SUM(CASE WHEN cn_quan_ly = :q THEN 1 ELSE 0 END) AS qnm FROM fact_internet
+                  WHERE cn_quan_ly IN (:a, :b, :q) AND quan_huyen IS NOT NULL AND quan_huyen <> '' GROUP BY quan_huyen ORDER BY so DESC""")
+    df = pd.read_sql_query(sql, engine, params={"a": CN_QUAN_LY[0], "b": CN_QUAN_LY[1], "q": CN_QUANG_NAM})
+    ra = []
+    for r in df.itertuples():
+        if ten_xa(r.quan_huyen) == "Không rõ":
+            continue
+        khu = "QNM" if r.qnm * 2 > r.so else "DNG"
+        ra.append({"gia_tri": r.quan_huyen, "nhan": ten_dep(ten_xa(r.quan_huyen)) + (" · Quảng Nam" if khu == "QNM" else ""), "khu": khu})
+    return sorted(ra, key=lambda x: x["khu"] != "DNG")

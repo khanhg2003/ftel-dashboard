@@ -17,6 +17,7 @@ from app.ui.luoi import LOP, SO, bang
 
 PHAM_VI = (("1", "Chỉ ngày đã chọn"), ("7", "7 ngày tới ngày đã chọn"), ("30", "30 ngày tới ngày đã chọn"))
 O_SO = (("ngay_do", "Đỏ: phòng khác đi trong (ngày)"), ("ngay_do_chung_cu", "Chung cư đỏ trong (ngày)"), ("ngay_vang", "Vàng tới (ngày)"),
+        ("ban_kinh_chung_cu", "Chung cư: tính điểm trong bán kính (m)"),
         ("diem_toi_thieu", "Số điểm để tính ô đã đi"), ("sai_so_toi_da", "Sai số vị trí tối đa (m)"), ("khu_toi_da", "Số khu tối đa mỗi buổi"),
         ("o_toi_da", "Số ô tối đa mỗi buổi"), ("dang_ky_truoc_ngay", "Đăng ký trước tối đa (ngày)"), ("gio_dang_ky", "Hạn đăng ký cho hôm nay (giờ)"), ("gio_tu_nha", "Giờ tự nhả chỗ nếu chưa ghi điểm"))
 COT_SALE = [{"field": "phong", "headerName": "Phòng", "width": 90}, {"field": "ho_ten", "headerName": "Sale", "minWidth": 180, "flex": 1},

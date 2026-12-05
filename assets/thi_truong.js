@@ -23,7 +23,7 @@
   }
   function docLuoi() {
     var e = document.getElementById("dtt-map-dk");
-    if (e) LUOI = { vi: parseFloat(e.getAttribute("data-luoi-vi")), kinh: parseFloat(e.getAttribute("data-luoi-kinh")) };
+    if (e) LUOI = { vi: parseFloat(e.getAttribute("data-luoi-vi")), kinh: parseFloat(e.getAttribute("data-luoi-kinh")), cc: parseFloat(e.getAttribute("data-ban-kinh-cc")) || 100 };
     return LUOI;
   }
   function oCua(lat, lon) { return Math.floor(lat / LUOI.vi) + ":" + Math.floor(lon / LUOI.kinh); }
@@ -88,7 +88,7 @@
 
   function veDonVi(b, x, mau, day, mo, nhan) {
     var l;
-    if (x.loai === "cc" || x.loai === "chung_cu") l = L.circle([x.lat, x.lon], { radius: 45, color: mau, weight: day + 1, fillOpacity: mo + 0.2 });
+    if (x.loai === "cc" || x.loai === "chung_cu") l = L.circle([x.lat, x.lon], { radius: LUOI.cc, color: mau, weight: day + 1, fillOpacity: mo + 0.2 });
     else l = L.rectangle(hopO(x.o), { color: mau, weight: day, fillOpacity: mo });
     if (nhan) l.bindTooltip(chuAnToan(nhan), { sticky: true });
     l.addTo(b.lop);
@@ -102,7 +102,10 @@
       if (k.loai === "chung_cu") veDonVi(b, k, MAU.khu, 3, 0.15, k.ten);
       else k.o.forEach(function (o) { veDonVi(b, { loai: "o", o: o }, MAU.khu, 3, 0.12, k.ten); });
     });
-    if (chon && chon.diem) L.circleMarker(chon.diem, { radius: 9, color: "#fff", weight: 2, fillColor: MAU.chon, fillOpacity: 1 }).addTo(b.lop);
+    if (chon && chon.diem) {
+      L.circle(chon.diem, { radius: LUOI.cc, color: MAU.chon, weight: 2, fillOpacity: 0.18, interactive: false }).addTo(b.lop);
+      L.circleMarker(chon.diem, { radius: 9, color: "#fff", weight: 2, fillColor: MAU.chon, fillOpacity: 1 }).addTo(b.lop);
+    }
     else ((chon && chon.o) || []).forEach(function (o) { L.rectangle(hopO(o), { color: MAU.chon, weight: 2, fillOpacity: 0.35, interactive: false }).addTo(b.lop); });
   }
   function veTheoDoi_(du_lieu) {

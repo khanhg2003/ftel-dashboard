@@ -107,7 +107,8 @@ def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
     from dash.exceptions import PreventUpdate
     from flask_login import login_user
 
-    from app.thi_truong import cai_dat
+    from app.phan_tich import ten_xa
+    from app.thi_truong import cai_dat, danh_muc
     from app.ui.app import app
     from app.ui.pages import thitruong, thitruong_dia_ban as tab_db, thitruong_nguon as tab_nd, thitruong_tu_van as tab_tv
     with app.server.test_request_context():
@@ -134,6 +135,8 @@ def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
         dien, ly_do = tab_tv.mang_sang(goi_y, ch)
         assert dien["ten"] == "POP DNGP001" and dien["phong"] == phong and ly_do == ""
         assert tab_tv.mang_sang({**goi_y, "phong": "TAMKY"}, ch)[0] is None and tab_tv.mang_sang({**goi_y, "ngay": "2031-01-01"}, ch)[0] is None
-        assert "Quảng Nam" in tab_tv.mang_sang({**goi_y, "khu": "Quảng Nam"}, ch)[1]
+        qnm = next(p for p in danh_muc.ds_phuong() if p["khu"] == "QNM")
+        dien_qnm = tab_tv.mang_sang({**goi_y, "khu": "Quảng Nam", "phuong": ten_xa(qnm["gia_tri"])}, ch)[0]
+        assert dien_qnm["phuong"] == qnm["gia_tri"], "phòng Đà Nẵng mang gợi ý ở Quảng Nam sang đăng ký được"
         _, dong = tab_tv.du_lieu("2026-09-12", 1, "", None)
         assert dong and all(x["phong_ten"] for x in dong) and [x["phong"] for x in dong][0].startswith("IBB"), "phòng xếp như Báo cáo Tổng"

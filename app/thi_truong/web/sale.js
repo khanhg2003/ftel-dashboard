@@ -15,9 +15,17 @@
     (ketQua || []).forEach(function (r) { da[r.ma] = true; });
     return hang.filter(function (d) { return !da[d.ma]; });
   }
+  function cachMet(a, b, c, d) {
+    var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+    return 2 * 6371000 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+  }
+  /* Điểm thuộc khu của đội: trong ô đã chọn, hoặc trong bán kính quanh chung cư (giống máy chủ). */
+  function trongKhu(khu, lat, lon, o, banKinh) {
+    return khu.some(function (k) { return k.loai === "chung_cu" ? cachMet(lat, lon, k.lat, k.lon) <= banKinh : k.o.indexOf(o) >= 0; });
+  }
   function trongApp(ua) { return /Zalo|FBAN|FBAV|Instagram|Line\//i.test(ua || ""); }
 
-  if (typeof module !== "undefined" && module.exports) { module.exports = { oCua: oCua, hopO: hopO, conCho: conCho, trongApp: trongApp }; return; }
+  if (typeof module !== "undefined" && module.exports) { module.exports = { oCua: oCua, hopO: hopO, conCho: conCho, trongApp: trongApp, trongKhu: trongKhu }; return; }
 
   var MA = decodeURIComponent(location.pathname.split("/").pop() || "");
   var KHOA_CHO = "tt_cho_" + MA.split(".")[0];
@@ -104,13 +112,16 @@
         L.rectangle(h, { color: "#0072BC", weight: 1, fillOpacity: 0.18 }).bindTooltip(k.ten).addTo(TT.ban_do);
         khung.push(h[0], h[1]);
       });
-      if (k.loai === "chung_cu") { L.marker([k.lat, k.lon]).bindTooltip(k.ten).addTo(TT.ban_do); khung.push([k.lat, k.lon]); }
+      if (k.loai === "chung_cu") {
+        L.circle([k.lat, k.lon], { radius: d.ban_kinh_chung_cu, color: "#0072BC", weight: 1, fillOpacity: 0.12 }).addTo(TT.ban_do);
+        L.marker([k.lat, k.lon]).bindTooltip(k.ten).addTo(TT.ban_do); khung.push([k.lat, k.lon]);
+      }
     });
     if (khung.length) TT.ban_do.fitBounds(khung, { padding: [20, 20], maxZoom: 17 });
   }
   function veViTri(lat, lon, saiSo) {
     var d = TT.du_lieu, o = oCua(lat, lon, d.luoi);
-    var trong = d.khu.some(function (k) { return k.o.indexOf(o) >= 0; });
+    var trong = trongKhu(d.khu, lat, lon, o, d.ban_kinh_chung_cu);
     el("vi-tri").textContent = "Lần ghi gần nhất: sai số ±" + Math.round(saiSo) + " m · " + (trong ? "trong khu của đội." : "ngoài khu đã đăng ký.");
     if (!TT.ban_do || !window.L) return;
     if (TT.toi) { TT.ban_do.removeLayer(TT.toi); TT.ban_do.removeLayer(TT.vong); }

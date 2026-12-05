@@ -45,7 +45,7 @@ def chuan_khu(khus: list[dict], ch: dict, chien_dich: str) -> list[dict]:
             except (KeyError, TypeError, ValueError):
                 raise LoiDangKy(f"Chung cư “{ten}” chưa được chấm vị trí trên bản đồ.") from None
             if not o_luoi.trong_khung(lat, lon):
-                raise LoiDangKy("Vị trí nằm ngoài khu vực Đà Nẵng.")
+                raise LoiDangKy("Vị trí nằm ngoài khu vực Đà Nẵng - Quảng Nam.")
             if any(o_luoi.khoang_cach_m(lat, lon, a, b) <= cai_dat.BAN_KINH_CHUNG_CU_M for a, b in da_cc):
                 raise LoiDangKy(f"Chung cư “{ten}” trùng vị trí với một khu khác trong cùng buổi.")
             da_cc.append((lat, lon))
@@ -183,19 +183,18 @@ def ds_buoi(tu: date, den: date, now: datetime) -> list[dict]:
         ids = [b.id for b in buoi]
         khu = luat._khu_theo_buoi(s, ids)
         tv: dict[int, list] = {}
-        diem: dict[int, dict] = {}
+        dem = luat.dem_diem(s, khu, ids, ch["ban_kinh_chung_cu"])
         if ids:
             for r in s.execute(select(TtThanhVien).where(TtThanhVien.buoi_id.in_(ids))).scalars():
                 tv.setdefault(r.buoi_id, []).append({"acc_norm": r.acc_norm, "ho_ten": r.ho_ten})
-            for r in s.execute(select(TtDiem.buoi_id, TtDiem.o, func.count()).where(TtDiem.buoi_id.in_(ids), TtDiem.hop_le.is_(True)).group_by(TtDiem.buoi_id, TtDiem.o)):
-                diem.setdefault(r[0], {})[r[1]] = r[2]
         ra = [{"id": b.id, "ngay": b.ngay, "phong": b.phong_code, "chien_dich": b.chien_dich or "", "tao_boi": b.tao_boi, "tao_luc": b.tao_luc} for b in buoi]
     for b in ra:
-        d = diem.get(b["id"], {})
-        b["thanh_vien"], b["so_diem"], b["khu"] = tv.get(b["id"], []), sum(d.values()), khu.get(b["id"], [])
+        d = dem[b["id"]]
+        b["thanh_vien"], b["so_diem"], b["khu"] = tv.get(b["id"], []), d["tong"], khu.get(b["id"], [])
         for k in b["khu"]:
-            k["o_da_di"] = sum(1 for o in k["o"] if d.get(o, 0) >= ch["diem_toi_thieu"])
-            co_diem = any(d.get(o) for o in k["o"])
+            so = luat.diem_cua_khu(k, d)
+            k["o_da_di"] = sum(1 for n in so if n >= ch["diem_toi_thieu"])
+            co_diem = any(so)
             if k["trang_thai"] == "tu_choi":
                 k["hieu_luc"] = "tu_choi"
             elif k["o_da_di"]:

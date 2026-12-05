@@ -3,7 +3,8 @@
 - "Đã đi" tính từ ĐIỂM GHI THẬT, không từ đăng ký: một buổi có từ `diem_toi_thieu` lượt hợp lệ trong một ô.
 - Màu theo PHÒNG KHÁC: đỏ = đang giữ (ngày định đi hoặc những ngày tới) hoặc đã đi cách không quá `ngay_do` ngày (chung cư `ngay_do_chung_cu`); vàng = đã đi cách tới `ngay_vang` ngày; còn lại xanh.
 - Chính phòng mình đã đi trong mốc đỏ: chỉ nhắc. Cùng một chiến dịch chi nhánh thì không tính trùng nhau.
-- Chung cư là một toà (so theo khoảng cách <= 80 m), không khoá cả ô chứa nó.
+- Chung cư là một toà (hai chỗ chấm cách <= 80 m là cùng một toà), không khoá cả ô chứa nó.
+- Điểm ghi trong `ban_kinh_chung_cu` mét quanh chỗ chấm của chung cư trong buổi là điểm của toà đó, dù rơi sang ô bên cạnh (CEO duyệt 05/12/2026). Điểm đó không tính cho ô lưới, trừ khi ô thuộc khu chọn ô của chính buổi.
 """
 from __future__ import annotations
 
@@ -34,28 +35,72 @@ def _khu_theo_buoi(s, buoi_ids: list[int]) -> dict[int, list[dict]]:
     return ra
 
 
+def toa_cua_diem(khus: list[dict], o: str, lat: float | None, lon: float | None, ban_kinh: float) -> dict | None:
+    """Chung cư (trong các khu của một buổi) mà điểm ghi thuộc về: toà gần nhất trong bán kính. Điểm đã xoá toạ độ (quá 6 tháng) thì theo ô chứa toà."""
+    cc = [k for k in khus if k["loai"] == "chung_cu"]
+    if lat is None or lon is None:
+        return next((k for k in cc if o in k["o"]), None)
+    gan = [(o_luoi.khoang_cach_m(lat, lon, k["lat"], k["lon"]), i) for i, k in enumerate(cc)]
+    cach, i = min(gan, default=(None, None))
+    return cc[i] if cach is not None and cach <= ban_kinh else None
+
+
+def dem_diem(s, khu: dict[int, list[dict]], buoi_ids: list[int], ban_kinh: float) -> dict[int, dict]:
+    """Điểm hợp lệ của từng buổi: {buoi_id: {"tong": số điểm, "o": {ô: số}, "cc": {khu_id: số}}}. Chỉ buổi có chung cư mới phải đọc toạ độ từng điểm."""
+    ra = {i: {"tong": 0, "o": {}, "cc": {}} for i in buoi_ids}
+    co_cc = {i for i in buoi_ids if any(k["loai"] == "chung_cu" for k in khu.get(i, []))}
+    thuong = [i for i in buoi_ids if i not in co_cc]
+    if thuong:
+        q = select(TtDiem.buoi_id, TtDiem.o, func.count()).where(TtDiem.buoi_id.in_(thuong), TtDiem.hop_le.is_(True)).group_by(TtDiem.buoi_id, TtDiem.o)
+        for buoi_id, o, n in s.execute(q):
+            ra[buoi_id]["o"][o] = n
+            ra[buoi_id]["tong"] += n
+    if co_cc:
+        for r in s.execute(select(TtDiem.buoi_id, TtDiem.o, TtDiem.lat, TtDiem.lon).where(TtDiem.buoi_id.in_(sorted(co_cc)), TtDiem.hop_le.is_(True))):
+            d, cua_buoi = ra[r.buoi_id], khu[r.buoi_id]
+            d["tong"] += 1
+            toa = toa_cua_diem(cua_buoi, r.o, r.lat, r.lon, ban_kinh)
+            if toa is not None:
+                d["cc"][toa["id"]] = d["cc"].get(toa["id"], 0) + 1
+            if toa is None or any(k["loai"] != "chung_cu" and r.o in k["o"] for k in cua_buoi):
+                d["o"][r.o] = d["o"].get(r.o, 0) + 1
+    return ra
+
+
+def diem_cua_khu(khu: dict, dem: dict) -> list[int]:
+    """Số điểm của từng đơn vị trong khu: khu chọn ô thì mỗi ô một số, chung cư thì một số cho cả toà."""
+    if khu["loai"] == "chung_cu":
+        return [dem["cc"].get(khu["id"], 0)]
+    return [dem["o"].get(o, 0) for o in khu["o"]]
+
+
+def _lan_cua_buoi(b, khus: list[dict], dem: dict, toi_thieu: int) -> list[dict]:
+    """Các ô và toà nhà mà một buổi đã đi thật."""
+    goc = {"buoi_id": b.id, "ngay": b.ngay, "phong": b.phong_code, "chien_dich": b.chien_dich or "", "lat": None, "lon": None}
+    ra = []
+    for o, n in dem["o"].items():
+        if n < toi_thieu:
+            continue
+        trong = sorted((k for k in khus if o in k["o"]), key=lambda k: k["loai"] == "chung_cu")       # khu chọn ô đứng trước
+        ten = trong[0]["ten"] if trong and trong[0]["loai"] != "chung_cu" else ""
+        ra.append({**goc, "loai": "o", "o": o, "ten": ten, "phuong": trong[0]["phuong"] if trong else ""})
+    for k in khus:
+        if k["loai"] == "chung_cu" and dem["cc"].get(k["id"], 0) >= toi_thieu:
+            ra.append({**goc, "loai": "cc", "o": next(iter(k["o"])), "lat": k["lat"], "lon": k["lon"], "ten": k["ten"], "phuong": k["phuong"]})
+    return ra
+
+
 def lan_di(tu: date, den: date, ch: dict | None = None) -> list[dict]:
     """Các lần ĐÃ ĐI thật trong [tu, den]: {buoi_id, ngay, phong, chien_dich, loai: "o"|"cc", o, lat, lon, ten, phuong}. Ô ngoài khu đã đăng ký thì ten, phuong rỗng."""
     dam_bao_bang()
     ch = ch or cai_dat.doc()
     with session_scope() as s:
-        q = (select(TtDiem.buoi_id, TtDiem.o, TtBuoi.ngay, TtBuoi.phong_code, TtBuoi.chien_dich)
-             .join(TtBuoi, TtBuoi.id == TtDiem.buoi_id)
-             .where(TtDiem.hop_le.is_(True), TtDiem.ngay >= tu, TtDiem.ngay <= den)
-             .group_by(TtDiem.buoi_id, TtDiem.o, TtBuoi.ngay, TtBuoi.phong_code, TtBuoi.chien_dich)
-             .having(func.count() >= ch["diem_toi_thieu"]))
-        dong = s.execute(q).all()
-        khu = _khu_theo_buoi(s, sorted({r.buoi_id for r in dong}))
-    ra = []
-    for r in dong:
-        v = {"buoi_id": r.buoi_id, "ngay": r.ngay, "phong": r.phong_code, "chien_dich": r.chien_dich or "", "loai": "o", "o": r.o, "lat": None, "lon": None, "ten": "", "phuong": ""}
-        trong = [k for k in khu.get(r.buoi_id, []) if r.o in k["o"]]
-        if trong and all(k["loai"] == "chung_cu" for k in trong):       # ô chỉ được đăng ký cho một toà nhà: tính là đã đi TOÀ đó
-            v.update(loai="cc", lat=trong[0]["lat"], lon=trong[0]["lon"], ten=trong[0]["ten"], phuong=trong[0]["phuong"])
-        elif trong:
-            v.update(ten=trong[0]["ten"], phuong=trong[0]["phuong"])
-        ra.append(v)
-    return ra
+        co_diem = select(TtDiem.buoi_id).where(TtDiem.hop_le.is_(True), TtDiem.ngay >= tu, TtDiem.ngay <= den)
+        buoi = s.execute(select(TtBuoi.id, TtBuoi.ngay, TtBuoi.phong_code, TtBuoi.chien_dich).where(TtBuoi.id.in_(co_diem)).order_by(TtBuoi.id)).all()
+        ids = [b.id for b in buoi]
+        khu = _khu_theo_buoi(s, ids)
+        dem = dem_diem(s, khu, ids, ch["ban_kinh_chung_cu"])
+    return [v for b in buoi for v in _lan_cua_buoi(b, khu.get(b.id, []), dem[b.id], ch["diem_toi_thieu"])]
 
 
 def da_tu_nha(ngay_buoi: date, co_diem: bool, now: datetime, ch: dict, tao_luc: datetime | None = None) -> bool:
@@ -73,15 +118,13 @@ def dang_giu(tu: date, den: date, now: datetime, ch: dict) -> list[dict]:
     dam_bao_bang()
     with session_scope() as s:
         buoi = s.execute(select(TtBuoi).where(TtBuoi.ngay >= tu, TtBuoi.ngay <= den, TtBuoi.huy_luc.is_(None))).scalars().all()
-        khu = _khu_theo_buoi(s, [b.id for b in buoi])
-        co_diem: dict[int, set] = {}
-        if buoi:
-            for r in s.execute(select(TtDiem.buoi_id, TtDiem.o).where(TtDiem.buoi_id.in_([b.id for b in buoi]), TtDiem.hop_le.is_(True)).distinct()):
-                co_diem.setdefault(r.buoi_id, set()).add(r.o)
+        ids = [b.id for b in buoi]
+        khu = _khu_theo_buoi(s, ids)
+        dem = dem_diem(s, khu, ids, ch["ban_kinh_chung_cu"])
     ra = []
     for b in buoi:
         for k in khu.get(b.id, []):
-            if k["trang_thai"] not in DANG_GIU or da_tu_nha(b.ngay, bool(k["o"] & co_diem.get(b.id, set())), now, ch, b.tao_luc):
+            if k["trang_thai"] not in DANG_GIU or da_tu_nha(b.ngay, any(diem_cua_khu(k, dem[b.id])), now, ch, b.tao_luc):
                 continue
             ra.append({**k, "buoi_id": b.id, "ngay": b.ngay, "phong": b.phong_code, "chien_dich": b.chien_dich or ""})
     return ra

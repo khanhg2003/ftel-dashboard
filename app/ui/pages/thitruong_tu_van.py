@@ -97,11 +97,11 @@ def mang_sang(r: dict, ch: dict) -> tuple[dict | None, str]:
     from app.ui.pages.thitruong import _ngay_chon
     if r["phong"] not in quyen.phong_cua(current_user):
         return None, "Đăng ký buổi đi hiện chỉ áp dụng cho phòng Đà Nẵng."
-    if r.get("khu") == db.TEN_KHU["QNM"]:
-        return None, "Gợi ý này nằm ở Quảng Nam; đăng ký và bản đồ ô hiện chỉ áp dụng địa bàn Đà Nẵng."
     if r["ngay"] not in {x["value"] for x in _ngay_chon(ch)}:
         return None, f"Ngày {r['ngay_hien']} nằm ngoài khung được đăng ký trước ({ch['dang_ky_truoc_ngay']} ngày)."
-    phuong = next((p["gia_tri"] for p in danh_muc.ds_phuong() if ten_xa(p["gia_tri"]) == r["phuong"]), None)
+    cung_ten = [p for p in danh_muc.ds_phuong() if ten_xa(p["gia_tri"]) == r["phuong"]]
+    cung_ten.sort(key=lambda p: db.TEN_KHU[p["khu"]] != r.get("khu"))
+    phuong = cung_ten[0]["gia_tri"] if cung_ten else None
     return {"ngay": r["ngay"], "phong": r["phong"], "phuong": phuong, "ten": r.get("ten") or f"POP {r['pop']}"}, ""
 
 

@@ -142,7 +142,7 @@ tro_ly_dieu_hanh:
   tran_llm_ngay: 30       # trần lượt gọi AI mỗi ngày (biến TRO_LY_DIEU_HANH_TRAN_NGAY ghi đè)
   toi_da_van_de: 8        # số vấn đề tối đa mỗi lần chạy (vấn đề mức cao luôn được giữ)
 
-# "Đi thị trường": hồ sơ địa bàn (CEO chốt hướng 05/12/2026; các NGƯỠNG dưới đây do trợ lý đề xuất, chờ Ban Giám đốc duyệt)
+# "Đi thị trường": hồ sơ địa bàn (CEO chốt hướng 05/12/2026; các NGƯỠNG dưới đây do trợ lý đề xuất, CEO duyệt 05/12/2026)
 dia_ban:
   dvkh:                         # khối Dịch vụ khách hàng: điểm "Cần giữ" khách của phường Đà Nẵng
     kh_toi_thieu: 500           # phường dưới chừng này khách đang dùng thì không chấm (tỷ lệ dễ nhiễu)
@@ -159,7 +159,7 @@ dia_ban:
     port_het: 10                # % port trống dưới mức này là hết port
     port_it: 25                 # % port trống dưới mức này là còn ít
     cu_sau_ngay: 35
-  de_xuat:                      # đề xuất tuần cho Ban Giám đốc (giai đoạn 4): trợ lý đề xuất ngưỡng, chờ BGĐ duyệt
+  de_xuat:                      # đề xuất tuần cho Ban Giám đốc (giai đoạn 4): ngưỡng CEO duyệt 05/12/2026
     so_moi_loai: 3              # mỗi loại chuyến nhiều nhất chừng này phường một tuần
     tiem_nang: 60               # điểm Tiềm năng từ mức này: đẩy bán mới (hết port thì đề xuất nâng cấp)
     tiem_nang_chat_luong: 40    # kỹ thuật quá tải mà tiềm năng từ mức này (hoặc cần giữ khách): xử lý chất lượng trước

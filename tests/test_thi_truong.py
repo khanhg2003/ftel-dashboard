@@ -50,6 +50,11 @@ def _tk(role: str, scope: list[str] | None = None, ten: str | None = None):
     return SessionUser(SimpleNamespace(id=1, username=ten or f"kiemthu.{role}", ho_ten="Kiểm thử", role=role, ma_nv=None, session_version=0, scope=json.dumps(scope or [])))
 
 
+def _cai() -> dict:
+    from app.thi_truong import cai_dat
+    return cai_dat.doc()
+
+
 def _bat(**them):
     from app.thi_truong import cai_dat
     cai_dat.luu({"mo": True, **them}, "kiemthu")
@@ -371,6 +376,40 @@ def test_chung_cu_khong_khoa_ca_o_va_hai_diem_gan_la_mot_toa():
     assert bc.cham({"loai": "cc", "o": _o(0, 1), "lat": lat, "lon": lon + 0.002}, p1)["mau"] == "xanh"
 
 
+def test_chung_cu_tinh_diem_theo_ban_kinh_ke_ca_diem_roi_sang_o_ben():
+    from app.thi_truong import buoi, diem, luat, o_luoi
+    lat, lon = o_luoi.tam_o(_o())
+    lon_cc = lon + 0.45 * o_luoi.BUOC_KINH                                                     # chỗ chấm sát mép đông của ô
+    p0, p1 = _phong(0), _phong(1)
+    cc = {**_khu([], "Chung cư B"), "loai": "chung_cu", "lat": lat, "lon": lon_cc}
+    buoi.tao_buoi(_tk("admin"), p0, NAY.date(), [_sale(p0)], [cc], NAY)
+    luc = NAY.replace(hour=15)
+    ben_canh = [{**_diem(_o(0, 1), luc + timedelta(minutes=2 * i), i), "lat": lat + i * 0.0002, "lon": lon + 0.7 * o_luoi.BUOC_KINH} for i in range(3)]
+    xa = {**_diem(_o(), luc + timedelta(minutes=10), 9), "lat": lat, "lon": lon - 0.45 * o_luoi.BUOC_KINH}          # cùng ô nhưng cách toà ~180 m
+    kq = diem.ghi_diem(_link(p0), [*ben_canh, xa], luc + timedelta(minutes=12))
+    assert [x["trong_khu"] for x in kq] == [True, True, True, False] and kq[0]["o"] == _o(0, 1)
+    assert [(v["loai"], v["ten"]) for v in luat.lan_di(NAY.date(), NAY.date())] == [("cc", "Chung cư B")]
+    b = buoi.ds_buoi(NAY.date(), NAY.date(), NAY.replace(hour=18))[0]
+    assert b["so_diem"] == 4 and (b["khu"][0]["hieu_luc"], b["khu"][0]["o_da_di"]) == ("da_di", 1)
+    assert luat.dang_giu(NAY.date(), NAY.date(), NAY.replace(hour=18), {**_cai(), "diem_toi_thieu": 3}), "có điểm quanh toà thì không tự nhả"
+    bc = luat.BoiCanh((NAY + timedelta(days=1)).date(), NAY + timedelta(days=1))
+    assert bc.cham({"loai": "o", "o": _o(0, 1), "lat": None, "lon": None}, p1)["mau"] == "xanh", "ô bên cạnh không bị khoá"
+    assert bc.cham({"loai": "cc", "o": _o(), "lat": lat, "lon": lon_cc}, p1)["mau"] == "do"
+    khus = [{"loai": "chung_cu", "lat": lat, "lon": lon_cc, "o": {_o()}}]
+    assert luat.toa_cua_diem(khus, _o(), None, None, 100) is khus[0] and luat.toa_cua_diem(khus, _o(0, 1), None, None, 100) is None
+
+
+def test_dang_ky_duoc_phuong_quang_nam():
+    from app.thi_truong import buoi, danh_muc
+    ds = danh_muc.ds_phuong()
+    qnm = [p for p in ds if p["khu"] == "QNM"]
+    assert ds[0]["khu"] == "DNG" and qnm and all(p["nhan"].endswith("Quảng Nam") for p in qnm)
+    assert [p["khu"] for p in ds] == sorted((p["khu"] for p in ds), key=lambda k: k != "DNG")
+    p0 = _phong(0)
+    khu = {**_khu([_o()]), "phuong": qnm[0]["gia_tri"]}
+    assert buoi.tao_buoi(_tk("admin"), p0, NAY.date(), [_sale(p0)], [khu], NAY)["buoi_id"]
+
+
 # ------------------------------------------------------------------ đo đi trùng, theo dõi, huỷ
 def test_ty_le_di_trung_va_o_moi():
     from app.thi_truong import theo_doi
@@ -442,7 +481,7 @@ def test_trang_sale_mo_duoc_khong_dang_nhap_nhung_du_lieu_can_link_dung(may):
     assert j["ok"] and j["phong"] == p and j["co_buoi"] and j["khu"][0]["o"] == [_o()] and j["khu"][0]["phuong"].startswith(("Phường", "Xã"))
     assert [k for k, _ in j["viec"]] == ["sticker", "gap_khach", "tiem_nang", "doi_thu"]            # giữ đúng thứ tự nút
     assert "[hidden] { display: none !important; }" in trang.get_data(as_text=True)
-    assert set(j) == {"ok", "ten", "phong", "ngay", "co_buoi", "khu", "dem", "luoi", "viec", "doi_thu", "sai_so_toi_da"}    # không có số liệu kinh doanh
+    assert set(j) == {"ok", "ten", "phong", "ngay", "co_buoi", "khu", "dem", "luoi", "viec", "doi_thu", "sai_so_toi_da", "ban_kinh_chung_cu"}    # không có số liệu kinh doanh
     for xau in ({"ma": "1.1.abc"}, {"ma": ma[:-2] + "zz"}, {}):
         assert may.post("/api/thi-truong/toi", json=xau).status_code == 403
     assert may.post("/api/thi-truong/toi", data="khong phai json").status_code == 400
@@ -576,12 +615,14 @@ console.log(JSON.stringify({{
   o: v.diem.map(p => s.oCua(p[0], p[1], v.luoi)),
   con: s.conCho([{{ma: "a"}}, {{ma: "b"}}, {{ma: "c"}}], [{{ma: "a", ok: true}}, {{ma: "b", ok: false}}]),
   zalo: [s.trongApp("Mozilla/5.0 Zalo iOS"), s.trongApp("Mozilla/5.0 Chrome/120")],
-  chon: [a.o, b.o, c.o, d.chonMoi(c, "chung_cu", 16.1, 108.2, "5:5"), d.chonMoi({{o: ["5:5"], diem: [1, 2]}}, "khu", 16, 108, "7:7").o]
+  chon: [a.o, b.o, c.o, d.chonMoi(c, "chung_cu", 16.1, 108.2, "5:5"), d.chonMoi({{o: ["5:5"], diem: [1, 2]}}, "khu", 16, 108, "7:7").o],
+  trong: [[16.0605, 108.2145], [16.0620, 108.2145]].map(p => s.trongKhu([{{loai: "chung_cu", lat: 16.0601, lon: 108.2145, o: []}}], p[0], p[1], "x", 100)).concat(
+    s.trongKhu([{{loai: "khu", o: ["x"]}}], 16, 108, "x", 100))
 }}));
 """
     diem = [[16.0601, 108.2145], [15.5701, 108.4739], [16.2, 108.05]]
     ra = subprocess.run([shutil.which("node"), "-e", ma], input=json.dumps({"diem": diem, "luoi": o_luoi.hang_so()}), capture_output=True, text=True, encoding="utf-8", check=True).stdout
     kq = json.loads(ra)
     assert kq["o"] == [o_luoi.o_cua(*p) for p in diem]
-    assert kq["con"] == [{"ma": "c"}] and kq["zalo"] == [True, False]
+    assert kq["con"] == [{"ma": "c"}] and kq["zalo"] == [True, False] and kq["trong"] == [True, False, True]
     assert kq["chon"] == [["1:1"], ["1:1", "1:2"], ["1:2"], {"o": ["5:5"], "diem": [16.1, 108.2]}, ["7:7"]]

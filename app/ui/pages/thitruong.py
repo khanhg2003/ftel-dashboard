@@ -94,7 +94,7 @@ def layout():
         *thitruong_dia_ban.vung(dia_ban.cac_thang(dia_ban.doc(den)) if den else []),
         thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
         html.Div([card(_form_dang_ky(ch), title="Đăng ký"),
-                  card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH)})], title="Bản đồ chọn khu")],
+                  card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH), "data-ban-kinh-cc": str(ch["ban_kinh_chung_cu"])})], title="Bản đồ chọn khu")],
                  id="dtt-vung-dk", className="dtt-hai-cot", style=an),
         html.Div(card(html.Div(id="dtt-ds-buoi"), title="Các buổi trong ngày đã chọn", desc="Gồm buổi của mọi phòng DNG, để biết khu nào đã có đội giữ."), id="dtt-vung-ds", style=an),
         *td.vung(ch),
@@ -118,7 +118,7 @@ def tom_tat_chon(chon: dict | None, loai: str, phong: str, ngay: str, chien_dich
         return [html.Span("Chưa chọn chỗ nào trên bản đồ.", className="desc")]
     mau = buoi.xet_mau([khu], phong, date.fromisoformat(ngay), (chien_dich or "").strip(), gio_viet_nam())
     so = {m: sum(1 for x in mau if x["mau"] == m) for m in ("do", "vang")}
-    dau = "Đã chấm vị trí chung cư" if loai == "chung_cu" else f"Đang chọn {len(khu['o'])} ô"
+    dau = f"Đã chấm vị trí chung cư (tính điểm trong {cai_dat.doc()['ban_kinh_chung_cu']} m quanh chỗ chấm)" if loai == "chung_cu" else f"Đang chọn {len(khu['o'])} ô"
     ra = [html.B(dau + (f": {so['do']} đỏ, {so['vang']} vàng" if so["do"] or so["vang"] else ": không trùng phòng khác"))]
     ly_do = sorted({f"{TEN_MAU[m['mau']].capitalize()}: {m['ly_do']}" for m in mau if m["mau"] in TEN_MAU} | {m["nhac"] for m in mau if m["nhac"]})
     return ra + [html.Div(x, className="dtt-ly-do") for x in ly_do[:6]]
@@ -152,7 +152,7 @@ def ve_ds_buoi(ngay: str) -> list:
     ra = []
     for b in ds:
         khu = [html.Div([html.Span(f"{k['ten']} · {ten_xa(k['phuong'])} · " + ("chung cư" if k["loai"] == "chung_cu" else f"{len(k['o'])} ô")),
-                         html.Span(HIEU_LUC[k["hieu_luc"]][0] + (f" {k['o_da_di']} ô" if k["hieu_luc"] == "da_di" else ""), className=f"badge {HIEU_LUC[k['hieu_luc']][1]}".strip()),
+                         html.Span(HIEU_LUC[k["hieu_luc"]][0] + (f" {k['o_da_di']} ô" if k["hieu_luc"] == "da_di" and k["loai"] != "chung_cu" else ""), className=f"badge {HIEU_LUC[k['hieu_luc']][1]}".strip()),
                          html.Div(f"Lý do: {k['ly_do']}", className="dtt-ly-do") if k["ly_do"] and (bgd or b["phong"] in cua_toi) else None], className="dtt-khu-dong")
                for k in b["khu"]]
         nguoi = ", ".join(t["ho_ten"] for t in b["thanh_vien"]) if b["phong"] in cua_toi else f"{len(b['thanh_vien'])} sale"
