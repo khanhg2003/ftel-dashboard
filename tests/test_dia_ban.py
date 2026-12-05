@@ -8,7 +8,7 @@ import pytest
 
 from tests.test_thi_truong import NAY, _bat, _phong, _tk, pytestmark, sach  # noqa: F401
 
-from app.thi_truong import dia_ban as db, tu_van
+from app.thi_truong import dia_ban as db, nguon, tu_van
 
 DEN = date(2026, 9, 30)
 
@@ -89,7 +89,7 @@ def test_lich_tren_database_khong_trung_pop_trong_ngay():
         assert len({x["pop"] for x in ds}) == len(ds) == len({x["phong"] for x in ds})
     chi = tu_van.lap_lich(db.doc(den), den, den + timedelta(days=1), 1, "QNM", NAY)
     assert {x["khu"] for x in chi["dong"]} == {"Quảng Nam"}
-    assert len(db.nguon(date(2026, 9, 12))) == 5
+    assert len(nguon.nguon(date(2026, 9, 12))) == 5
 
 
 def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
@@ -98,11 +98,11 @@ def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
 
     from app.thi_truong import cai_dat
     from app.ui.app import app
-    from app.ui.pages import thitruong, thitruong_dia_ban as tab_db, thitruong_tu_van as tab_tv
+    from app.ui.pages import thitruong, thitruong_dia_ban as tab_db, thitruong_nguon as tab_nd, thitruong_tu_van as tab_tv
     with app.server.test_request_context():
         _bat()
         login_user(_tk("phong", [_phong(0)]))
-        for ham, tham in ((tab_db.cb_tong_quan, ("tq", "", "")), (tab_tv.cb_goi_y, ("tv", "2026-09-12", 1, "", None)), (tab_tv.cb_nguon, ("nd",)), (tab_tv.cb_mang, (1, {"phong": "x"}))):
+        for ham, tham in ((tab_db.cb_tong_quan, ("tq", "", "")), (tab_tv.cb_goi_y, ("tv", "2026-09-12", 1, "", None)), (tab_nd.cb_bang, ("nd", 0)), (tab_tv.cb_mang, (1, {"phong": "x"}))):
             with pytest.raises(PreventUpdate):
                 ham(*tham)
         assert "dtt-tq-kpi" in repr(thitruong.layout()) and "dtt-tv-bang" not in repr(thitruong.layout())

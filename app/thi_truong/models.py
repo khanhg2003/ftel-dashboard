@@ -92,6 +92,47 @@ class TtDiem(Base):
     canh_bao: Mapped[str] = mapped_column(String(120), default="")
 
 
+class TtNguonNap(Base):
+    """Mỗi lần nạp một file Kỹ thuật hoặc port hạ tầng (giai đoạn 3), để biết số tới ngày nào và gỡ được đúng lần nạp."""
+    __tablename__ = "tt_nguon_nap"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    loai: Mapped[str] = mapped_column(String(20))                       # ton | trien_khai | checklist | checklist_sau_tk | port
+    ten_file: Mapped[str] = mapped_column(String(200))
+    nap_luc: Mapped[datetime] = mapped_column(DateTime)
+    nap_boi: Mapped[str] = mapped_column(String(60))
+    so_dong: Mapped[int] = mapped_column(Integer, default=0)
+    so_khop: Mapped[int] = mapped_column(Integer, default=0)            # số dòng ghép được phường / POP
+    tu: Mapped[date] = mapped_column(Date)
+    den: Mapped[date] = mapped_column(Date)
+
+
+class TtKtViec(Base):
+    """Một việc kỹ thuật theo mã hợp đồng (không có dữ liệu khách ngoài mã hợp đồng)."""
+    __tablename__ = "tt_kt_viec"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nap_id: Mapped[int] = mapped_column(Integer, index=True)
+    loai: Mapped[str] = mapped_column(String(20), index=True)
+    so_hd: Mapped[str] = mapped_column(String(30))
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    phuong: Mapped[str] = mapped_column(String(80), default="")         # khoá bỏ dấu ("phuong hoa khanh"); "" = không ghép được
+    pop: Mapped[str] = mapped_column(String(10), default="")
+    ktv: Mapped[str] = mapped_column(String(60), default="")            # tài khoản kỹ thuật viên (chỉ để đếm số người)
+    dung_hen: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class TtPort(Base):
+    """Port theo POP tại một ngày chốt."""
+    __tablename__ = "tt_port"
+    __table_args__ = (UniqueConstraint("ngay", "pop", name="uq_tt_port"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nap_id: Mapped[int] = mapped_column(Integer, index=True)
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    pop: Mapped[str] = mapped_column(String(10), index=True)
+    tong: Mapped[int] = mapped_column(Integer)
+    dung: Mapped[int] = mapped_column(Integer)
+    trong: Mapped[int] = mapped_column(Integer)
+
+
 _da_tao = False
 
 
@@ -99,6 +140,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

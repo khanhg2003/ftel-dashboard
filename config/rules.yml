@@ -150,3 +150,12 @@ dia_ban:
     nguong_can_giu: 60          # từ điểm này: cần chăm sóc, giữ khách
     ngay_sr: 30                 # số yêu cầu / chăm sóc lấy trong chừng này ngày tính tới ngày mới nhất có trong file
     cu_sau_ngay: 35             # số cũ hơn chừng này ngày thì ghi "số cũ"
+  nang_luc:                     # năng lực triển khai (file Kỹ thuật + port hạ tầng): xét trước khi gợi ý đẩy bán
+    ngay: 30                    # sự cố, đúng hẹn tính trong chừng này ngày tới ngày mới nhất có trong file
+    su_co_toi_thieu: 5          # dưới chừng này việc thì không kết luận quá tải
+    gap_muc_chung: 1.5          # tỷ lệ trên 1.000 khách gấp từ chừng này lần mức chung là quá tải
+    dung_hen_toi_thieu: 80      # % đúng hẹn triển khai dưới mức này là quá tải
+    viec_toi_thieu: 10          # dưới chừng này việc triển khai thì không xét đúng hẹn
+    port_het: 10                # % port trống dưới mức này là hết port
+    port_it: 25                 # % port trống dưới mức này là còn ít
+    cu_sau_ngay: 35

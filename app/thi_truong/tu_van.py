@@ -2,7 +2,8 @@
 
 Điểm phù hợp của một cặp (phòng, POP + phường): lịch sử bán của phòng ở đó trong 90 ngày (29), sức bán gần đây của phòng so phòng mạnh nhất tại đó (9), tỷ lệ online (9),
 nhu cầu của POP trong 28 ngày so POP đứng đầu khu vực (22), phần nhu cầu thuộc phường đó (11), 7 ngày gần nhất so 7 ngày trước (5), và nếu phường đã có lần đi
-thì ưu tiên chỗ ít đi trong 7 ngày trước (5). Số cổng trống CHƯA CÓ (giai đoạn 3) nên không chấm phần đó và mọi gợi ý ghi "Khảo sát trước".
+thì ưu tiên chỗ ít đi trong 7 ngày trước (5). NĂNG LỰC xét trước (`nang_luc.py`): POP hết port, POP hoặc phường đang quá tải kỹ thuật bị loại; POP port còn ít bị trừ
+điểm; chỉ ghi "Đủ điều kiện" khi có đủ số Kỹ thuật và port còn mới, còn lại ghi "Khảo sát trước".
 POP đã gợi ý cho phòng khác trong cùng ngày bị loại; POP vừa gợi ý 1-4 ngày trước bị hạ ưu tiên để xoay vòng.
 """
 from __future__ import annotations
@@ -13,13 +14,14 @@ from datetime import date, timedelta
 import pandas as pd
 
 from app.org import phong_all
-from app.thi_truong import buoi, cai_dat, luat
+from app.thi_truong import buoi, cai_dat, luat, nang_luc
 from app.thi_truong.dia_ban import TEN_KHU, ten_dep
 from app.phan_tich import ten_xa
 
 LOAI_BAN_HANG = ("IBB", "DIABAN")
 SO_NGAY_CHON = (1, 3, 5, 7)
 PHAT_LAP = ((2, 35), (4, 18))            # đã gợi ý cách tối đa chừng này ngày thì trừ chừng này điểm ưu tiên
+TRU_PORT_IT = 10
 
 
 def phong_ban_hang() -> list[str]:
@@ -103,6 +105,22 @@ def _ly_do(c: dict, ngay_truoc: date | None, da_dang_ky: list[str]) -> list[str]
     return ra
 
 
+def xet_nang_luc(chon: list[dict], nl_phuong: dict | None, nl_pop: dict | None) -> tuple[list[dict], dict]:
+    """Bỏ chỗ không đủ sức triển khai, gắn đánh giá và ghi chú năng lực. Trả (lựa chọn còn lại, {POP bị loại: lý do})."""
+    con, bo = [], {}
+    for c in chon:
+        po, ph = nang_luc.cua(nl_pop, "pop", c["pop"]), nang_luc.cua(nl_phuong, "phuong", c["phuong"])
+        chan = po if po and po["tt"] in ("qua_tai", "het_port") else ph if ph and ph["tt"] == "qua_tai" else None
+        if chan:
+            bo[c["pop"]] = chan["nhan"].lower()
+            continue
+        tt, port = po["tt"] if po else "chua_du", (po or {}).get("port")
+        c = {**c, "danh_gia": nang_luc.NHAN[tt] if tt in ("du", "port_it") else nang_luc.NHAN["chua_du"], "diem": c["diem"] - (TRU_PORT_IT if tt == "port_it" else 0),
+             "ghi_nl": [f"Port POP còn {port['trong']} / {port['tong']} ({port['ty']:.0f}%)."] if port else []}
+        con.append(c)
+    return con, bo
+
+
 def xep_ngay(chon: list[dict], phong: list[str], ngay: date, da_goi: dict, dang_ky: dict) -> dict:
     """Chia một ngày: mỗi phòng một POP chính và một dự phòng, không hai phòng chung POP. `da_goi` = {(khu, pop): ngày đã gợi ý}, `dang_ky` = {phường: [phòng đã đăng ký]}."""
     def uu_tien(c):
@@ -121,9 +139,9 @@ def xep_ngay(chon: list[dict], phong: list[str], ngay: date, da_goi: dict, dang_
     for p, c in sorted(chinh.items()):
         dp = du_phong.get(p)
         dong.append({"ngay": ngay.isoformat(), "ngay_hien": f"{ngay:%d/%m}", "phong": p, "pop": c["pop"], "phuong": c["phuong"], "phuong_nhan": ten_dep(c["phuong"]),
-                     "khu": TEN_KHU[c["khu"]], "diem": c["diem"], "danh_gia": "Khảo sát trước",
+                     "khu": TEN_KHU[c["khu"]], "diem": c["diem"], "danh_gia": c.get("danh_gia", nang_luc.NHAN["chua_du"]),
                      "du_phong": f"{dp['pop']} · {ten_dep(dp['phuong'])}" if dp else "",
-                     "ly_do": _ly_do(c, da_goi.get((c["khu"], c["pop"])), dang_ky.get(c["phuong"], []))})
+                     "ly_do": _ly_do(c, da_goi.get((c["khu"], c["pop"])), dang_ky.get(c["phuong"], [])) + c.get("ghi_nl", [])})
     return {"dong": dong, "chua_xep": [p for p in phong if p not in chinh]}
 
 
@@ -140,6 +158,8 @@ def _luot_di(ngay: date, lan: list[dict]) -> dict | None:
 
 def lap_lich(df: pd.DataFrame, den: date, bat_dau: date, so_ngay: int, khu: str, now) -> dict:
     """Lịch gợi ý `so_ngay` ngày từ `bat_dau`. `df` = `dia_ban.doc(den)`; khu "" là cả hai."""
+    nl_phuong, nl_pop = (nang_luc.bang(den, now.date(), cap) for cap in ("phuong", "pop"))
+    bo: dict = {}
     d = df[df.khu == khu] if khu else df
     tk = thong_ke(d, den, phong_ban_hang())
     lan = luat.lan_di(bat_dau - timedelta(days=60), bat_dau + timedelta(days=so_ngay), cai_dat.doc())
@@ -153,9 +173,11 @@ def lap_lich(df: pd.DataFrame, den: date, bat_dau: date, so_ngay: int, khu: str,
             for k in b["khu"]:
                 if k.get("phuong"):
                     dang_ky.setdefault(ten_xa(k["phuong"]), []).append(b["phong"])
-        kq = xep_ngay(_lua_chon(tk, _luot_di(ngay, lan)), tk["phong"], ngay, da_goi, dang_ky)
+        chon, bo_ngay = xet_nang_luc(_lua_chon(tk, _luot_di(ngay, lan)), nl_phuong, nl_pop)
+        bo.update(bo_ngay)
+        kq = xep_ngay(chon, tk["phong"], ngay, da_goi, dang_ky)
         for x in kq["dong"]:
             da_goi[(next(k for k, v in TEN_KHU.items() if v == x["khu"]), x["pop"])] = ngay
         dong += kq["dong"]
         chua |= set(kq["chua_xep"])
-    return {"dong": dong, "chua_xep": sorted(chua), "den": den, "tu": den - timedelta(days=89)}
+    return {"dong": dong, "chua_xep": sorted(chua), "den": den, "tu": den - timedelta(days=89), "bo": bo, "nang_luc": nang_luc.chu_moc(nl_pop)}

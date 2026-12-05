@@ -26,14 +26,16 @@ def _xoa():
     from app.db import session_scope
     from app.models import CaiDat
     from app.thi_truong import cai_dat, diem
-    from app.thi_truong.models import TtBuoi, TtDiem, TtKhu, TtLink, TtO, TtThanhVien, dam_bao_bang
+    from app.bo_nho import xoa as xoa_nho
+    from app.thi_truong.models import TtBuoi, TtDiem, TtKhu, TtKtViec, TtLink, TtNguonNap, TtO, TtPort, TtThanhVien, dam_bao_bang
     dam_bao_bang()
     cai_dat.doc()
     with session_scope() as s:
-        for b in (TtDiem, TtThanhVien, TtO, TtKhu, TtBuoi, TtLink):
+        for b in (TtDiem, TtThanhVien, TtO, TtKhu, TtBuoi, TtLink, TtKtViec, TtPort, TtNguonNap):
             s.execute(delete(b))
         s.execute(delete(CaiDat).where(CaiDat.khoa == cai_dat.KHOA))
     diem._ngay_da_don = None
+    xoa_nho("thi_truong")
 
 
 @pytest.fixture(autouse=True)

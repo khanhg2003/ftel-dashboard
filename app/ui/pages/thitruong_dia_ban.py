@@ -1,5 +1,5 @@
 """Tab "Tổng quan" và "Địa bàn" của trang "Đi thị trường": bức tranh Đà Nẵng, Quảng Nam theo phường / xã và POP, xem chi tiết một địa bàn, so hai địa bàn.
-Số liệu và công thức ở `app/thi_truong/dia_ban.py` (Tiềm năng), `diem_phuong.py` (Cần đi, chỉ phường Đà Nẵng) và `nguon_dvkh.py` (Cần giữ khách).
+Số liệu và công thức ở `app/thi_truong/dia_ban.py` (Tiềm năng), `diem_phuong.py` (Cần đi, chỉ phường Đà Nẵng), `nguon_dvkh.py` (Cần giữ khách) và `nang_luc.py` (Kỹ thuật, port).
 Tổng quan chỉ Ban Giám đốc; Địa bàn ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ)."""
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from flask_login import current_user
 
 from app.thi_truong import dia_ban as db
 from app.thi_truong import diem_phuong as dp
+from app.thi_truong import nang_luc as nl
 from app.thi_truong import nguon_dvkh as dv
 from app.thi_truong import quyen
 from app.thoi_gian import gio_viet_nam
@@ -35,6 +36,12 @@ TIP_TIEM_NANG = (f"Điểm 0 đến 100.\n60: số hợp đồng đã online so 
 TIP_CAN_DI = "Điểm 0 đến 100, chỉ phường Đà Nẵng.\n40: đơn vị ngoài bán vào nhiều.\n30: sale mình bán giảm.\n30: lâu chưa đi."
 TIP_CAN_GIU = ("Điểm 0 đến 100, chỉ phường Đà Nẵng, số của Dịch vụ khách hàng.\n40: tỷ lệ rời mạng.\n30: khiếu nại trên 1.000 khách.\n15: nguy cơ rời mạng trên 1.000 khách.\n"
                "15: hoá đơn chưa thu.\nBằng mức chung được nửa điểm, từ gấp đôi mức chung được đủ điểm.")
+TIP_NANG_LUC = ("Xét trước khi đẩy bán.\nKỹ thuật quá tải: sự cố hoặc tồn triển khai gấp từ 1,5 lần mức chung, hay đúng hẹn dưới 80%.\nHết port: còn trống dưới 10%.\n"
+                "Khảo sát trước: chưa đủ số Kỹ thuật và port còn mới.")
+MAU_NANG_LUC = {"styleConditions": [{"condition": "params.value == 'Kỹ thuật quá tải' || params.value == 'Hết port'", "style": {"color": "#B42318", "fontWeight": 600}},
+                                    {"condition": "params.value == 'Port còn ít'", "style": {"color": "#B54708", "fontWeight": 600}},
+                                    {"condition": "params.value == 'Đủ điều kiện'", "style": {"color": "#067647", "fontWeight": 600}}]}
+COT_NL = [_so("port_trong", "Port trống", 110), {"field": "nang_luc", "headerName": "Năng lực ⓘ", "width": 160, "headerTooltip": TIP_NANG_LUC, "headerClass": "co-chu-thich", "cellStyle": MAU_NANG_LUC}]
 MOT_SO = {"function": "params.value == null ? '–' : Number(params.value).toLocaleString('vi-VN', {maximumFractionDigits: 2})"}
 TEN_GON = {"field": "nhan", "minWidth": 150, "flex": 1, "tooltipField": "nhan"}                 # cột tên ở hai bảng ngắn của Tổng quan
 
@@ -52,7 +59,7 @@ def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
             {"field": "khu_ten", "headerName": "Khu vực", "width": 115},
             _so("diem", "Tiềm năng", 120, DIEM, TIP_TIEM_NANG),
             *([_so("can_di", "Cần đi", 105, DIEM, TIP_CAN_DI)] if cap == "phuong" else []),
-            *([_so("can_giu", "Cần giữ", 105, DIEM, TIP_CAN_GIU)] if cap == "phuong" and bgd else []),
+            *([_so("can_giu", "Cần giữ", 105, DIEM, TIP_CAN_GIU)] if cap == "phuong" and bgd else []), *COT_NL,
             _so("tao", "HĐ tạo", 95), _so("online", "Online", 95), _so("ty_le", "Tỷ lệ online", 120, PHAN_TRAM, "Trong số hợp đồng tạo trong kỳ, bao nhiêu phần trăm đã online."),
             _so("da_tang", "Đà tăng", 100, DOI, "Online của 2 tháng đã khép gần nhất so 2 tháng trước đó."),
             *doi_ung, {"field": "phong_chinh", "headerName": "Phòng bán nhiều", "width": 145},
@@ -89,7 +96,7 @@ def vung(thang: list[str]) -> list:
               chu_giai("Cách tính", [("Số liệu", "Hợp đồng Internet theo CN quản lý Đà Nẵng và Quảng Nam. Khác cách đếm của Báo cáo Tổng."),
                                      ("Tiềm năng", TIP_TIEM_NANG.replace("\n", " ")), ("Cần đi", TIP_CAN_DI.replace("\n", " ") + " Tính trên 90 ngày gần nhất, không đổi theo ô Kỳ."),
                                      *([("Cần giữ", TIP_CAN_GIU.replace("\n", " "))] if bgd else []),
-                                     ("Chưa có", "Sự cố kỹ thuật và port hạ tầng sẽ vào ở giai đoạn sau.")])], title="Địa bàn"),
+                                     ("Năng lực", TIP_NANG_LUC.replace("\n", " ") + " Số lấy từ file Kỹ thuật và bảng port do Ban Giám đốc nạp.")])], title="Địa bàn"),
         card([html.Div([field("Địa bàn A", dcc.Dropdown(id="dtt-db-a", options=[], placeholder="Chọn địa bàn")), field("Địa bàn B", dcc.Dropdown(id="dtt-db-b", options=[], placeholder="Chọn địa bàn"))],
                        className="dtt-doi"),
               html.Div(id="dtt-db-ss")], title="So sánh hai địa bàn", desc="Cùng khu vực, cấp và kỳ đang lọc ở bảng trên."),
@@ -140,6 +147,24 @@ def _moc_dvkh(kq: dict | None):
     return alert(dv.chu_moc(kq), "warn") if kq["cu"] else html.Div(dv.chu_moc(kq), className="desc")
 
 
+def them_nang_luc(rows: list[dict], kq: dict | None, cap: str) -> list[dict]:
+    for r in rows:
+        x = nl.cua(kq, cap, r["ten"])
+        r["nang_luc"] = x["nhan"] if x else "Chưa có số"
+        r["port_trong"] = x["port"]["trong"] if x and x["port"] else None
+    return rows
+
+
+def the_port(khu: str) -> tuple:
+    """Thẻ "Port còn trống" của Tổng quan, theo lần chốt mới nhất của từng POP."""
+    p = nl.doc_port_moi()
+    if len(p) and khu:
+        p = p[p["pop"].str.startswith(khu)]
+    if not len(p):
+        return kpi("Port còn trống", "Chưa có", "Nạp bảng port ở tab Nguồn dữ liệu")
+    return kpi("Port còn trống", so_vn(p.trong.sum()), f"trên {so_vn(p.tong.sum())} port của {so_vn(len(p))} POP, chốt tới {p.ngay.max():%d/%m}")
+
+
 def _du_lieu():
     den = db.ngay_cuoi(gio_viet_nam().date())
     return (den, db.doc(den)) if den else (None, None)
@@ -169,7 +194,7 @@ def tong_quan(khu: str, thang: str):
     t = db.tom_tat(df, khu, thang)
     the = [kpi("Hợp đồng tạo", so_vn(t["tao"]), f"{so_vn(t['so_phuong'])} phường, xã có hợp đồng"), kpi("Online", so_vn(t["online"]), "theo ngày online trong kỳ"),
            kpi("Tỷ lệ online", pct_vn(t["ty_le"]), f"{so_vn(t['online_lua'])} trong {so_vn(t['tao'])} hợp đồng tạo đã online"),
-           kpi("POP có hợp đồng", so_vn(t["so_pop"]), f"{pct_vn(t['co_pop'])} hợp đồng có mã POP"), kpi("Port còn trống", "Chưa có", "Vào ở giai đoạn 3 (hạ tầng)")]
+           kpi("POP có hợp đồng", so_vn(t["so_pop"]), f"{pct_vn(t['co_pop'])} hợp đồng có mã POP"), the_port(khu)]
     phuong = them_can_di(db.bang(df, "phuong", khu, thang, den), _can_di())
     can = sorted((r for r in phuong if r["can_di"] is not None), key=lambda r: -r["can_di"])[:8]
     kq = dv.bang(gio_viet_nam().date())
@@ -183,7 +208,9 @@ def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
     if den is None:
         return "Chưa có hợp đồng nào.", cot_bang(cap, bgd), [], []
     rows = db.bang(df, cap, khu, thang, den)
-    moc = _moc(df, den, thang) + f" {so_vn(len(rows))} địa bàn, {so_vn(sum(1 for r in rows if r['diem'] is not None))} đủ mẫu để chấm."
+    nang = nl.bang(den, gio_viet_nam().date(), cap)
+    them_nang_luc(rows, nang, cap)
+    moc = _moc(df, den, thang) + f" {so_vn(len(rows))} địa bàn, {so_vn(sum(1 for r in rows if r['diem'] is not None))} đủ mẫu để chấm. {nl.chu_moc(nang)}"
     if cap == "phuong":
         them_can_di(rows, _can_di())
         if bgd:
@@ -264,6 +291,25 @@ def khoi_dvkh(ten: str) -> list:
             html.P(chu), html.Div(dv.chu_moc(kq), className="desc")]
 
 
+def khoi_nang_luc(cap: str, ten: str, den: date) -> list:
+    """Khối "Năng lực triển khai" của cửa sổ một địa bàn."""
+    kq = nl.bang(den, gio_viet_nam().date(), cap)
+    x = nl.cua(kq, cap, ten)
+    if x is None:
+        return [html.H3("Năng lực triển khai: chưa có số"), html.Div(nl.chu_moc(kq), className="desc")]
+    kt, port = x["kt"], x["port"]
+    dong = []
+    if port:
+        dong.append(f"Port: còn trống {so_vn(port['trong'])} / {so_vn(port['tong'])} ({so_vn(port['ty'], 1)}%).")
+    if kt:
+        ty = lambda v: "" if v is None else f" ({so_vn(v, 1)} trên 1.000 khách)"                                       # noqa: E731
+        dong += [f"Sự cố 30 ngày: {so_vn(kt['su_co'])}{ty(kt['su_co_ty'])}. Hợp đồng đang tồn triển khai: {so_vn(kt['ton'])}{ty(kt['ton_ty'])}.",
+                 ("Đúng hẹn triển khai: " + (f"{so_vn(kt['dung_hen'], 0)}% trên {so_vn(kt['viec'])} việc." if kt["dung_hen"] is not None else "chưa đủ việc để tính.")),
+                 f"Kỹ thuật viên có việc ở đây: {so_vn(kt['ktv'])} người."]
+    return [html.H3(f"Năng lực triển khai: {x['nhan']}"), *[html.P(d) for d in dong], html.Ul([html.Li(s) for s in kt["ly_do"]]) if kt and kt["ly_do"] else None,
+            html.Div(nl.chu_moc(kq), className="desc")]
+
+
 def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
     """(tiêu đề, nội dung) cửa sổ một địa bàn, tính lại ở máy chủ."""
     khu, _, ten = (khoa or "").partition("|")
@@ -279,9 +325,9 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
             dcc.Graph(figure=hinh_thang(x["thang"], 220), config={"displayModeBar": False}),
             html.Div([html.Div([html.H4(f"{doi_ung} (90 ngày)"), _bang_nho(["POP" if cap == "phuong" else "Phường / xã", "HĐ tạo", "Đã online"], x["doi_ung"])]),
                       html.Div([html.H4("Phòng bán ở đây (90 ngày)"), _bang_nho(["Phòng", "HĐ tạo", "Đã online"], x["phong"])])], className="dtt-doi")]
+    than += khoi_nang_luc(cap, ten, den)
     if cap == "phuong" and khu == "DNG":
         than += can_di(ten) + (khoi_dvkh(ten) if bgd else [])
-    than.append(html.Div("Chưa có số sự cố kỹ thuật và port hạ tầng: sẽ bổ sung ở giai đoạn sau.", className="desc"))
     return f"{d['nhan']} · {d['khu_ten']} · {diem}", than
 
 

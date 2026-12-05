@@ -1,4 +1,4 @@
-"""Tab "Tư vấn triển khai" và "Nguồn dữ liệu" của trang "Đi thị trường", chỉ Ban Giám đốc (người quyết đề xuất, CEO chốt 05/12/2026).
+"""Tab "Tư vấn triển khai" của trang "Đi thị trường", chỉ Ban Giám đốc (người quyết đề xuất, CEO chốt 05/12/2026).
 Cách gợi ý ở `app/thi_truong/tu_van.py`. Chọn một dòng gợi ý để xem lý do, bấm "Mang sang Đăng ký buổi đi" để điền sẵn phòng, ngày, phường và tên khu (ô trên bản đồ vẫn chọn tay)."""
 from __future__ import annotations
 
@@ -22,23 +22,22 @@ from app.ui.pages.thitruong_dia_ban import KHU_CHON
 COT = [{"field": "ngay_hien", "headerName": "Ngày", "width": 80, "pinned": "left"}, {"field": "phong_ten", "headerName": "Phòng", "width": 115, "pinned": "left"},
        {"field": "pop", "headerName": "POP", "width": 110, "cellClass": "o-bam"}, {"field": "phuong_nhan", "headerName": "Phường / xã", "minWidth": 170, "flex": 1},
        {"field": "khu", "headerName": "Khu vực", "width": 115}, {"field": "diem", "headerName": "Điểm phù hợp", "type": "numericColumn", "width": 125, "valueFormatter": SO},
+       {"field": "danh_gia", "headerName": "Năng lực", "width": 135},
        {"field": "luu_y", "headerName": "Lưu ý", "minWidth": 200, "flex": 1, "tooltipField": "luu_y"},
        {"field": "du_phong", "headerName": "Dự phòng", "minWidth": 210, "flex": 1, "tooltipField": "du_phong"}]
-COT_NGUON = [{"field": "nguon", "headerName": "Nguồn", "minWidth": 260, "flex": 1}, {"field": "trang_thai", "headerName": "Tình trạng", "width": 175},
-             {"field": "den", "headerName": "Số tới ngày", "width": 125}, {"field": "ghi_chu", "headerName": "Ghi chú", "minWidth": 320, "flex": 2, "tooltipField": "ghi_chu"}]
 
 
-def vung() -> list:
+def vung() -> html.Div:
     an = {"display": "none"}
     if not quyen.la_bgd(current_user):
-        return [html.Div(id="dtt-vung-tv", style=an), html.Div(id="dtt-vung-nd", style=an)]
+        return html.Div(id="dtt-vung-tv", style=an)
     mai = gio_viet_nam().date() + timedelta(days=1)
-    tu_van_tab = html.Div([card([
+    return html.Div([card([
         html.Div([field("Bắt đầu từ", dcc.DatePickerSingle(id="dtt-tv-ngay", date=mai.isoformat(), display_format="DD/MM/YYYY", first_day_of_week=1, clearable=False)),
                   field("Số ngày", dcc.Dropdown(id="dtt-tv-so", options=[{"label": f"{n} ngày", "value": n} for n in tu_van.SO_NGAY_CHON], value=3, clearable=False)),
                   field("Khu vực", seg_control("dtt-tv-khu", KHU_CHON, "")),
                   field("Phòng", dcc.Dropdown(id="dtt-tv-phong", options=[{"label": db.ten_phong().get(p, p), "value": p} for p in tu_van.phong_ban_hang()], placeholder="Tất cả phòng"))], className="dtt-hang dtt-loc"),
-        alert("Chưa có số cổng hạ tầng và sức làm của kỹ thuật, nên mọi gợi ý đều ghi “Khảo sát trước”: hỏi kỹ thuật trước khi chốt.", "warn"),
+        html.Div("Chỗ hết port hoặc kỹ thuật đang quá tải bị loại. Gợi ý ghi “Khảo sát trước” nghĩa là chưa đủ số: hỏi kỹ thuật trước khi chốt.", className="desc"),
         html.Div(id="dtt-tv-moc", className="desc dtt-dp-moc"),
         dcc.Loading(bang("dtt-tv-bang", COT, cao=420, lop=f"{LOP} luoi-ke", tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}), type="dot"),
         html.Div([icon("zoom_in", 14), html.Span("Bấm vào một dòng để xem vì sao chọn và mang sang Đăng ký")], className="goi-y-bam"),
@@ -48,10 +47,8 @@ def vung() -> list:
         html.Div(id="dtt-tv-tb"),
         chu_giai("Cách gợi ý", [("Mỗi ngày", "Mỗi phòng bán hàng một POP chính và một POP dự phòng, không hai phòng chung POP. POP vừa gợi ý 1 đến 4 ngày trước bị hạ ưu tiên."),
                                 ("Điểm phù hợp", "Lịch sử phòng bán ở đó, nhu cầu của POP trong 28 ngày, 7 ngày gần nhất so 7 ngày trước, tỷ lệ online, và phường ít được đi."),
-                                ("Điểm chưa tính", "Port trống, sự cố kỹ thuật, rời mạng và khiếu nại: sẽ vào ở các giai đoạn sau.")])],
-        title="Tư vấn triển khai thị trường", desc="Gợi ý cho Ban Giám đốc, tính bằng công thức cố định. Gợi ý không chắc chắn bán được."), ], id="dtt-vung-tv", style=an)
-    nguon_tab = html.Div(card(bang("dtt-nd-bang", COT_NGUON), title="Nguồn dữ liệu", desc="Bức tranh địa bàn đang dùng nguồn nào, số tới ngày nào, còn thiếu gì."), id="dtt-vung-nd", style=an)
-    return [tu_van_tab, nguon_tab]
+                                ("Năng lực", "Nạp file Kỹ thuật và port ở tab Nguồn dữ liệu. Port còn ít bị trừ điểm. Rời mạng, khiếu nại xem ở cột Lưu ý và tab Đề xuất tuần.")])],
+        title="Tư vấn triển khai thị trường", desc="Gợi ý cho Ban Giám đốc, tính bằng công thức cố định. Gợi ý không chắc chắn bán được.")], id="dtt-vung-tv", style=an)
 
 
 def du_lieu(ngay: str, so_ngay: int, khu: str, phong: str | None) -> tuple[str, list[dict]]:
@@ -69,6 +66,10 @@ def du_lieu(ngay: str, so_ngay: int, khu: str, phong: str | None) -> tuple[str, 
     thieu = [p for p in kq["chua_xep"] if not phong or p == phong]
     if thieu:
         moc += f" Chưa xếp đủ cho: {', '.join(ten.get(p, p) for p in thieu)} (thiếu căn cứ trong khu vực đang lọc)."
+    if kq["bo"]:
+        them = f" và {len(kq['bo']) - 6} POP khác" if len(kq["bo"]) > 6 else ""
+        moc += f" Loại {len(kq['bo'])} POP: " + ", ".join(f"{p} ({ly})" for p, ly in sorted(kq["bo"].items())[:6]) + them + "."
+    moc += " " + kq["nang_luc"]
     if (date.fromisoformat(ngay[:10]) - den).days > 7:
         moc += " Số hợp đồng đã cách ngày đi hơn 7 ngày, nạp file mới để gợi ý đúng hơn."
     return moc, dong
@@ -101,7 +102,7 @@ def mang_sang(r: dict, ch: dict) -> tuple[dict | None, str]:
     if r["ngay"] not in {x["value"] for x in _ngay_chon(ch)}:
         return None, f"Ngày {r['ngay_hien']} nằm ngoài khung được đăng ký trước ({ch['dang_ky_truoc_ngay']} ngày)."
     phuong = next((p["gia_tri"] for p in danh_muc.ds_phuong() if ten_xa(p["gia_tri"]) == r["phuong"]), None)
-    return {"ngay": r["ngay"], "phong": r["phong"], "phuong": phuong, "ten": f"POP {r['pop']}"}, ""
+    return {"ngay": r["ngay"], "phong": r["phong"], "phuong": phuong, "ten": r.get("ten") or f"POP {r['pop']}"}, ""
 
 
 # ------------------------------------------------------------------ callback
@@ -128,12 +129,6 @@ def cb_mang(n, r):
     return "dk", dien["ngay"], dien["phong"], dien["phuong"], dien["ten"], None, tin
 
 
-def cb_nguon(tab):
-    if tab != "nd" or not quyen.la_bgd(current_user):
-        raise PreventUpdate
-    return db.nguon(gio_viet_nam().date())
-
-
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")           # quyền Ban Giám đốc kiểm thêm trong từng hàm
     cb(Output("dtt-tv-moc", "children"), Output("dtt-tv-bang", "rowData"), Output("dtt-tv-bang", "selectedRows"),
@@ -143,4 +138,3 @@ def register(app):
     cb(Output("dtt-tab", "value"), Output("dtt-ngay", "value"), Output("dtt-phong", "value"), Output("dtt-phuong", "value"), Output("dtt-ten", "value", allow_duplicate=True),
        Output("dtt-tv-tb", "children", allow_duplicate=True), Output("dtt-tb", "children", allow_duplicate=True),
        Input("dtt-tv-mang", "n_clicks"), State("dtt-tv-chon", "data"), prevent_initial_call=True)(cb_mang)
-    cb(Output("dtt-nd-bang", "rowData"), Input("dtt-tab", "value"))(cb_nguon)
