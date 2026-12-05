@@ -64,6 +64,26 @@ def bang_nhan_su(thang: str, ngay: int) -> pd.DataFrame:
     return kq
 
 
+def dat_muc_tieu_nguoi(thang: str, acc_norm: str, gia_tri, nguoi: str) -> int | None:
+    """Mục tiêu online tháng của MỘT người trong nhóm, gõ tay ở bảng Phòng Online (chủ app 05/12/2026). Cùng một số với cột "MT tháng" ở Báo cáo ngày.
+    Để trống là bỏ mục tiêu. Ném `bao_cao_ngay.LoiBaoCao` nếu không phải người của nhóm hoặc không phải số nguyên từ 0."""
+    from app import bao_cao_ngay as bc
+    if not la_nguoi_online(acc_norm):
+        raise bc.LoiBaoCao("Người này không thuộc Phòng Online.")
+    chu = str(gia_tri if gia_tri is not None else "").strip()
+    if not chu:
+        bc.xoa_muc_tieu(thang, "NHAN_VIEN", acc_norm, "internet", nguoi)
+        return None
+    try:
+        so = float(chu.replace(",", "."))
+    except ValueError:
+        raise bc.LoiBaoCao("Mục tiêu phải là số, ví dụ 30.") from None
+    if so != int(so):
+        raise bc.LoiBaoCao("Mục tiêu phải là số nguyên, ví dụ 30.")
+    bc.dat_muc_tieu(thang, "NHAN_VIEN", acc_norm, "internet", int(so), nguoi)
+    return int(so)
+
+
 def so_theo_ngay(thang: str, ngay: int, khoi: str, cong_don: bool = False) -> pd.DataFrame:
     """Số từng ngày của từng người trong nhóm (cùng bảng với khối "Số bán theo ngày" của Báo cáo phòng)."""
     df = bang_ngay_theo_acc(thang, khoi, chi_phong=[phong_goc()], den_ngay=ngay, cong_don=cong_don)

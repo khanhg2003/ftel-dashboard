@@ -211,11 +211,21 @@ def dat_muc_tieu_ngay_phong(thang: str, phong_code: str, gia_tri: float | None, 
     """Đặt mục tiêu mỗi ngày của phòng; để trống hoặc 0 là bỏ số đã đặt, quay về tự chia."""
     if gia_tri:
         return dat_muc_tieu(thang, "PHONG", phong_code, CHI_TIEU_NGAY, gia_tri, nguoi)
+    xoa_muc_tieu(thang, "PHONG", phong_code, CHI_TIEU_NGAY, nguoi, "tự chia")
+
+
+def xoa_muc_tieu(thang: str, doi_tuong: str, ma: str, chi_tieu: str, nguoi: str, ghi: str = "bỏ trống") -> None:
+    """Bỏ một ô mục tiêu đã đặt (ô trở lại trống / quay về cách tính mặc định)."""
     with session_scope() as s:
-        s.execute(delete(Target).where(Target.thang == thang, Target.doi_tuong == "PHONG",
-                                       Target.ma_doi_tuong == phong_code, Target.chi_tieu == CHI_TIEU_NGAY))
-        s.add(AuditLog(username=nguoi, action="sua_muc_tieu", detail=f"{thang} PHONG {phong_code} {CHI_TIEU_NGAY} = tự chia"))
+        s.execute(delete(Target).where(Target.thang == thang, Target.doi_tuong == doi_tuong,
+                                       Target.ma_doi_tuong == ma, Target.chi_tieu == chi_tieu))
+        s.add(AuditLog(username=nguoi, action="sua_muc_tieu", detail=f"{thang} {doi_tuong} {ma} {chi_tieu} = {ghi}"))
     xoa("so_lieu")
+
+
+def muc_tieu_nhan_vien(thang: str) -> dict[str, int]:
+    """{acc_norm: mục tiêu online tháng} của những người đã được đặt (cột "MT tháng" ở Báo cáo ngày; Phòng Online dùng chung số này)."""
+    return {str(a): int(v) for a, v in _mt_nhan_vien(thang).items() if not pd.isna(v)}
 
 
 def _mt_nhan_vien(thang: str) -> pd.Series:

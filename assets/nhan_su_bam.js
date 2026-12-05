@@ -13,7 +13,7 @@
 
     function nhanSu(e, kieuBam) {
         const o = e.target && e.target.closest ? e.target.closest('.ag-cell') : null;
-        if (!o) { return; }
+        if (!o || o.classList.contains('khong-mo-ngan')) { return; }          // ô gõ tay trong bảng nhân sự: bấm là để sửa
         const luoi = o.closest('.nhan-su-bam');
         if (!luoi || !luoi.id) { return; }
         const la1 = luoi.classList.contains('nhan-su-bam-1');

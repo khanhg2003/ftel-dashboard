@@ -15,6 +15,7 @@ from dash import Input, Output, Patch, State, dcc, html
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
+from app import bao_cao_ngay as bc
 from app import cot_phong as cp
 from app import canh_bao as quy_tac
 from app import phong_online as po
@@ -39,6 +40,61 @@ def _tong(serie) -> int | None:
     """Tổng một cột, bỏ ô chưa nhập; cả cột chưa nhập thì để trống (không ghi 0 cho người chưa báo)."""
     v = pd.to_numeric(serie, errors="coerce")
     return int(v.sum()) if v.notna().any() else None
+
+
+# ------------------------------------------------------------------ cột Mục tiêu (gõ tay ngay trong bảng nhân sự)
+def _cot_muc_tieu(thang: str) -> dict:
+    return {"field": "mt_nv", "headerName": "Mục tiêu ✎", "minWidth": 96, "flex": 1, "type": "numericColumn",
+            "editable": {"function": "!params.node.rowPinned"}, "singleClickEdit": True,
+            "cellClass": "ag-right-aligned-cell po-o-mt khong-mo-ngan",
+            "cellClassRules": {"po-o-mt-trong": "!params.node.rowPinned && (params.value == null || ('' + params.value) == '')"},
+            "valueFormatter": {"function": "params.value == null || ('' + params.value) == '' ? (params.node.rowPinned ? '–' : 'Nhập số') : params.value"},
+            "headerTooltip": f"Mục tiêu online tháng {int(thang[5:7])} của từng người.\nBấm vào ô để gõ, xoá trắng là bỏ.\n"
+                             "Cùng một số với cột MT tháng ở Báo cáo ngày."}
+
+
+def _them_muc_tieu(cols: list, rows: list[dict], tong: dict, thang: str) -> list:
+    """Gắn mục tiêu vào từng dòng và dòng TỔNG, chèn cột ngay bên phải cột Online."""
+    mt = bc.muc_tieu_nhan_vien(thang)
+    for r in rows:
+        r["mt_nv"] = mt.get(r.get("acc_norm"))
+    tong["mt_nv"] = _tong_muc_tieu(rows, mt)
+    for c in cols:
+        con = c.get("children") or []
+        i = next((k for k, x in enumerate(con) if x.get("field") == "online"), None)
+        if i is not None:
+            con.insert(i + 1, _cot_muc_tieu(thang))
+            break
+    return cols
+
+
+def _tong_muc_tieu(rows: list[dict], mt: dict) -> int | None:
+    co = [mt[r["acc_norm"]] for r in rows if r.get("acc_norm") in mt]
+    return sum(co) if co else None
+
+
+def luu_muc_tieu(doi, ngay_iso, rows, tong):
+    """Lưu ô Mục tiêu vừa gõ. Chỉ vá đúng dòng đã sửa và dòng TỔNG (dựng lại cả bảng thì dòng nhảy chỗ). Số gõ sai thì ô quay về số đã lưu."""
+    if not _duoc_xem() or not doi or not ngay_iso:
+        raise PreventUpdate
+    thang = ngay_iso[:7]
+    sua, loi = [], []
+    for x in (doi if isinstance(doi, list) else [doi]):
+        if x.get("colId") != "mt_nv":
+            continue
+        dong = dict(x.get("data") or {})
+        try:
+            po.dat_muc_tieu_nguoi(thang, dong.get("acc_norm"), x.get("value"), current_user.username)
+        except bc.LoiBaoCao as e:
+            loi.append(f"{dong.get('ho_ten') or dong.get('acc_norm')}: {e}")
+        sua.append(dong)
+    if not sua:
+        raise PreventUpdate
+    mt = bc.muc_tieu_nhan_vien(thang)
+    for dong in sua:
+        dong["mt_nv"] = mt.get(dong.get("acc_norm"))
+    tong_moi = [{**t, "mt_nv": _tong_muc_tieu(rows or [], mt)} for t in (tong or [])]
+    return {"update": sua}, tong_moi, alert(" ".join(loi), "bad") if loi else html.Div("Đã lưu mục tiêu.", className="desc")
 
 
 def _duoc_xem() -> bool:
@@ -88,14 +144,15 @@ def layout(ky: dict | None = None):
                           autoComplete="off"),
                 seg_control("po-xem", [("ban", "Bán hàng"), ("theo_doi", "Nhịp có số & tồn"), ("tat_ca", "Tất cả cột")], "ban"),
             ], className="the-thanh"),
-            nn.goi_y("Bấm vào một nhân sự để xem chi tiết đầy đủ.", style={"marginBottom": "8px"}),
+            nn.goi_y("Bấm vào một nhân sự để xem chi tiết đầy đủ. Bấm vào ô Mục tiêu để gõ số.", style={"marginBottom": "8px"}),
             dcc.Loading(dag.AgGrid(
                 id="po-nv", className=f"ag-theme-quartz ag-theme-ftel {nn.lop('mot')}", columnDefs=[], rowData=[],
                 defaultColDef={"resizable": True, "sortable": True, "suppressMovable": True,
                                "wrapHeaderText": True, "autoHeaderHeight": True},
-                dashGridOptions={"suppressCellFocus": True, "domLayout": "autoHeight", "tooltipShowDelay": 300,
+                dashGridOptions={"domLayout": "autoHeight", "tooltipShowDelay": 300, "stopEditingWhenCellsLoseFocus": True,
                                  "localeText": LOCALE_VI, "rowStyle": {"cursor": "pointer"}},
                 getRowId="params.data.acc_norm", getRowStyle=ROW_STYLE, style={"width": "100%"})),
+            html.Div(id="po-mt-msg"),
             ghi_chu("Màu VVIP/PTTB, Camera/PTTB so với mức chung của nhóm: xanh cao hơn từ 5 điểm, vàng thấp hơn 5-10 điểm, "
                     "đỏ thấp hơn từ 10 điểm. Hạng xếp trong riêng nhóm.", nhan="Cách đọc màu", style={"margin": "10px 0 4px"}),
             chu_giai("Cách tính các cột", DINH_NGHIA),
@@ -166,7 +223,12 @@ def register(app):
                          "warn") if tam_tinh and luc else ""
         mo_ta = (f"{int((du_lieu.khong_xet != 'Trưởng phòng').sum())} nhân sự · {so_ngay_ngay} trao đổi ngay · "
                  f"{len(can_chu_y) - so_ngay_ngay} theo dõi · luỹ kế 01 - {ngay:02d}/{d.month:02d}")
-        return (_the(tong), badge, canh_bao, mo_ta, lk.them_giai_thich(_cot_nv(thang, ngay, tong, xem or "ban")), rows, [tong])
+        cols = _them_muc_tieu(lk.them_giai_thich(_cot_nv(thang, ngay, tong, xem or "ban")), rows, tong, thang)
+        return (_the(tong), badge, canh_bao, mo_ta, cols, rows, [tong])
+
+    app.callback(Output("po-nv", "rowTransaction"), Output("po-nv", "pinnedBottomRowData", allow_duplicate=True), Output("po-mt-msg", "children"),
+                 Input("po-nv", "cellValueChanged"), State("po-date", "date"), State("po-nv", "rowData"), State("po-nv", "pinnedBottomRowData"),
+                 prevent_initial_call=True)(luu_muc_tieu)
 
     @app.callback(Output("po-khtn", "columnDefs"), Output("po-khtn", "rowData"), Output("po-khtn", "pinnedBottomRowData"),
                   Output("po-khtn-mo-ta", "children"), Input("po-date", "date"), Input("po-khtn-xem", "value"))

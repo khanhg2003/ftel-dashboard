@@ -269,6 +269,50 @@ def test_theo_tinh_chi_giu_nguoi_trong_nhom_va_khop_ham_phan_tich():
     assert int(tong.online.sum()) == len(onl) if len(onl) else tong.empty
 
 
+# ------------------------------------------------------------------ cột Mục tiêu gõ tay (05/12/2026)
+def test_muc_tieu_go_tay_o_bang_phong_online_dung_chung_bao_cao_ngay(monkeypatch):
+    from dash.exceptions import PreventUpdate
+
+    from app import bao_cao_ngay as bc
+    from app.ui.pages import phongonline as trang
+    a, b = po.acc_nhom()[:2]
+    for acc in (a, b):
+        bc.xoa_muc_tieu(THANG, "NHAN_VIEN", acc, "internet", "kiemthu")
+    try:
+        assert po.dat_muc_tieu_nguoi(THANG, a, "30", "kiemthu") == 30 and po.dat_muc_tieu_nguoi(THANG, b, 0, "kiemthu") == 0
+        assert bc.muc_tieu_nhan_vien(THANG)[a] == 30 and bc.muc_tieu_nhan_vien(THANG)[b] == 0, "gõ 0 vẫn là một mục tiêu đã đặt"
+        for sai in ("abc", "2,5", -1):
+            with pytest.raises(bc.LoiBaoCao):
+                po.dat_muc_tieu_nguoi(THANG, a, sai, "kiemthu")
+        with pytest.raises(bc.LoiBaoCao):
+            po.dat_muc_tieu_nguoi(THANG, "dng.longph", 10, "kiemthu")          # ngoài nhóm
+        assert bc.muc_tieu_nhan_vien(THANG)[a] == 30
+
+        # cột nằm ngay bên phải Online, dòng TỔNG cộng đủ
+        rows = [{"acc_norm": a}, {"acc_norm": b}, {"acc_norm": "dng.khongco"}]
+        tong, cols = {}, [{"field": "hang"}, {"headerName": "LUỸ KẾ", "children": [{"field": "online"}, {"field": "ck_online"}]}]
+        cols = trang._them_muc_tieu(cols, rows, tong, THANG)
+        assert [c["field"] for c in cols[1]["children"]] == ["online", "mt_nv", "ck_online"]
+        assert rows[0]["mt_nv"] == 30 and rows[2]["mt_nv"] is None and tong["mt_nv"] == 30
+
+        # lưu từ ô vừa gõ: vá đúng dòng + dòng TỔNG; số sai thì ô quay về số đã lưu
+        monkeypatch.setattr(trang, "_duoc_xem", lambda: True)
+        monkeypatch.setattr(trang, "current_user", _tk("online"))
+        o = lambda acc, v: [{"colId": "mt_nv", "value": v, "data": {"acc_norm": acc, "ho_ten": "K", "mt_nv": v}}]
+        va, tong_moi, _ = trang.luu_muc_tieu(o(b, "12"), f"{THANG}-{NGAY:02d}", rows, [{"ho_ten": "TỔNG"}])
+        assert va["update"][0]["mt_nv"] == 12 and tong_moi == [{"ho_ten": "TỔNG", "mt_nv": 42}]
+        va, _, tin = trang.luu_muc_tieu(o(a, "xx"), f"{THANG}-{NGAY:02d}", rows, [{}])
+        assert va["update"][0]["mt_nv"] == 30 and "phải là số" in repr(tin)
+        va, tong_moi, _ = trang.luu_muc_tieu(o(a, ""), f"{THANG}-{NGAY:02d}", rows, [{}])
+        assert va["update"][0]["mt_nv"] is None and a not in bc.muc_tieu_nhan_vien(THANG) and tong_moi[0]["mt_nv"] == 12
+        monkeypatch.setattr(trang, "_duoc_xem", lambda: False)
+        with pytest.raises(PreventUpdate):
+            trang.luu_muc_tieu(o(a, "5"), f"{THANG}-{NGAY:02d}", rows, [{}])
+    finally:
+        for acc in (a, b):
+            bc.xoa_muc_tieu(THANG, "NHAN_VIEN", acc, "internet", "kiemthu")
+
+
 def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     from app.ui.pages import phongonline_tinh as pt_ui
     monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: True)

@@ -565,6 +565,9 @@ table.simple tr:last-child td { border-bottom: none; }
 .ag-theme-ftel .o-lien-ket { cursor: pointer; }
 .ag-theme-ftel .o-sua { cursor: pointer; color: var(--fpt-blue); font-weight: 600; text-align: center; }
 .ag-theme-ftel .o-sua:hover { color: var(--fpt-orange); text-decoration: underline; }
+.ag-theme-ftel .po-o-mt { cursor: text; background: #FFF9EC; font-weight: 600; }
+.ag-theme-ftel .po-o-mt:hover { box-shadow: inset 0 0 0 1px #E4D3B2; }
+.ag-theme-ftel .po-o-mt-trong { color: #98A2B3; font-weight: 400; }
 #qt-user-grid .ag-row, #qt-staff-grid .ag-row { cursor: default; }
 .modal .date-pick .SingleDatePickerInput { width: 100%; }
 .ag-theme-ftel .o-lien-ket:hover { text-decoration: underline; color: var(--fpt-blue); }
