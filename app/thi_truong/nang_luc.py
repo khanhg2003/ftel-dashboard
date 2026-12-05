@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pandas as pd
-from sqlalchemy import delete, insert, text
+from sqlalchemy import delete, insert, select, text
 
 from app.bo_nho import ghi, nho
 from app.config import rules_config
@@ -25,6 +25,7 @@ from app.thi_truong import nguon_dvkh as dv
 NHOM = "thi_truong"
 MAC_DINH = {"ngay": 30, "su_co_toi_thieu": 5, "gap_muc_chung": 1.5, "dung_hen_toi_thieu": 80, "viec_toi_thieu": 10, "port_het": 10, "port_it": 25, "cu_sau_ngay": 35}
 SU_CO = ("checklist", "checklist_sau_tk")
+MAU_KHACH = "khách đang dùng"      # mẫu số lấy từ file DVKH: tỷ lệ trên mẫu số này chỉ Ban Giám đốc được thấy (suy ngược ra được số khách)
 # trạng thái năng lực -> chữ hiển thị
 NHAN = {"qua_tai": "Kỹ thuật quá tải", "het_port": "Hết port", "port_it": "Port còn ít", "du": "Đủ điều kiện", "chua_du": "Khảo sát trước"}
 
@@ -34,6 +35,12 @@ def cai() -> dict:
 
 
 # ------------------------------------------------------------------ lưu file
+def _bo_lan_nap_rong(s, loai: str, bang_dong) -> None:
+    """Lần nạp bị file mới thay hết dòng thì bỏ khỏi lịch sử (không còn gì để gỡ; nhật ký vẫn giữ)."""
+    nap = models.TtNguonNap
+    s.execute(delete(nap).where(nap.loai == loai, nap.id.not_in(select(bang_dong.nap_id).distinct())))
+
+
 def _noi_hd(so_hd: list[str]) -> dict:
     """{mã hợp đồng: (khoá phường, POP)} lấy từ file Internet, thiếu thì lấy phường ở file SR của DVKH."""
     ra: dict = {}
@@ -78,6 +85,7 @@ def luu_ky_thuat(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
     with session_scope() as s:
         dk = [T.loai == loai] + ([] if loai == "ton" else [T.ngay >= tu, T.ngay <= den])
         s.execute(delete(T).where(*dk))
+        _bo_lan_nap_rong(s, loai, T)
         nap = models.TtNguonNap(loai=loai, ten_file=ten_file[:200], nap_luc=now, nap_boi=nguoi, so_dong=len(viec), so_khop=khop, tu=tu, den=den)
         s.add(nap)
         s.flush()
@@ -98,6 +106,7 @@ def luu_port(du_lieu: bytes, ten_file: str, ngay_chon: date, nguoi: str, now) ->
     T = models.TtPort
     with session_scope() as s:
         s.execute(delete(T).where(T.ngay == ngay))
+        _bo_lan_nap_rong(s, "port", T)
         nap = models.TtNguonNap(loai="port", ten_file=ten_file[:200], nap_luc=now, nap_boi=nguoi, so_dong=len(port), so_khop=len(port), tu=ngay, den=ngay)
         s.add(nap)
         s.flush()
@@ -145,18 +154,30 @@ def lich_su_nap() -> list[dict]:
 
 # ------------------------------------------------------------------ xét năng lực
 def _viec_theo(viec: pd.DataFrame, cot: str, c: dict) -> tuple[dict, date | None]:
-    """{địa bàn: số việc kỹ thuật trong cửa sổ} và ngày mới nhất của dữ liệu kỹ thuật."""
+    """{địa bàn: số việc kỹ thuật trong cửa sổ} và ngày số kỹ thuật. Mỗi loại báo cáo lấy cửa sổ theo ngày mới nhất của CHÍNH nó (nạp riêng nên lệch ngày);
+    ngày số là của loại CŨ NHẤT, để một file mới không làm file cũ trông như còn mới."""
     if viec.empty:
         return {}, None
-    den = viec.ngay.max()
-    gan = viec[(viec.loai == "ton") | (viec.ngay > den - timedelta(days=c["ngay"]))]
+    cuoi = viec.groupby("loai").ngay.transform("max")
+    gan = viec[(viec.loai == "ton") | (viec.ngay > cuoi - timedelta(days=c["ngay"]))]
     gan = gan[gan[cot] != ""]
     ra = {}
     for k, g in gan.groupby(cot):
         tk = g[(g.loai == "trien_khai") & g.dung_hen.notna()]
         ra[k] = {"su_co": int(g.loai.isin(SU_CO).sum()), "ton": int((g.loai == "ton").sum()), "viec": len(tk),
                  "dung_hen": tk.dung_hen.mean() * 100 if len(tk) >= c["viec_toi_thieu"] else None, "ktv": int(g.ktv[(g.loai != "ton") & (g.ktv != "")].nunique())}
-    return ra, den.date()
+    return ra, viec.groupby("loai").ngay.max().min().date()
+
+
+def _khu_co_so(df: pd.DataFrame, theo: dict, cap: str, c: dict) -> tuple[dict, set]:
+    """({địa bàn: khu}, các khu mà báo cáo kỹ thuật có phủ tới). Khu gần như không có việc nào (file chỉ xuất tỉnh kia) thì coi là CHƯA CÓ SỐ, không phải "không có sự cố"."""
+    cot = df.phuong.map(dv.khoa) if cap == "phuong" else df["pop"]
+    khu_cua = dict(zip(cot, df.khu))
+    dem: dict = {}
+    for k, x in theo.items():
+        if k in khu_cua:
+            dem[khu_cua[k]] = dem.get(khu_cua[k], 0) + x["su_co"] + x["ton"] + x["viec"]
+    return khu_cua, {k for k, n in dem.items() if n >= c["viec_toi_thieu"]}
 
 
 def _co_loai(viec: pd.DataFrame) -> set:
@@ -195,7 +216,7 @@ def xet_ky_thuat(x: dict | None, n: int | None, tb_su_co: float | None, tb_ton: 
     for cot, tb, nhan in (("su_co", tb_su_co, "Sự cố"), ("ton", tb_ton, "Hợp đồng tồn triển khai")):
         ty = ra[f"{cot}_ty"]
         if x[cot] >= c["su_co_toi_thieu"] and ty and tb and ty >= c["gap_muc_chung"] * tb:
-            ra["ly_do"].append(f"{nhan} {x[cot]} việc ({_le(ty)} trên 1.000 khách), gấp {_le(ty / tb)} lần mức chung.")
+            ra["ly_do"].append(f"{nhan} {x[cot]} việc, gấp {_le(ty / tb)} lần mức chung.")          # không ghi tỷ lệ: câu này Trưởng phòng cũng đọc
     if x["dung_hen"] is not None and x["dung_hen"] < c["dung_hen_toi_thieu"]:
         ra["ly_do"].append(f"Đúng hẹn triển khai {x['dung_hen']:.0f}% ({x['viec']} việc), dưới {c['dung_hen_toi_thieu']}%.")
     ra["qua_tai"] = bool(ra["ly_do"])
@@ -242,12 +263,16 @@ def tinh(df: pd.DataFrame, viec: pd.DataFrame, port: pd.DataFrame, dvkh: dict | 
     pt = _port_theo(port, df, cap)
     port_den = port.ngay.max().date() if len(port) else None
     moi = lambda d: d is not None and (nay - d).days <= c["cu_sau_ngay"]                    # noqa: E731
+    khu_cua, phu = _khu_co_so(df, theo, cap, c)
+    co_su_co = bool(_co_loai(viec) & set(SU_CO))                                            # chưa có báo cáo sự cố thì chưa được ghi "Đủ điều kiện"
     o = {}
     for k in set(mau) | set(theo) | set(pt):
         n, kieu = mau.get(k, (None, "hd"))
-        kt = xet_ky_thuat(theo.get(k), n, tb_sc.get(kieu), tb_ton.get(kieu), c) if kt_den else None
+        kt = xet_ky_thuat(theo.get(k), n, tb_sc.get(kieu), tb_ton.get(kieu), c) if k in theo or khu_cua.get(k) in phu else None
+        if kt:
+            kt["mau"] = MAU_KHACH if kieu == "kh" else "hợp đồng online 6 tháng"
         p = xet_port(*pt.get(k, (None, None)), c)
-        tt = _trang_thai(kt, p, moi(kt_den), moi(port_den))
+        tt = _trang_thai(kt, p, moi(kt_den) and co_su_co, moi(port_den))
         o[k] = {"kt": kt, "port": p, "tt": tt, "nhan": NHAN[tt]}
     return {"o": o, "kt_den": kt_den, "port_den": port_den, "kt_cu": kt_den is not None and not moi(kt_den), "port_cu": port_den is not None and not moi(port_den),
             "loai": _co_loai(viec)}

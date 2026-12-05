@@ -37,7 +37,7 @@ TIP_CAN_DI = "Điểm 0 đến 100, chỉ phường Đà Nẵng.\n40: đơn vị
 TIP_CAN_GIU = ("Điểm 0 đến 100, chỉ phường Đà Nẵng, số của Dịch vụ khách hàng.\n40: tỷ lệ rời mạng.\n30: khiếu nại trên 1.000 khách.\n15: nguy cơ rời mạng trên 1.000 khách.\n"
                "15: hoá đơn chưa thu.\nBằng mức chung được nửa điểm, từ gấp đôi mức chung được đủ điểm.")
 TIP_NANG_LUC = ("Xét trước khi đẩy bán.\nKỹ thuật quá tải: sự cố hoặc tồn triển khai gấp từ 1,5 lần mức chung, hay đúng hẹn dưới 80%.\nHết port: còn trống dưới 10%.\n"
-                "Khảo sát trước: chưa đủ số Kỹ thuật và port còn mới.")
+                "Khảo sát trước: chưa đủ số Kỹ thuật (kể cả báo cáo sự cố) và port còn mới.")
 MAU_NANG_LUC = {"styleConditions": [{"condition": "params.value == 'Kỹ thuật quá tải' || params.value == 'Hết port'", "style": {"color": "#B42318", "fontWeight": 600}},
                                     {"condition": "params.value == 'Port còn ít'", "style": {"color": "#B54708", "fontWeight": 600}},
                                     {"condition": "params.value == 'Đủ điều kiện'", "style": {"color": "#067647", "fontWeight": 600}}]}
@@ -291,8 +291,8 @@ def khoi_dvkh(ten: str) -> list:
             html.P(chu), html.Div(dv.chu_moc(kq), className="desc")]
 
 
-def khoi_nang_luc(cap: str, ten: str, den: date) -> list:
-    """Khối "Năng lực triển khai" của cửa sổ một địa bàn."""
+def khoi_nang_luc(cap: str, ten: str, den: date, bgd: bool = False) -> list:
+    """Khối "Năng lực triển khai" của cửa sổ một địa bàn. Tỷ lệ trên khách đang dùng (số DVKH) chỉ hiện khi `bgd`."""
     kq = nl.bang(den, gio_viet_nam().date(), cap)
     x = nl.cua(kq, cap, ten)
     if x is None:
@@ -302,7 +302,8 @@ def khoi_nang_luc(cap: str, ten: str, den: date) -> list:
     if port:
         dong.append(f"Port: còn trống {so_vn(port['trong'])} / {so_vn(port['tong'])} ({so_vn(port['ty'], 1)}%).")
     if kt:
-        ty = lambda v: "" if v is None else f" ({so_vn(v, 1)} trên 1.000 khách)"                                       # noqa: E731
+        duoc = bgd or kt["mau"] != nl.MAU_KHACH
+        ty = lambda v: f" ({so_vn(v, 1)} trên 1.000 {kt['mau']})" if duoc and v is not None else ""                      # noqa: E731
         dong += [f"Sự cố 30 ngày: {so_vn(kt['su_co'])}{ty(kt['su_co_ty'])}. Hợp đồng đang tồn triển khai: {so_vn(kt['ton'])}{ty(kt['ton_ty'])}.",
                  ("Đúng hẹn triển khai: " + (f"{so_vn(kt['dung_hen'], 0)}% trên {so_vn(kt['viec'])} việc." if kt["dung_hen"] is not None else "chưa đủ việc để tính.")),
                  f"Kỹ thuật viên có việc ở đây: {so_vn(kt['ktv'])} người."]
@@ -325,7 +326,7 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
             dcc.Graph(figure=hinh_thang(x["thang"], 220), config={"displayModeBar": False}),
             html.Div([html.Div([html.H4(f"{doi_ung} (90 ngày)"), _bang_nho(["POP" if cap == "phuong" else "Phường / xã", "HĐ tạo", "Đã online"], x["doi_ung"])]),
                       html.Div([html.H4("Phòng bán ở đây (90 ngày)"), _bang_nho(["Phòng", "HĐ tạo", "Đã online"], x["phong"])])], className="dtt-doi")]
-    than += khoi_nang_luc(cap, ten, den)
+    than += khoi_nang_luc(cap, ten, den, bgd)
     if cap == "phuong" and khu == "DNG":
         than += can_di(ten) + (khoi_dvkh(ten) if bgd else [])
     return f"{d['nhan']} · {d['khu_ten']} · {diem}", than

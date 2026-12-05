@@ -52,24 +52,32 @@ def _dvkh(kq: dict | None) -> dict:
     return _dong(ten, "Đang dùng, số cũ" if kq["cu"] else "Đang dùng", _ngay(cuoi), nguon_dvkh.chu_moc(kq) + f" Chấm được {so} phường.")
 
 
-def _ky_thuat() -> dict:
+def _dang_dung(den: date, nay: date) -> str:
+    return "Đang dùng, số cũ" if (nay - den).days > nang_luc.cai()["cu_sau_ngay"] else "Đang dùng"
+
+
+def _ky_thuat(nay: date) -> dict:
+    """Ngày số là của loại báo cáo CŨ NHẤT, cùng cách `nang_luc` xét "số cũ"."""
     ten = "Kỹ thuật: tồn triển khai, đúng hẹn, sự cố"
     viec = nang_luc.doc_viec()
     if viec.empty:
         return _dong(ten, "Chưa có", "–", "Tải các báo cáo Kỹ thuật của Đà Nẵng, Quảng Nam ở ô nạp bên dưới.")
-    den = viec.ngay.max().date()
-    co = ", ".join(v.lower() for k, v in nang_luc.doc_nguon.TEN_LOAI.items() if k in set(viec.loai))
+    cuoi = viec.groupby("loai").ngay.max()
+    den = cuoi.min().date()
+    co = ", ".join(f"{v.lower()} (tới {cuoi[k]:%d/%m})" for k, v in nang_luc.doc_nguon.TEN_LOAI.items() if k in cuoi.index)
+    thieu = "" if set(cuoi.index) & set(nang_luc.SU_CO) else " Chưa có báo cáo sự cố (checklist) nên chưa nơi nào được ghi Đủ điều kiện."
     khop = (viec.phuong != "").mean() * 100
-    return _dong(ten, "Đang dùng", _ngay(den), f"Đã có {co}. {khop:.0f}% việc ghép được phường.")
+    return _dong(ten, _dang_dung(den, nay), _ngay(den), f"Đã có {co}. {khop:.0f}% việc ghép được phường.{thieu}")
 
 
-def _port() -> dict:
+def _port(nay: date) -> dict:
     ten = "Hạ tầng: port theo POP"
     p = nang_luc.doc_port_moi()
     if p.empty:
         return _dong(ten, "Chưa có", "–", "Tải bảng port theo POP. Lấy tự động từ map.fpt.net chỉ làm khi đơn vị quản lý cho phép.")
-    return _dong(ten, "Đang dùng", _ngay(p.ngay.max()), f"{_so(len(p))} POP, còn trống {_so(p.trong.sum())} / {_so(p.tong.sum())} port.")
+    den = p.ngay.max().date()
+    return _dong(ten, _dang_dung(den, nay), _ngay(den), f"{_so(len(p))} POP, còn trống {_so(p.trong.sum())} / {_so(p.tong.sum())} port.")
 
 
 def nguon(nay: date) -> list[dict]:
-    return [_kinh_doanh(db.ngay_cuoi(nay)), _di_thi_truong(), _dvkh(nguon_dvkh.bang(nay)), _ky_thuat(), _port()]
+    return [_kinh_doanh(db.ngay_cuoi(nay)), _di_thi_truong(), _dvkh(nguon_dvkh.bang(nay)), _ky_thuat(nay), _port(nay)]

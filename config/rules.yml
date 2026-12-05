@@ -159,3 +159,10 @@ dia_ban:
     port_het: 10                # % port trống dưới mức này là hết port
     port_it: 25                 # % port trống dưới mức này là còn ít
     cu_sau_ngay: 35
+  de_xuat:                      # đề xuất tuần cho Ban Giám đốc (giai đoạn 4): trợ lý đề xuất ngưỡng, chờ BGĐ duyệt
+    so_moi_loai: 3              # mỗi loại chuyến nhiều nhất chừng này phường một tuần
+    tiem_nang: 60               # điểm Tiềm năng từ mức này: đẩy bán mới (hết port thì đề xuất nâng cấp)
+    tiem_nang_chat_luong: 40    # kỹ thuật quá tải mà tiềm năng từ mức này (hoặc cần giữ khách): xử lý chất lượng trước
+    lau_ngay: 30                # chừng này ngày chưa ai đi và số online không tăng: phủ thương hiệu
+    do_sau_ngay: 14             # đo hiệu quả: chừng này ngày sau ngày quyết so chừng ấy ngày trước
+    chenh_dang_ke: 5            # lệch so mức chung cả tỉnh từ chừng này điểm phần trăm mới gọi là tốt hơn / kém hơn

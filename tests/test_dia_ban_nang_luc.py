@@ -84,6 +84,23 @@ def test_qua_tai_het_port_va_khao_sat_truoc():
     assert nang_luc.cua(chi_port, "pop", "DNGP003")["tt"] == "chua_du" and nang_luc.cua(chi_port, "pop", "DNGP002")["tt"] == "het_port"
     kem = nang_luc.tinh(_df(), _viec(("trien_khai", "phuong an khe", "DNGP003", 12, 0)), port, None, "phuong", date(2026, 12, 5), C)
     assert "Đúng hẹn triển khai 0%" in nang_luc.cua(kem, "phuong", "Phường An Khê")["kt"]["ly_do"][0]
+    chua_su_co = nang_luc.tinh(_df(), _viec(("trien_khai", "phuong an khe", "DNGP003", 12, 1)), port, None, "phuong", date(2026, 12, 5), C)
+    assert nang_luc.cua(chua_su_co, "phuong", "Phường An Khê")["tt"] == "chua_du", "chưa có báo cáo sự cố thì chưa được ghi Đủ điều kiện"
+
+
+def test_ky_thuat_khong_phu_toi_tinh_kia_va_moi_loai_mot_cua_so():
+    qnm = {"cn_quan_ly": "QNM", "quan_huyen": "Xa Nui Thanh", "tap_diem": "QNMP001", "phong_code": "IBB1", "ngay_tao_hd": "2026-11-01", "ngay_online": "2026-11-03", "ngay_huy": None}
+    df = pd.concat([_df(), db.chuan_hoa(pd.DataFrame([qnm] * 50), date(2026, 7, 1), date(2026, 12, 1))], ignore_index=True)
+    port = pd.DataFrame([{"pop": p, "ngay": pd.Timestamp("2026-12-01"), "tong": 100, "dung": 40, "trong": 60} for p in ("DNGP003", "QNMP001")])
+    viec = _viec(("checklist", "phuong hai chau", "DNGP001", 12, None))
+    kq = nang_luc.tinh(df, viec, port, None, "phuong", date(2026, 12, 5), C)
+    assert nang_luc.cua(kq, "phuong", "Phường An Khê")["tt"] == "du", "tỉnh có báo cáo, phường không có việc nào: thật sự không có sự cố"
+    x = nang_luc.cua(kq, "phuong", "Xã Núi Thành")
+    assert x["kt"] is None and x["tt"] == "chua_du", "báo cáo không phủ Quảng Nam thì không được coi là không có sự cố"
+    cu = _viec(("trien_khai", "phuong an khe", "DNGP003", 12, 0)).assign(ngay=pd.Timestamp("2026-09-01"))
+    ca_hai = nang_luc.tinh(df, pd.concat([viec, cu], ignore_index=True), port, None, "phuong", date(2026, 12, 5), C)
+    a = nang_luc.cua(ca_hai, "phuong", "Phường An Khê")
+    assert a["kt"]["viec"] == 12 and ca_hai["kt_cu"] and ca_hai["kt_den"] == date(2026, 9, 1), "file cũ vẫn được tính nhưng bị ghi số cũ"
 
 
 def test_lich_goi_y_loai_cho_khong_du_suc():
@@ -118,8 +135,24 @@ def test_luu_thay_dung_phan_trung_va_go_lan_nap():
     assert [x["loai"] for x in ls] == ["port", "checklist", "checklist"]
     nang_luc.go_lan_nap(ls[0]["id"], "kiemthu")
     assert nang_luc.doc_port_moi().empty and len(nang_luc.doc_viec()) == 3
+    nang_luc.luu_ky_thuat(_xlsx(cot, [["MOI3", 2, "03/12/2026", "k1"], ["MOI4", 2, "06/12/2026", "k1"]]), "cl3.xlsx", "kiemthu", NAY)
+    assert [x["ten_file"] for x in nang_luc.lich_su_nap()] == ["cl3.xlsx"], "lần nạp bị thay hết dòng không còn trong lịch sử"
+    from app.thi_truong import nguon
+    kt = nguon.nguon(date(2027, 3, 1))[3]
+    assert kt["trang_thai"] == "Đang dùng, số cũ" and "tới 06/12" in kt["ghi_chu"]
     with pytest.raises(doc_nguon.LoiNguon):
         nang_luc.luu_port(b"POP,Tong port,Port trong,Ngay\nDNGP001,8,1,01/01/2031\n", "p.csv", date(2026, 12, 5), "kiemthu", NAY)
+
+
+def test_ty_le_tren_khach_cua_dvkh_chi_ban_giam_doc(monkeypatch):
+    from app.ui.pages import thitruong_dia_ban as tab
+    dvkh = {"phuong": {nang_luc.dv.khoa("Phường Hải Châu"): {"kh": 1000}}}
+    kq = nang_luc.tinh(_df(), _viec(("checklist", "phuong hai chau", "DNGP001", 12, None), ("checklist", "phuong thanh khe", "DNGP002", 1, None)),
+                       pd.DataFrame(columns=["pop", "ngay", "tong", "dung", "trong"]), dvkh, "phuong", date(2026, 12, 5), C)
+    monkeypatch.setattr(tab.nl, "bang", lambda den, nay, cap: kq)
+    ve = lambda bgd, ten="Phường Hải Châu": repr(tab.khoi_nang_luc("phuong", ten, date(2026, 12, 1), bgd))                  # noqa: E731
+    assert "12,0 trên 1.000 khách đang dùng" in ve(True) and "trên 1.000" not in ve(False)
+    assert "trên 1.000 hợp đồng online" in ve(False, "Phường Thanh Khê"), "mẫu số từ file Kinh doanh thì ai cũng xem được"
 
 
 def test_nap_va_go_chi_ban_giam_doc():

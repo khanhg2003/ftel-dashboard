@@ -117,7 +117,7 @@ def du_lieu_theo_doi(ngay: str, pham_vi: str) -> tuple:
 # ------------------------------------------------------------------ callback
 def cb_tab(tab):
     an = {"display": "none"}
-    return tuple({} if tab == t else an for t in ("tq", "db", "tv", "dk", "dk", "td", "link", "nd", "cd"))
+    return tuple({} if tab == t else an for t in ("tq", "dx", "db", "tv", "dk", "dk", "td", "link", "nd", "cd"))
 
 
 def cb_theo_doi(tab, ngay, pham_vi, _n):
@@ -160,7 +160,7 @@ def cb_luu_cai_dat(n, bat, gia_tri, ids):
 
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
-    cb(*[Output(f"dtt-vung-{v}", "style") for v in ("tq", "db", "tv", "dk", "ds", "td", "link", "nd", "cd")], Input("dtt-tab", "value"))(cb_tab)
+    cb(*[Output(f"dtt-vung-{v}", "style") for v in ("tq", "dx", "db", "tv", "dk", "ds", "td", "link", "nd", "cd")], Input("dtt-tab", "value"))(cb_tab)
     cb(Output("dtt-td-kpi", "children"), Output("dtt-td-chu", "children"), Output("dtt-td-bd", "data"), Output("dtt-td-bang", "rowData"),
        Input("dtt-tab", "value"), Input("dtt-td-ngay", "date"), Input("dtt-td-pham-vi", "value"), Input("dtt-td-moi", "n_clicks"))(cb_theo_doi)
     cb(Output("dtt-link-ds", "children"), Input("dtt-tab", "value"), Input("dtt-link-phong", "value"), Input("dtt-link-moi", "data"))(cb_link)

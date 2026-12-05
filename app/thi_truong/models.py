@@ -133,6 +133,22 @@ class TtPort(Base):
     trong: Mapped[int] = mapped_column(Integer)
 
 
+class TtQuyet(Base):
+    """Quyết định của Ban Giám đốc cho một đề xuất trong tuần (giai đoạn 4), kèm ảnh chụp số lúc quyết để đo lại sau."""
+    __tablename__ = "tt_quyet"
+    __table_args__ = (UniqueConstraint("tuan", "loai", "khu", "phuong", name="uq_tt_quyet"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tuan: Mapped[date] = mapped_column(Date, index=True)                 # thứ Hai của tuần
+    loai: Mapped[str] = mapped_column(String(20))                        # giu_khach | chat_luong | ban_moi | ha_tang | thuong_hieu
+    khu: Mapped[str] = mapped_column(String(5))                          # DNG | QNM
+    phuong: Mapped[str] = mapped_column(String(80))                      # tên phường như `dia_ban` (không dấu như file Internet)
+    quyet: Mapped[str] = mapped_column(String(10))                       # dong_y | bo_qua
+    ghi_chu: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    nguoi: Mapped[str] = mapped_column(String(60))
+    luc: Mapped[datetime] = mapped_column(DateTime, index=True)
+    du_lieu: Mapped[str] = mapped_column(Text, default="")               # JSON: tên hiển thị, lý do, mục tiêu, số lúc quyết
+
+
 _da_tao = False
 
 
@@ -140,6 +156,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtQuyet):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True
