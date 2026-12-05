@@ -50,7 +50,7 @@ VN_NGAY = {"function": "params.value ? params.value.slice(8,10)+'/'+params.value
 
 def topbar():
     return [html.Div([html.H1("Lead Online"),
-                      html.Div("Mọi lead của Phòng Online ở một chỗ - bấm vào ô để sửa, sửa xong tự lưu",
+                      html.Div("Mọi lead của IBB8 ở một chỗ - bấm vào ô để sửa, sửa xong tự lưu",
                                className="sub")])]
 
 

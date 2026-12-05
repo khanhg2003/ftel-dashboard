@@ -27,7 +27,7 @@ ADMIN_USERNAME: str = _os.getenv("ADMIN_USERNAME", "admin").strip().lower()
 
 ROLE_LABEL = {"admin": "Quản trị (BGD)", "operator": "Nhập liệu",
               "phong": "Trưởng phòng", "nvkd": "Nhân viên KD", "nhanvien": "Nhân viên", "dvkh": "Khối DVKH",
-              "online": "Phòng Online"}
+              "online": "IBB8"}
 # Khối làm việc (app/ui/khoi.py): Quản trị (BGĐ) chuyển được giữa mọi khối; "dvkh" chỉ thấy khối Dịch vụ khách hàng;
 # các vai trò còn lại là của khối Kinh doanh. Thêm khối Kỹ thuật thì thêm vai trò "kt" vào đây.
 ROLE_KHOI = {"dvkh": "DVKH"}

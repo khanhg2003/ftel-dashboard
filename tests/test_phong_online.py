@@ -35,7 +35,7 @@ def test_bang_chi_giu_nguoi_trong_nhom_va_khop_ibb2():
         for cot in ("online", "ck_online", "vvip", "camera", "ban_moi", "ton"):
             assert getattr(r, cot) == ibb2.loc[r.acc_norm, cot], (r.acc_norm, cot)
     tong = nhom[nhom.loai_dong == "total"].iloc[0]
-    assert tong.ho_ten == "TỔNG PHÒNG ONLINE" and tong.online == nguoi.online.sum() and tong.vvip == nguoi.vvip.sum()
+    assert tong.ho_ten == "TỔNG IBB8" and tong.online == nguoi.online.sum() and tong.vvip == nguoi.vvip.sum()
     assert sorted(nguoi.hang.dropna()) == sorted(nguoi.online.rank(method="min", ascending=False).astype(int))   # hạng trong riêng nhóm
 
 
@@ -76,7 +76,7 @@ def test_tai_khoan_online_chi_vao_dung_trang():
 
 def test_tao_duoc_tai_khoan_vai_tro_online():
     from app.admin_service import ROLE_TEN, ROLES
-    assert ("online", "Phòng Online") in ROLES and ROLE_TEN["online"] == "Phòng Online"
+    assert ("online", po.TEN) in ROLES and ROLE_TEN["online"] == po.TEN == "IBB8"
 
 
 @pytest.mark.parametrize("acc,duoc", [("dng.mottm", True), ("dng.longph", False)])
@@ -321,7 +321,7 @@ def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     pt_ui.register(app)
     kq = luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca")
     mo_ta, chips, fig, cot_bang, dong, cot_nv, dong_nv = kq
-    assert "Phòng Online" in mo_ta and cot_bang[0]["field"] == "tinh" and "cellClass" not in cot_bang[0]
+    assert po.TEN in mo_ta and cot_bang[0]["field"] == "tinh" and "cellClass" not in cot_bang[0]
     assert all("acc_norm" in r and "ho_ten" in r for r in dong_nv) and len(dong_nv) <= len(po.acc_nhom())
     ban = luu["ham"](f"{THANG}-{NGAY:02d}", "ban", "ngoai")
     assert ban[3][1]["headerName"] == "Bán mới"

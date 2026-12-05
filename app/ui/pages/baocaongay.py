@@ -21,6 +21,7 @@ from app.ui import ngan_nhan_su as nn
 from app.ui.components import alert, field, modal, seg_control, tip
 from app.ui.icons import icon
 from app.ui.luoi import SO, bang
+from app import phong_online as po
 
 AN = {"display": "none"}
 TOI_LA = "Chọn tên mình (để ghi tên)"
@@ -173,7 +174,7 @@ def layout():
     if not ds:
         return alert("Tài khoản này không dùng mục Báo cáo ngày.", "bad")
     bc.dam_bao_bang()
-    ten = {**{p["code"]: p["ten"] for p in phong_order()}, bc.PHONG_ONLINE: "Phòng Online"}
+    ten = {**{p["code"]: p["ten"] for p in phong_order()}, bc.PHONG_ONLINE: po.TEN}
     hom = bc.hom_nay()
     rieng_online = ds == [bc.PHONG_ONLINE]      # nhóm Phòng Online: bảng ngắn (5 người) nên cao vừa đủ, không để khoảng trống phía dưới
     return html.Div([

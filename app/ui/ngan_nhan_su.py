@@ -98,7 +98,7 @@ def noi_dung(acc: str, goi_y_phong: list[str | None], den_iso: str | None):
     from app import phong_online as po
     la_online = current_user.role == "online"      # tài khoản Phòng Online: chỉ 5 người của nhóm, không phải cả IBB2
     if la_online and not po.la_nguoi_online(acc):
-        return _chua_co("Không có quyền", "Tài khoản này chỉ xem được nhân sự của Phòng Online.")
+        return _chua_co("Không có quyền", "Tài khoản này chỉ xem được nhân sự của IBB8.")
     if not (current_user.duoc_xem_nhan_su or la_online):
         return _chua_co("Không có quyền", "Tài khoản này không có quyền xem chi tiết nhân sự.")
     ngays = cac_ngay_co_du_lieu()

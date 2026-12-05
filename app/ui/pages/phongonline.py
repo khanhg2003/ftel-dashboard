@@ -110,7 +110,7 @@ def layout(ky: dict | None = None):
     from app.ui.pages import phongonline_tinh
     ky = ky or {}
     if not _duoc_xem():
-        return alert("Tài khoản này không xem được Phòng Online.", "bad")
+        return alert(f"Tài khoản này không xem được {po.TEN}.", "bad")
     ngays = cac_ngay_co_du_lieu()
     return html.Div([
         html.Div([field("Kỳ báo cáo · luỹ kế đến ngày", chon_ngay("po", ngays, kc.ngay_co_so(ky.get("den"), ngays)))],
@@ -137,7 +137,7 @@ def layout(ky: dict | None = None):
 
         html.Div([
             html.Div([
-                html.Div([html.H3("Nhân sự Phòng Online", style={"margin": 0}),
+                html.Div([html.H3(f"Nhân sự {po.TEN}", style={"margin": 0}),
                           html.Div(id="po-mo-ta", className="desc", style={"margin": "2px 0 0"})]),
                 html.Div(className="grow"),
                 dcc.Input(id="po-tim", type="search", placeholder="Tìm tên hoặc acc…", className="o-tim",
@@ -299,7 +299,7 @@ def register(app):
                      "cellClass": "o-giua", "headerClass": "tieu-de-giua", "cellStyle": {"fontWeight": "700"}})
         cach = "cộng dồn từ ngày 01" if xem == "congdon" else "số của riêng từng ngày"
         mo_ta = (f"{TEN_KHOI.get(khoi or 'online')} · {int((df.loai_dong == 'data').sum())} nhân sự · 01-{d:%d/%m/%Y} · {cach}. "
-                 "Tổng các nhân viên bằng số của Phòng Online.")
+                 f"Tổng các nhân viên bằng số của {po.TEN}.")
         return cols, df.to_dict("records"), mo_ta
 
     @app.callback(Output("po-nv", "dashGridOptions"), Input("po-tim", "value"), prevent_initial_call=True)

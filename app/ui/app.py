@@ -164,7 +164,7 @@ NAV = [
     ]),
     ("Phòng & nhân sự", [
         ("/phong", "Báo cáo phòng", "table", "nhansu"),
-        ("/phongonline", "Phòng Online", "table", None),
+        ("/phongonline", "IBB8", "table", None),
         ("/leads", "Lead Online", "phone", None),
         ("/hr", "Nhân sự & NSLĐ", "users", "nhansu"),
     ]),

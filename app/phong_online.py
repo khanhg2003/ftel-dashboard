@@ -12,7 +12,7 @@ from app import bao_cao_phong as bp
 from app.config import rules_config
 from app.metrics import bang_ngay_theo_acc
 
-TEN = "Phòng Online"
+TEN = "IBB8"             # tên HIỂN THỊ của nhóm (chủ app đổi 05/12/2026 từ "Phòng Online"); mã, đường dẫn và vai trò giữ "online"
 MA = "ONLINE"            # mã "phòng" ảo của nhóm: Báo cáo ngày của nhóm lưu với mã này, tách hẳn IBB7 (xem `bao_cao_ngay.PHONG_ONLINE`)
 
 
@@ -69,7 +69,7 @@ def dat_muc_tieu_nguoi(thang: str, acc_norm: str, gia_tri, nguoi: str) -> int | 
     Để trống là bỏ mục tiêu. Ném `bao_cao_ngay.LoiBaoCao` nếu không phải người của nhóm hoặc không phải số nguyên từ 0."""
     from app import bao_cao_ngay as bc
     if not la_nguoi_online(acc_norm):
-        raise bc.LoiBaoCao("Người này không thuộc Phòng Online.")
+        raise bc.LoiBaoCao(f"Người này không thuộc {TEN}.")
     chu = str(gia_tri if gia_tri is not None else "").strip()
     if not chu:
         bc.xoa_muc_tieu(thang, "NHAN_VIEN", acc_norm, "internet", nguoi)

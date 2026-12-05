@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 from app import bao_cao_ngay as bc
 from app.export_png import _font, _so
 from app.org import phong_order
+from app import phong_online as po
 
 RONG = 1456                       # bề ngang khi vẽ ở tỷ lệ 1 (đúng khung mẫu)
 TY_LE = 1.7                       # ảnh ra ~2.475px: Zalo giữ nguyên độ nét ở mức này
@@ -382,7 +383,7 @@ def anh_bao_cao_ngay(phong_code: str, ngay: date | None = None) -> bytes:
     df = bc.bang([phong_code], ngay)
     t = bc.tom_tat([phong_code], ngay)
     chu = bc.chu(phong_code, ngay)
-    ten_phong = {**{p["code"]: p["ten"] for p in phong_order()}, bc.PHONG_ONLINE: "Phòng Online"}.get(phong_code, phong_code)
+    ten_phong = {**{p["code"]: p["ten"] for p in phong_order()}, bc.PHONG_ONLINE: po.TEN}.get(phong_code, phong_code)
 
     cao = 132 + 302 + KHE + 44 + 38 + CAO_DONG * max(len(df), 1) + 42 + KHE + 400 + KHE + 60
     img = Image.new("RGBA", (_k(RONG), _k(cao)))
