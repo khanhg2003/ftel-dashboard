@@ -126,6 +126,25 @@ def test_ibb2_dong_tong_hop():
     assert (int(r.ngay_ban_moi), int(r.ngay_online), int(r.ngay_vvip)) == (16, 9, 13)
 
 
+def test_pttb_cnql_cu_khong_tinh_quang_nam():
+    """Chủ app 08/12/2026: cột CŨ chỉ đếm CN Quản lý DNG_01 / DNG_02, cột MỚI thêm QNM."""
+    import pandas as pd
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    df, ngay = bang_tong_quan(THANG)
+    dem = pd.read_sql_query(text("""SELECT cn_quan_ly, COUNT(*) AS n FROM fact_internet
+        WHERE ngay_online >= :tu AND ngay_online <= :den GROUP BY cn_quan_ly"""), engine,
+        params={"tu": f"{THANG}-01", "den": f"{THANG}-{ngay:02d}"}).set_index("cn_quan_ly").n
+    tong = df[df.loai_dong == "total"].iloc[0]
+    assert int(tong.cnql_cu) == int(dem.get("DNG_01", 0) + dem.get("DNG_02", 0))
+    assert int(tong.cnql - tong.cnql_cu) == int(dem.get("QNM", 0)) > 0
+    assert (df.cnql_cu <= df.cnql).all()
+    r = df[df.phong == "IBB2"].iloc[0]
+    assert r.cnql_cu_ty_le == round(r.cnql_cu / r.online * 100)
+
+
 def test_mttn_hien_canh_cnql_chi_o_ibb7_va_bay_cua_ibb7():
     """Chốt với chủ app 01/10/2026: số/tỷ lệ MTTN hiện trong ngoặc cạnh PTTB CNQL - CHỈ ở phòng có
     bật MTTN (config/rules.yml -> mttn.phong, hiện là IBB7) và dòng tổng bầy chứa phòng đó, không ở
@@ -252,7 +271,7 @@ def test_ket_luan_van_ghi_dat_khi_ca_chi_nhanh_du_chi_tieu():
     def bang(mt_internet, mt_ngay, ngay_online):
         return pd.DataFrame([{"loai_dong": "data", "mt_internet": mt_internet, "mt_ngay": mt_ngay,
                               "ngay_online": ngay_online, "online": 600, "ck_online": 500,
-                              "fpl_combo": 0, "cnql": 0, "mttn": 0, "vvip": 0, "camera": 0, "mt_camera": 0}])
+                              "fpl_combo": 0, "cnql": 0, "cnql_cu": 0, "mttn": 0, "vvip": 0, "camera": 0, "mt_camera": 0}])
 
     # đã đủ mục tiêu tháng -> mục tiêu ngày 0 -> vẫn phải là "Đạt"
     assert _them_ty_le(bang(600, 0, 0)).ket_luan.iloc[0] == "Đạt"

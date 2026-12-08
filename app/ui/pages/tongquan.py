@@ -345,7 +345,7 @@ def _cols(thang: str, ngay: int, gon: bool = False, tu: str | None = None):
             {"headerName": "Tỷ lệ FPL/NET", "field": "fpl_ty_le", "width": 82,
              "valueFormatter": PCT, "cellStyle": _heat("ty_le")},
         ]},
-        {"headerName": "PTTB CNQL", "children": [
+        {"headerName": "PTTB CNQL MỚI", "children": [
             {"headerName": "Số online ⓘ", "field": "cnql", "width": 110, "valueFormatter": SO_CNQL_MTTN,
              "headerClass": "co-chu-thich",
              "headerTooltip": "Số trong ngoặc là số MTTN (Miền Trung - Tây Nguyên) của phòng/bầy có bật MTTN."},
@@ -353,6 +353,13 @@ def _cols(thang: str, ngay: int, gon: bool = False, tu: str | None = None):
              "cellStyle": _heat("ty_le", _GIA_TRI_HEAT_CNQL), "headerClass": "co-chu-thich",
              "headerTooltip": "Tỷ lệ trong ngoặc là tỷ lệ MTTN / tổng online của phòng/bầy có bật MTTN. "
                               "Màu ô tô theo số MTTN khi dòng có hiện số này."},
+        ]},
+        {"headerName": "PTTB CNQL CŨ", "children": [
+            {"headerName": "Số online ⓘ", "field": "cnql_cu", "width": 82, "valueFormatter": SO,
+             "headerClass": "co-chu-thich",
+             "headerTooltip": "Hợp đồng có CN Quản lý là DNG_01 hoặc DNG_02.\nKhông tính Quảng Nam (QNM)."},
+            {"headerName": "Tỷ lệ", "field": "cnql_cu_ty_le", "width": w, "valueFormatter": PCT,
+             "cellStyle": _heat("ty_le")},
         ]},
         {"headerName": "COMBO VVIP", "children": [
             {"headerName": "Số VVIP", "field": "vvip", "width": w, "valueFormatter": SO},

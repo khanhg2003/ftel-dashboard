@@ -2,12 +2,14 @@
 
 Cột: PKD | Nhân sự | INTERNET (Mục tiêu, Số tồn, Số online, Tỷ lệ HTKH)
      | TĂNG TRƯỞNG (Số online cùng kỳ tháng trước, Tỷ lệ)
-     | FPT PLAY (Combo, Tỷ lệ FPL/NET) | PTTB CNQL (Số online, Tỷ lệ)
+     | FPT PLAY (Combo, Tỷ lệ FPL/NET) | PTTB CNQL MỚI (Số online, Tỷ lệ) | PTTB CNQL CŨ (Số online, Tỷ lệ)
      | COMBO VVIP (Số VVIP, Tỷ lệ VVIP/PTTB) | CAMERA (Mục tiêu, Thực hiện, Tỷ lệ HTKH)
      | KẾT QUẢ THỰC HIỆN NGÀY (Mục tiêu, Bán mới, Online, VVIP, Kết luận)
 
-PTTB CNQL = hợp đồng có CN Quản lý thuộc chi nhánh (DNG_01/DNG_02/QNM),
+PTTB CNQL MỚI = hợp đồng có CN Quản lý thuộc chi nhánh (DNG_01/DNG_02/QNM),
 đã đối chiếu khớp 20/20 phòng với file hiện tại.
+PTTB CNQL CŨ (chủ app thêm 08/12/2026) = như trên nhưng KHÔNG tính CN Quản lý QNM, chỉ DNG_01/DNG_02;
+đếm như nhau cho mọi phòng (kể cả phòng Quảng Nam), tỷ lệ cũng chia cho tổng online của dòng.
 
 MTTN (chốt với chủ app 01/10/2026): hiện thêm trong ngoặc cạnh "Số online" và "Tỷ lệ" của PTTB
 CNQL, ví dụ "210 (65)" và "31% (62%)" - CHỈ ở đúng phòng có bật MTTN (`app.mttn`, hiện là IBB7) và
@@ -29,6 +31,7 @@ from app.metrics import month_range, ngay_co_du_lieu
 from app.org import bay_info, phong_order
 
 CN_NOI_BO = ("DNG_01", "DNG_02", "QNM")
+CN_NOI_BO_CU = ("DNG_01", "DNG_02")      # PTTB CNQL cũ: không tính QNM
 
 TEN_PHAM_VI = {"all": "Toàn chi nhánh", "DNG": "Đà Nẵng", "QNM": "Quảng Nam"}
 TEN_DONG_TONG = {"all": "TỔNG TOÀN CHI NHÁNH", "DNG": "TỔNG ĐÀ NẴNG", "QNM": "TỔNG QUẢNG NAM"}
@@ -77,10 +80,12 @@ def _so_lieu_phong(d_tu: date, d_den: date) -> pd.DataFrame:
               "ck_den": ck_den.isoformat(), "d": d_den.isoformat(), "thang_tu": dau_thang.isoformat(),
               "lo": min(d_tu, ck_tu, dau_thang).isoformat(),
               "hi": max(d_den, ck_den).isoformat(), **{f"cnql_{i}": c for i, c in enumerate(CN_NOI_BO)},
+              **{f"cnqlcu_{i}": c for i, c in enumerate(CN_NOI_BO_CU)},
               **{f"mttnph_{i}": c for i, c in enumerate(mttn_phong)},
               **{f"mttncn_{i}": c for i, c in enumerate(mttn_cn)}})
     trong_ky = "ngay_online >= :tu AND ngay_online <= :den"
     cnql = ", ".join(f":cnql_{i}" for i in range(len(CN_NOI_BO)))
+    cnql_cu = ", ".join(f":cnqlcu_{i}" for i in range(len(CN_NOI_BO_CU)))
     # PTTB CNQL = CN Quản lý thuộc chi nhánh nội bộ; MTTN = CN Quản lý thuộc tỉnh Miền Trung - Tây
     # Nguyên, VÀ chỉ tính cho phòng có bật MTTN (config/rules.yml -> mttn.phong, hiện chỉ IBB7) -
     # chốt với chủ app 01/10/2026: hiện cạnh PTTB CNQL để so trực tiếp, không tính cho phòng khác.
@@ -92,6 +97,7 @@ def _so_lieu_phong(d_tu: date, d_den: date) -> pd.DataFrame:
                {_dem("ngay_online >= :ck_tu AND ngay_online <= :ck_den")} AS ck_online,
                {_dem("ngay_online >= :thang_tu AND ngay_online <= :den")} AS luy_ke_thang,
                {_dem(f"{trong_ky} AND cn_quan_ly IN ({cnql})")} AS cnql,
+               {_dem(f"{trong_ky} AND cn_quan_ly IN ({cnql_cu})")} AS cnql_cu,
                {_dem(dk_mttn)} AS mttn,
                {_dem(dk_ton)} AS so_ton,
                {_dem("ngay_online = :d")} AS ngay_online,
@@ -213,6 +219,7 @@ def bang_tong_quan(thang: str, ngay: int | None = None,
         "ck_online": cot("ck_online"),
         "fpl_combo": cot("fpl_combo"),
         "cnql": cot("cnql"),
+        "cnql_cu": cot("cnql_cu"),
         "mttn": cot("mttn"),
         "vvip": cot("vvip"),
         "mt_camera": target("camera"),
@@ -294,6 +301,7 @@ def _them_ty_le(out: pd.DataFrame, tam_tinh: bool = False) -> pd.DataFrame:
                           out.ck_online.replace(0, np.nan) * 100).round(0)
     out["fpl_ty_le"] = _ty_le(out.fpl_combo, out.online)
     out["cnql_ty_le"] = _ty_le(out.cnql, out.online)
+    out["cnql_cu_ty_le"] = _ty_le(out.cnql_cu, out.online)
     out["mttn_ty_le"] = _ty_le(out.mttn, out.online)
     out["vvip_ty_le"] = _ty_le(out.vvip, out.online)
     out["htkh_camera"] = _ty_le(out.camera, out.mt_camera)
