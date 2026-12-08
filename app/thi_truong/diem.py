@@ -28,9 +28,9 @@ _SO_DAI = re.compile(r"(?:\d[\s.\-]?){7,}\d")
 _ngay_da_don: date | None = None
 
 
-def sach_ghi_chu(chu) -> str | None:
+def sach_ghi_chu(chu, toi_da: int = 200) -> str | None:
     s = _SO_DAI.sub("[số đã ẩn]", " ".join(str(chu or "").split()))
-    return s[:200] or None
+    return s[:toi_da] or None
 
 
 def gio_may(ms, now: datetime) -> datetime | None:

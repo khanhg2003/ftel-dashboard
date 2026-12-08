@@ -1,6 +1,6 @@
 """Tab "Phường / xã", "Phân tích POP" và "So sánh khu vực" của trang "Đi thị trường": bảng địa bàn, chi tiết một địa bàn, so hai địa bàn. Tab Tổng quan ở `thitruong_tong_quan.py` (dùng lại các hàm ở đây).
 Số liệu và công thức ở `app/thi_truong/dia_ban.py` (Tiềm năng), `diem_phuong.py` (Cần đi, chỉ phường Đà Nẵng), `nguon_dvkh.py` (Cần giữ khách) và `nang_luc.py` (Kỹ thuật, port).
-Ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ)."""
+Ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ), riêng TỶ LỆ RỜI MẠNG theo phường thì trưởng phòng cũng xem (CEO chốt 08/12/2026)."""
 from __future__ import annotations
 
 from datetime import date
@@ -44,6 +44,7 @@ MAU_NANG_LUC = {"styleConditions": [{"condition": "params.value == 'Kỹ thuật
                                     {"condition": "params.value == 'Đủ điều kiện'", "style": {"color": "#067647", "fontWeight": 600}}]}
 COT_NL = [_so("port_trong", "Port trống", 110), {"field": "nang_luc", "headerName": "Năng lực ⓘ", "width": 160, "headerTooltip": TIP_NANG_LUC, "headerClass": "co-chu-thich", "cellStyle": MAU_NANG_LUC}]
 MOT_SO = {"function": "params.value == null ? '–' : Number(params.value).toLocaleString('vi-VN', {maximumFractionDigits: 2})"}
+TIP_ROI = "Tỷ lệ khách rời mạng của phường, số Dịch vụ khách hàng.\nChỉ có Đà Nẵng."
 TEN_GON = {"field": "nhan", "minWidth": 150, "flex": 1, "tooltipField": "nhan"}                 # cột tên ở các bảng ngắn của Tổng quan
 
 
@@ -63,6 +64,7 @@ def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
             *([_so("can_giu", "Cần giữ", 105, DIEM, TIP_CAN_GIU)] if cap == "phuong" and bgd else []), *COT_NL,
             _so("tao", "HĐ tạo", 95), _so("online", "Online", 95), _so("ty_le", "Tỷ lệ online", 120, PHAN_TRAM, "Trong số hợp đồng tạo trong kỳ, bao nhiêu phần trăm đã online."),
             _so("da_tang", "Đà tăng", 100, DOI, "Online của 2 tháng đã khép gần nhất so 2 tháng trước đó."),
+            *([_so("roi_pct", "Rời mạng %", 125, MOT_SO, TIP_ROI)] if cap == "phuong" else []),
             *doi_ung, {"field": "phong_chinh", "headerName": "Phòng bán nhiều", "width": 145},
             *([{"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 170}] if cap == "phuong" else [])]
 
@@ -141,6 +143,19 @@ def dong_giu(phuong: list[dict], kq: dict | None, toi_da: int = 8) -> list[dict]
              "phong_chinh": kd.get(dv.khoa(x["ten"]), {}).get("phong_chinh", ""), "lan_di": kd.get(dv.khoa(x["ten"]), {}).get("lan_di", "–")} for x in ds]
 
 
+def them_roi_mang(rows: list[dict], kq: dict | None) -> list[dict]:
+    """Gắn riêng tỷ lệ rời mạng vào dòng phường Đà Nẵng: số duy nhất của DVKH mà trưởng phòng cũng xem."""
+    for r in rows:
+        x = dv.cua_phuong(kq, r["ten"]) if r["khu"] == "DNG" else None
+        r["roi_pct"] = x["roi_pct"] if x else None
+    return rows
+
+
+def _chu_roi(kq: dict | None) -> str:
+    ngay = (kq or {}).get("moc", {}).get("roi_mang")
+    return f"Rời mạng chốt {ngay:%d/%m/%Y}." if ngay else "Chưa có số rời mạng."
+
+
 def _moc_dvkh(kq: dict | None):
     if kq is None:
         return alert("Chưa có số Dịch vụ khách hàng. Nạp file DVKH ở khối Dịch vụ khách hàng.", "warn")
@@ -188,10 +203,13 @@ def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
     if cap == "phuong":
         them_can_di(rows, _can_di())
         moc = " ".join(x for x in (moc, _canh_bao_ngoai()) if x)
+        kq = dv.bang(gio_viet_nam().date())
+        them_roi_mang(rows, kq)
         if bgd:
-            kq = dv.bang(gio_viet_nam().date())
             them_can_giu(rows, kq)
             moc += " " + (dv.chu_moc(kq) if kq else "Chưa có số Dịch vụ khách hàng.")
+        else:
+            moc += " " + _chu_roi(kq)
     chon = [{"label": f"{r['nhan']} · {r['khu_ten']}", "value": r["khoa"]} for r in rows]
     return moc, cot_bang(cap, bgd), rows, chon
 
@@ -266,6 +284,15 @@ def khoi_dvkh(ten: str) -> list:
             html.P(chu), html.Div(dv.chu_moc(kq), className="desc")]
 
 
+def khoi_roi_mang(ten: str) -> list:
+    """Một dòng tỷ lệ rời mạng cho người không phải Ban Giám đốc."""
+    kq = dv.bang(gio_viet_nam().date())
+    x = dv.cua_phuong(kq, ten)
+    if x is None or x.get("roi_pct") is None:
+        return []
+    return [html.P(f"Rời mạng của phường: {_so_le(x['roi_pct'], '%')}, mức chung {_so_le(kq['tb'].get('roi_pct'), '%')}. {_chu_roi(kq)}")]
+
+
 def khoi_nang_luc(cap: str, ten: str, den: date, bgd: bool = False) -> list:
     """Khối "Năng lực triển khai" của cửa sổ một địa bàn. Tỷ lệ trên khách đang dùng (số DVKH) chỉ hiện khi `bgd`."""
     kq = nl.bang(den, gio_viet_nam().date(), cap)
@@ -303,6 +330,9 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
             dcc.Graph(figure=hinh_thang(x["thang"], 220), config={"displayModeBar": False}),
             html.Div([html.Div([html.H4(f"{doi_ung} (90 ngày)"), _bang_nho(["POP" if cap == "phuong" else "Phường / xã", "HĐ tạo", "Đã online"], x["doi_ung"])]),
                       html.Div([html.H4("Phòng bán ở đây (90 ngày)"), _bang_nho(["Phòng", "HĐ tạo", "Đã online"], x["phong"])])], className="dtt-doi")]
+    if cap == "phuong":
+        from app.ui.pages.thitruong_doi_thu import khoi_phuong
+        than += (khoi_roi_mang(ten) if khu == "DNG" and not bgd else []) + khoi_phuong(ten)
     than += khoi_nang_luc(cap, ten, den, bgd)
     if cap == "phuong" and khu == "DNG":
         than += can_di(ten) + (khoi_dvkh(ten) if bgd else [])

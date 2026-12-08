@@ -165,6 +165,36 @@ class TtQuyet(Base):
     du_lieu: Mapped[str] = mapped_column(Text, default="")               # JSON: tên hiển thị, lý do, mục tiêu, số lúc quyết
 
 
+class TtNhatKy(Base):
+    """Nhật ký thị trường: trưởng phòng ghi lại cho từng khu sau buổi đi (CEO chốt 08/12/2026; quy tắc ở `nhat_ky.py`). Chỉ số đếm và đặc điểm chung, không có tên / SĐT khách.
+    Số hay cộng gộp để thành cột, phần còn lại nằm trong `du_lieu` (JSON)."""
+    __tablename__ = "tt_nhat_ky"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    phong_code: Mapped[str] = mapped_column(String(20), index=True)
+    phuong: Mapped[str] = mapped_column(String(80))                      # đúng chữ trong file Internet, như `TtKhu.phuong`
+    khu_ten: Mapped[str] = mapped_column(String(120))
+    buoi_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    khu_id: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)     # mỗi khu đã đăng ký đúng một nhật ký
+    trang_thai: Mapped[str] = mapped_column(String(10), index=True)      # nhap | xong | khong_di
+    ky_nong: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    data_khtn: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ho_ghe: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ho_gap: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ho_tu_van: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tiep_can: Mapped[str] = mapped_column(String(10), default="")        # de | thuong | kho
+    tp_fpt: Mapped[int | None] = mapped_column(Integer, nullable=True)   # số hộ đã hỏi đang dùng từng nhà mạng
+    tp_viettel: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tp_vnpt: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tp_khac: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tp_chua: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    du_lieu: Mapped[str] = mapped_column(Text, default="{}")
+    tao_boi: Mapped[str] = mapped_column(String(60))
+    tao_luc: Mapped[datetime] = mapped_column(DateTime)
+    sua_boi: Mapped[str] = mapped_column(String(60))
+    sua_luc: Mapped[datetime] = mapped_column(DateTime)
+
+
 _da_tao = False
 
 
@@ -172,6 +202,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

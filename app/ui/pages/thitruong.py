@@ -1,5 +1,5 @@
 """Trang "Đi thị trường" (`/dithitruong`): BGĐ và trưởng phòng bán hàng DNG (khi BGĐ bật mở). Tab Đăng ký buổi đi ở đây; Theo dõi, Link cho sale, Cài đặt ở
-`thitruong_theo_doi.py`; Tổng quan (bản đồ theo POP) ở `thitruong_tong_quan.py`; Phường / xã, Phân tích POP, So sánh khu vực ở `thitruong_dia_ban.py`; Tư vấn triển khai gồm `thitruong_de_xuat.py` (đề xuất tuần) và `thitruong_tu_van.py`; Nguồn dữ liệu (nạp file Kỹ thuật, port) ở `thitruong_nguon.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
+`thitruong_theo_doi.py`; Nhật ký thị trường ở `thitruong_nhat_ky.py` + `thitruong_nk_form.py`, Đối thủ & khách hàng (cộng từ nhật ký) ở `thitruong_doi_thu.py`; Tổng quan (bản đồ theo POP) ở `thitruong_tong_quan.py`; Phường / xã, Phân tích POP, So sánh khu vực ở `thitruong_dia_ban.py`; Tư vấn triển khai gồm `thitruong_de_xuat.py` (đề xuất tuần) và `thitruong_tu_van.py`; Nguồn dữ liệu (nạp file Kỹ thuật, port) ở `thitruong_nguon.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -72,8 +72,8 @@ def _form_dang_ky(ch: dict) -> html.Div:
 
 def _nhom_tab(bgd: bool) -> list[tuple[str, list[tuple[str, str]]]]:
     """Hai nhóm tab nhỏ của mục (CEO chốt 08/12/2026; không thêm mục ở menu trái, chốt 05/12). Tư vấn triển khai, Nguồn dữ liệu, Cài đặt chỉ Ban Giám đốc."""
-    phan_tich = [("tq", "Tổng quan"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực")]
-    thuc_dia = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("link", "Link cho sale")]
+    phan_tich = [("tq", "Tổng quan"), ("dt", "Đối thủ & khách hàng"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực")]
+    thuc_dia = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("nk", "Nhật ký thị trường"), ("link", "Link cho sale")]
     if bgd:
         phan_tich += [("tv", "Tư vấn triển khai"), ("nd", "Nguồn dữ liệu")]
         thuc_dia.append(("cd", "Cài đặt"))
@@ -97,7 +97,7 @@ def _thanh_tab(bgd: bool, mo_dau: str) -> dcc.Tabs:
 
 def layout():
     from app.thi_truong import dia_ban
-    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_nguon, thitruong_tong_quan, thitruong_tu_van
+    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_doi_thu, thitruong_nguon, thitruong_nhat_ky, thitruong_tong_quan, thitruong_tu_van
     from app.ui.pages import thitruong_theo_doi as td
     ch = cai_dat.doc()
     bgd = quyen.la_bgd(current_user)
@@ -107,8 +107,9 @@ def layout():
     return html.Div([
         dcc.Store(id="dtt-chon", data={"o": [], "diem": None}), dcc.Store(id="dtt-khu", data=[]), dcc.Store(id="dtt-bd"), dcc.Store(id="dtt-moi", data=0), dcc.Store(id="dtt-ve1"),
         html.Div(_che_do(ch), id="dtt-che-do"),
+        thitruong_nhat_ky.nhac_cho_truong_phong(),
         _thanh_tab(bgd, "tq"),
-        *thitruong_tong_quan.vung(thang), *thitruong_dia_ban.vung(thang),
+        *thitruong_tong_quan.vung(thang), *thitruong_dia_ban.vung(thang), *thitruong_doi_thu.vung(), *thitruong_nhat_ky.vung(),
         thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
         html.Div([card(_form_dang_ky(ch), title="Đăng ký"),
                   card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH), "data-ban-kinh-cc": str(ch["ban_kinh_chung_cu"])})], title="Bản đồ chọn khu")],
@@ -270,3 +271,6 @@ def register(app):
     thitruong_dia_ban.register(app)
     thitruong_tu_van.register(app)
     thitruong_nguon.register(app)
+    from app.ui.pages import thitruong_doi_thu, thitruong_nhat_ky
+    thitruong_nhat_ky.register(app)
+    thitruong_doi_thu.register(app)

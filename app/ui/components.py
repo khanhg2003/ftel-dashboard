@@ -159,10 +159,11 @@ def seg_control(id: str, options: list[tuple[str, str]], value: str):
     )
 
 
-def modal(id: str, tieu_de: str, noi_dung: list, nut_chinh: str = "Lưu"):
+def modal(id: str, tieu_de: str, noi_dung: list, nut_chinh: str = "Lưu", nut_phu=None):
     """Hộp thoại dùng chung. Mở/đóng bằng cách đổi className thành "modal mo".
 
     Sinh sẵn các id: `<id>-dong`, `<id>-huy`, `<id>-ok` để trang tự nối callback.
+    `nut_phu` = nút thêm đứng cạnh nút chính (vd "Lưu nháp").
     """
     return html.Div([
         html.Div(className="modal-nen"),
@@ -173,6 +174,7 @@ def modal(id: str, tieu_de: str, noi_dung: list, nut_chinh: str = "Lưu"):
             html.Div(noi_dung, className="modal-than"),
             html.Div([html.Div(className="grow"),
                       html.Button("Huỷ", id=f"{id}-huy", className="btn"),
+                      nut_phu,
                       html.Button(nut_chinh, id=f"{id}-ok", className="btn primary")],
                      className="modal-chan"),
         ], className="modal-hop"),
