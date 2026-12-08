@@ -1,7 +1,8 @@
 """Đội AI thị trường, đợt 1 (CEO duyệt 08/12/2026): chạy lượt làm việc, ghi nhật ký THẬT, lưu phương án, soạn tin và GỬI THỬ qua Zalo.
 
-Năm tác nhân: 1 Thu số liệu (code) · 2 Lập phương án (AI tự gọi công cụ) · 3 Phản biện (luật + AI) · 4 Điều phối (soạn tin, gửi thử) · 5 Đo kết quả (chưa bật, đợt 3).
-Chỉ Ban Giám đốc. Đợt này KHÔNG tự gửi cho ai và KHÔNG nhận lệnh trả lời: tin chỉ đi khi BGĐ chọn đúng một người rồi bấm gửi thử.
+Bảy tác nhân, làm theo `THU_TU` (số hiệu giữ nguyên để đọc được lượt cũ): 1 Thu số liệu · 6 Kiểm dữ liệu (`doi_ai_kiem`) · 5 Học bài học (`doi_ai_hoc`) ·
+2 Lập phương án (AI tự gọi công cụ) · 3 Phản biện (luật + AI) · 7 Quản trị rủi ro (`doi_ai_rui_ro`) · 4 Điều phối (soạn tin, gửi thử). Chỉ tác nhân 2 và 3 gọi AI.
+Chỉ Ban Giám đốc, tạm dừng / tiếp tục / dừng hẳn được (`doi_ai_lenh`). Đợt này KHÔNG tự gửi cho ai: tin chỉ đi khi BGĐ chọn đúng một người rồi bấm gửi thử.
 Lượt chạy nằm ở luồng riêng của máy chủ, trang đọc nhật ký từ database để thấy đội đang làm tới đâu.
 """
 from __future__ import annotations
@@ -16,13 +17,18 @@ from sqlalchemy import func, select
 from app import tro_ly
 from app.db import session_scope
 from app.models import AiSuDung, AuditLog
+from app.thi_truong import doi_ai_hoc as hoc
+from app.thi_truong import doi_ai_kiem as kiem_du_lieu
+from app.thi_truong import doi_ai_lenh as lenh
 from app.thi_truong import doi_ai_nao as nao
+from app.thi_truong import doi_ai_rui_ro as rui_ro
 from app.thi_truong import doi_ai_so_lieu as sl
 from app.thi_truong import quyen
 from app.thi_truong.models import TtDoiAi, TtDoiAiNk, dam_bao_bang
 from app.thoi_gian import gio_viet_nam
 
-TAC_NHAN = {1: "Thu số liệu", 2: "Lập phương án", 3: "Phản biện", 4: "Điều phối", 5: "Đo kết quả"}
+TAC_NHAN = {1: "Thu số liệu", 2: "Lập phương án", 3: "Phản biện", 4: "Điều phối", 5: "Học bài học", 6: "Kiểm dữ liệu", 7: "Quản trị rủi ro"}
+THU_TU = (1, 6, 5, 2, 3, 7, 4)
 TOI_DA_NGAY = 8             # số lượt chạy mỗi ngày, để không tốn tiền AI ngoài ý muốn
 TREO_PHUT = 8               # lượt "đang chạy" im quá chừng này là đã bị ngắt (máy chủ khởi động lại)
 HAN_GOI = 150               # giây cho một lần gọi AI (chạy nền nên không bị giới hạn của trang)
@@ -39,9 +45,7 @@ def _chan(user) -> None:
 
 
 def _tac_nhan_dau() -> dict:
-    ra = {str(i): {"tt": "cho", "chu": "Chờ tới lượt"} for i in TAC_NHAN}
-    ra["5"] = {"tt": "chua", "chu": "Làm ở đợt 3"}
-    return ra
+    return {str(i): {"tt": "cho", "chu": "Chờ tới lượt"} for i in TAC_NHAN}
 
 
 # ------------------------------------------------------------------ ghi / đọc
@@ -64,7 +68,7 @@ def trang_thai(lan_id: int, tac_nhan: int, tt: str, chu: str) -> None:
 
 
 def _bi_ngat(r: TtDoiAi) -> bool:
-    return r.trang_thai == "chay" and gio_viet_nam() - r.cap_nhat > timedelta(minutes=TREO_PHUT)
+    return r.trang_thai in lenh.DANG_SONG and gio_viet_nam() - r.cap_nhat > timedelta(minutes=TREO_PHUT)
 
 
 def moi_nhat() -> dict | None:
@@ -79,10 +83,15 @@ def moi_nhat() -> dict | None:
             s.add(TtDoiAiNk(lan_id=r.id, luc=gio_viet_nam(), tac_nhan=1, muc="loi", noi_dung="Lượt chạy bị ngắt giữa chừng. Bấm cho chạy lại."))
             s.flush()
         nk = s.execute(select(TtDoiAiNk).where(TtDoiAiNk.lan_id == r.id).order_by(TtDoiAiNk.id)).scalars().all()
-        return {"id": r.id, "tuan": r.tuan, "bat_dau": r.bat_dau, "trang_thai": r.trang_thai, "nguoi": r.nguoi, "nguon": r.nguon, "chi_phi": r.chi_phi_usd or 0.0,
-                "tac_nhan": json.loads(r.tac_nhan or "{}"), "ket_qua": json.loads(r.ket_qua or "{}"),
-                "giay": json.loads(r.ket_qua or "{}").get("giay", max(0, int(((gio_viet_nam() if r.trang_thai == "chay" else r.cap_nhat) - r.bat_dau).total_seconds()))),
-                "nhat_ky": [{"luc": x.luc, "tac_nhan": x.tac_nhan, "ten": TAC_NHAN[x.tac_nhan], "muc": x.muc, "noi_dung": x.noi_dung} for x in nk]}
+        ra = {"id": r.id, "tuan": r.tuan, "bat_dau": r.bat_dau, "trang_thai": r.trang_thai, "nguoi": r.nguoi, "nguon": r.nguon, "chi_phi": r.chi_phi_usd or 0.0,
+              "tac_nhan": json.loads(r.tac_nhan or "{}"), "ket_qua": json.loads(r.ket_qua or "{}"),
+              "nhat_ky": [{"luc": x.luc, "tac_nhan": x.tac_nhan, "ten": TAC_NHAN[x.tac_nhan], "muc": x.muc, "noi_dung": x.noi_dung} for x in nk]}
+        het = gio_viet_nam() if r.trang_thai in lenh.DANG_SONG else r.cap_nhat
+        troi = int((het - r.bat_dau).total_seconds())
+    dk = lenh.doc(ra["id"])                                   # thời gian đang tạm dừng không tính vào thời gian làm việc
+    ra["lenh"] = dk["lenh"]
+    ra["giay"] = ra["ket_qua"].get("giay", max(0, troi - dk["tam_giay"]))
+    return ra
 
 
 def tao_lan(user, now: datetime) -> int:
@@ -91,8 +100,8 @@ def tao_lan(user, now: datetime) -> int:
     dam_bao_bang()
     with _KHOA, session_scope() as s:
         cuoi = s.execute(select(TtDoiAi).order_by(TtDoiAi.id.desc()).limit(1)).scalar_one_or_none()
-        if cuoi is not None and cuoi.trang_thai == "chay" and not _bi_ngat(cuoi):
-            raise LoiDoiAi("Đội AI đang chạy, chờ xong rồi hãy cho chạy lại.")
+        if cuoi is not None and cuoi.trang_thai in lenh.DANG_SONG and not _bi_ngat(cuoi):
+            raise LoiDoiAi("Đội AI đang tạm dừng: bấm Tiếp tục hoặc Dừng hẳn trước." if cuoi.trang_thai == "tam_dung" else "Đội AI đang chạy, chờ xong rồi hãy cho chạy lại.")
         luc = gio_viet_nam()
         dau_ngay = luc.replace(hour=0, minute=0, second=0, microsecond=0)
         if s.execute(select(func.count()).select_from(TtDoiAi).where(TtDoiAi.bat_dau >= dau_ngay)).scalar() >= TOI_DA_NGAY:
@@ -124,15 +133,25 @@ def _hoi_that(ch: dict, username: str):
     return hoi_ai
 
 
-def _lap_phuong_an(lan_id: int, kho: dict, hoi_ai, ly_do_khong_ai: str) -> tuple[list[dict], str]:
+def _bu_theo_luat(kho: dict, ds: list[dict], nk) -> list[dict]:
+    """Phòng nào phương án AI không qua được soát thì bù bằng phương án theo luật, để không phòng nào bị bỏ trống."""
+    thieu = set(kho["phong"]) - {p["phong"] for p in ds}
+    if not thieu:
+        return []
+    bu = nao.theo_luat(kho, chi_phong=thieu, da={p["ma"] for p in ds})
+    dat = [p for p, sai in zip(bu, nao.kiem(kho, ds + bu)[len(ds):]) if not sai]
+    for p in dat:
+        nk(3, f"Bù theo luật cho {p['phong']} vì phương án AI chưa đạt: {nao.mo_ta(kho, p)}")
+    return dat
+
+
+def _lap_phuong_an(kho: dict, hoi_ai, ly_do_khong_ai: str, nk, tt) -> tuple[list[dict], str]:
     """(phương án, nguồn "ai" | "luat"). AI lỗi giữa chừng thì chuyển sang luật, nói rõ trong nhật ký."""
-    nk = lambda tac_nhan, chu, muc="": ghi(lan_id, tac_nhan, chu, muc)                        # noqa: E731
-    tt = lambda tac_nhan, ma, chu: trang_thai(lan_id, tac_nhan, ma, chu)                      # noqa: E731
     if hoi_ai is not None:
         try:
             ds = nao.lap_va_soat(kho, hoi_ai, nk, tt)
             if ds:
-                return ds, "ai"
+                return ds + _bu_theo_luat(kho, ds, nk), "ai"
             ly_do_khong_ai = "không phương án nào của AI qua được soát."
         except (tro_ly.LoiAI, ValueError) as e:
             ly_do_khong_ai = str(e)[:250]
@@ -151,60 +170,88 @@ def _lap_phuong_an(lan_id: int, kho: dict, hoi_ai, ly_do_khong_ai: str) -> tuple
     return ds, "luat"
 
 
-def _bao_cao_gom(lan_id: int, kho: dict) -> None:
-    """Nhật ký của tác nhân Thu số liệu: đã mở nguồn nào, mỗi phòng bán ở đâu, còn thiếu gì."""
+def _bao_cao_gom(kho: dict, nk) -> None:
+    """Nhật ký của tác nhân Thu số liệu: đã mở nguồn nào, mỗi phòng bán ở đâu."""
     for chu in kho["moc"]:
-        ghi(lan_id, 1, chu, "tra")
+        nk(1, chu, "tra")
     for ma, p in sorted(kho["phong"].items()):
         nhat = p["phuong_ban_nhieu"][0] if p["phuong_ban_nhieu"] else None
-        ghi(lan_id, 1, f"{ma}: {p['hd_90_ngay']} hợp đồng 90 ngày" + (f", nhiều nhất {nhat['phuong']} ({nhat['so_hd']})" if nhat else ""))
+        nk(1, f"{ma}: {p['hd_90_ngay']} hợp đồng 90 ngày" + (f", nhiều nhất {nhat['phuong']} ({nhat['so_hd']})" if nhat else ""))
     co_nk = sum(1 for x in kho["phuong"].values() if x["nhat_ky"])
     chan = sum(1 for x in kho["phuong"].values() if x["tt_nang_luc"] in ("het_port", "qua_tai"))
-    ghi(lan_id, 1, f"Gom số của {len(kho['phuong'])} phường và {len(kho['phong'])} phòng: {co_nk} phường có nhật ký, {chan} phường chưa nên đẩy bán.", "dat")
-    for chu in kho["thieu"]:
-        ghi(lan_id, 1, chu, "canh")
-    ghi(lan_id, 1, "Chuyển hồ sơ phường cho Lập phương án.", "chuyen")
+    nk(1, f"Gom số của {len(kho['phuong'])} phường và {len(kho['phong'])} phòng: {co_nk} phường có nhật ký, {chan} phường chưa nên đẩy bán.", "dat")
+    nk(1, "Chuyển hồ sơ phường cho Kiểm dữ liệu.", "chuyen")
 
 
-def _bao_cao_dieu_phoi(lan_id: int, kq: dict) -> None:
+def _bao_cao_dieu_phoi(kq: dict, nk) -> None:
     ds = kq["phuong_an"]
     dem = {m: sum(1 for p in ds if p["tin_cay"] == m) for m in ("Khá", "Trung bình", "Thấp")}
-    ghi(lan_id, 4, f"Chấm độ tin cậy theo nguồn đang có: {dem['Khá']} khá, {dem['Trung bình']} trung bình, {dem['Thấp']} thấp.")
+    nk(4, f"Chấm độ tin cậy theo nguồn đang có: {dem['Khá']} khá, {dem['Trung bình']} trung bình, {dem['Thấp']} thấp.")
     tin = tin_zalo(kq)
     if tin:
-        ghi(lan_id, 4, f"Soạn tin Zalo cho {len(ds)} phương án: {len(tin)} tin, {sum(len(str(t)) for t in tin)} ký tự.", "dat")
-    ghi(lan_id, 4, "Chờ Ban Giám đốc bấm gửi thử, chưa gửi cho ai.")
+        nk(4, f"Soạn tin Zalo cho {len(ds)} phương án: {len(tin)} tin, {sum(len(str(t)) for t in tin)} ký tự.", "dat")
+    nk(4, "Chờ Ban Giám đốc bấm gửi thử, chưa gửi cho ai.")
+
+
+def _ghi_co_diem_dung(lan_id: int):
+    """`ghi` của một lượt: trước mỗi lần gọi AI và mỗi lần giao việc thì xem Ban Giám đốc có ra lệnh dừng không."""
+    def nk(tac_nhan: int, chu: str, muc: str = "") -> None:
+        if muc in ("ai", "chuyen"):
+            lenh.diem_dung(lan_id, tac_nhan, ghi)
+        ghi(lan_id, tac_nhan, chu, muc)
+    return nk
+
+
+def _lam(lan_id: int, now: datetime, hoi_ai, ly_do_khong_ai: str) -> tuple[str, dict]:
+    """Bảy bước theo `THU_TU`. Trả (nguồn phương án, kết quả)."""
+    nk = _ghi_co_diem_dung(lan_id)
+    tt = lambda tac_nhan, ma, chu: trang_thai(lan_id, tac_nhan, ma, chu)                      # noqa: E731
+    tt(1, "dang", "Đang gom số")
+    nk(1, "Mở hợp đồng Internet, số Dịch vụ khách hàng, Kỹ thuật và port, nhật ký thị trường.", "tra")
+    kho = sl.thu(now)
+    if kho is None or not kho["phong"]:
+        raise LoiDoiAi("Chưa có hợp đồng nào để lập kế hoạch.")
+    _bao_cao_gom(kho, nk)
+    tt(1, "xong", f"{len(kho['phuong'])} phường, {len(kho['phong'])} phòng")
+    du_lieu_nghi = kiem_du_lieu.chay_buoc(kho, now.date(), nk, tt)
+    bai = hoc.chay_buoc(kho, now.date(), nk, tt)
+    ds, nguon = _lap_phuong_an(kho, hoi_ai, ly_do_khong_ai, nk, tt)
+    ds = nao.hoan_chinh(kho, ds)
+    nk(3, f"Giao {len(ds)} phương án cho Quản trị rủi ro.", "chuyen")
+    ds = rui_ro.chay_buoc(kho, ds, nk, tt)
+    tt(4, "dang", "Đang soạn tin")
+    con = [p for p in sorted(kho["phong"]) if p not in {x["phong"] for x in ds}]
+    kq = {"tu": kho["ngay"][0].isoformat(), "den": kho["ngay"][-1].isoformat(), "moc": kho["moc"], "thieu": kho["thieu"], "phuong_an": ds, "chua_co": con,
+          "kiem": du_lieu_nghi[:40], "bai_hoc": bai[:40]}
+    _bao_cao_dieu_phoi(kq, nk)
+    tt(4, "xong" if ds else "loi", "Tin đã soạn, chưa gửi" if ds else "Không có phương án để gửi")
+    return nguon, kq
 
 
 def chay(lan_id: int, now: datetime, username: str, hoi_ai=None, ly_do_khong_ai: str = "Trợ lý AI chưa bật.") -> None:
     """Một lượt làm việc trọn vẹn. Lỗi bất ngờ được ghi vào nhật ký, không làm treo trang."""
     bat_dau_luc = gio_viet_nam()
+    moc = _moc_chi_phi()
     try:
-        trang_thai(lan_id, 1, "dang", "Đang gom số")
-        ghi(lan_id, 1, "Mở hợp đồng Internet, số Dịch vụ khách hàng, Kỹ thuật và port, nhật ký thị trường.", "tra")
-        kho = sl.thu(now)
-        if kho is None or not kho["phong"]:
-            raise LoiDoiAi("Chưa có hợp đồng nào để lập kế hoạch.")
-        _bao_cao_gom(lan_id, kho)
-        trang_thai(lan_id, 1, "xong", f"{len(kho['phuong'])} phường, {len(kho['phong'])} phòng")
-        moc = _moc_chi_phi()
-        ds, nguon = _lap_phuong_an(lan_id, kho, hoi_ai, ly_do_khong_ai)
-        ds = nao.hoan_chinh(kho, ds)
-        trang_thai(lan_id, 4, "dang", "Đang soạn tin")
-        con = [p for p in sorted(kho["phong"]) if p not in {x["phong"] for x in ds}]
-        kq = {"tu": kho["ngay"][0].isoformat(), "den": kho["ngay"][-1].isoformat(), "moc": kho["moc"], "thieu": kho["thieu"], "phuong_an": ds, "chua_co": con}
-        ghi(lan_id, 3, f"Giao {len(ds)} phương án cho Điều phối.", "chuyen")
-        _bao_cao_dieu_phoi(lan_id, kq)
-        trang_thai(lan_id, 4, "xong" if ds else "loi", "Tin đã soạn, chưa gửi" if ds else "Không có phương án để gửi")
-        kq["giay"] = int((gio_viet_nam() - bat_dau_luc).total_seconds())
+        nguon, kq = _lam(lan_id, now, hoi_ai, ly_do_khong_ai)
+        kq["giay"] = max(0, int((gio_viet_nam() - bat_dau_luc).total_seconds()) - lenh.doc(lan_id)["tam_giay"])
         _ket_thuc(lan_id, "xong", nguon, kq, _chi_phi(moc, username))          # ghi sau cùng: trang ngừng hỏi khi thấy "xong"
+    except lenh.DaDung as e:
+        ghi(lan_id, _tac_nhan_dang_lam(lan_id), f"{e} Lượt này không có phương án.", "canh")
+        _ket_thuc(lan_id, "dung", "", {}, _chi_phi(moc, username))
     except Exception as e:                                                            # noqa: BLE001 - chạy nền: mọi lỗi phải thành chữ trong nhật ký
         chu = str(e) if isinstance(e, LoiDoiAi) else f"Lỗi khi chạy ({type(e).__name__}). Báo lại để kiểm tra."
         if not isinstance(e, LoiDoiAi):
             import logging
             logging.getLogger(__name__).exception("Đội AI thị trường lỗi ở lượt %s", lan_id)
         ghi(lan_id, 1, chu, "loi")
-        _ket_thuc(lan_id, "loi", "", {}, 0.0)
+        _ket_thuc(lan_id, "loi", "", {}, _chi_phi(moc, username))
+
+
+def _tac_nhan_dang_lam(lan_id: int) -> int:
+    with session_scope() as s:
+        d = json.loads(s.get(TtDoiAi, lan_id).tac_nhan or "{}")
+    return next((i for i in reversed(THU_TU) if d.get(str(i), {}).get("tt") == "dang"), 1)
 
 
 def _ket_thuc(lan_id: int, tt: str, nguon: str, ket_qua: dict, chi_phi: float) -> None:
@@ -251,6 +298,8 @@ def tin_zalo(kq: dict) -> list:
         s = bt._Soan().them(f"\n\n{i}. {p['phong']} · {p['phuong']} · {p['ngay_chu']}", "b")
         s.them(f"\n{p['loai_ten']}: {', '.join(p['cach_ten']).lower()}.")
         s.them(f"\nVì: {_ngan(p['vi_sao'], 170)}")
+        if p.get("rui_ro_muc") in ("cao", "vua"):
+            s.them(f"\n{rui_ro.MUC[p['rui_ro_muc']]}: {_ngan(p['rui_ro_ds'][0], 140)}", bt.CO_NHO, "c_667789")
         s.them(f"\nTin cậy: {p['tin_cay'].lower()}" + (f" ({_ngan(', '.join(p['thieu']), 90)})" if p["thieu"] else ""), bt.CO_NHO, "c_667789")
         khoi.append(s)
     tin, hien = [], list(dau.phan)

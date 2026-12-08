@@ -1,40 +1,44 @@
 /* =====================================================================
-   Đội AI thị trường: "phòng điều hành" của năm tác nhân (nhân vật, terminal gõ chữ, băng chuyền giao việc).
+   Đội AI thị trường: "phòng điều hành" của bảy tác nhân (nhân vật, terminal gõ chữ, băng chuyền giao việc).
    CHỈ diễn lại nhật ký THẬT máy chủ gửi về (dcc.Store "dtt-ai-du-lieu"): không tự bịa dòng nào. Lượt đang chạy thì
-   dòng về tới đâu gõ tới đó; lượt đã xong thì hiện ngay, bấm "Phát lại" để xem lại. Chữ từ dữ liệu luôn đi qua textContent.
+   dòng về tới đâu gõ tới đó; lượt đã xong, tạm dừng hay dừng hẳn thì hiện ngay (xong rồi bấm "Phát lại" để xem lại). Chữ từ dữ liệu luôn đi qua textContent.
+   Số hiệu tác nhân (1..7) theo máy chủ; thứ tự bàn theo `thu_tu` máy chủ gửi, nên các mảng MAU, MA, HINH xếp theo SỐ HIỆU.
    ===================================================================== */
 (function () {
     'use strict';
-    const MAU = ['#2dd4bf', '#fb923c', '#a78bfa', '#38bdf8', '#8b9bb4'];
-    const MA = ['thu-so-lieu', 'lap-phuong-an', 'phan-bien', 'dieu-phoi', 'do-ket-qua'];
+    const MAU = ['#2dd4bf', '#fb923c', '#a78bfa', '#38bdf8', '#a3e635', '#facc15', '#f472b6'];
+    const MA = ['thu-so-lieu', 'lap-phuong-an', 'phan-bien', 'dieu-phoi', 'hoc-bai-hoc', 'kiem-du-lieu', 'rui-ro'];
+    const THU_TU = [1, 6, 5, 2, 3, 7, 4];
     const DAU = {tra: '$', dat: '✓', canh: '!', loi: '✕', ai: '⋯', chuyen: '→', '': '›'};
     const HINH = [
         '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
         '<path d="M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10zM14 7l3 3"/>',
         '<path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6zM9 12l2.2 2.2L15.5 10"/>',
         '<path d="M4 12l16-8-6 16-3-6.5zM11 13.5L20 4"/>',
-        '<path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7"/>',
+        '<path d="M12 6c-2-1.6-4.8-2-8-1.5v13c3.2-.5 6 .1 8 1.7 2-1.6 4.8-2.200 8-1.700v-13c-3.200-.5-6-.1-8 1.5zM12 6v13"/>',
+        '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.500l1.800 1.800L13.500 9"/>',
+        '<path d="M12 4l9 15H3zM12 10v4M12 16.500v.5"/>',
     ];
     const IT_CHUYEN_DONG = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    /** Tác nhân nào đang làm và trạng thái năm bàn, theo vị trí `da` đã diễn tới (không theo trạng thái cuối ở máy chủ). */
+    /** Tác nhân nào đang làm và trạng thái từng bàn (xếp theo thứ tự làm việc), theo vị trí `da` đã diễn tới chứ không theo trạng thái cuối ở máy chủ. */
     function tinhBan(d, da) {
         const nk = d.nk || [];
-        const dienTiep = da < nk.length || d.tt === 'chay';
-        const ban = [];
-        if (!d.id) { return {dang: 0, ban: ['cho', 'cho', 'cho', 'cho', 'chua'], dienTiep: false}; }
+        const tt = d.thu_tu || THU_TU;
+        const dienTiep = Boolean(d.id) && d.tt !== 'tam_dung' && d.tt !== 'dung' && (da < nk.length || d.tt === 'chay');
+        if (!d.id) { return {dang: 0, ban: tt.map(() => 'cho'), dienTiep: false}; }
         if (!dienTiep) {
-            for (let i = 1; i <= 5; i++) {
-                const tt = ((d.tac_nhan || {})[i] || {}).tt || 'cho';
-                ban.push(d.tt === 'loi' && tt === 'dang' ? 'loi' : tt);
-            }
+            const ban = tt.map(i => {
+                const o = (d.tac_nhan || {})[i];
+                if (!o) { return 'chua'; }                                         // lượt chạy từ trước khi có tác nhân này
+                if (o.tt !== 'dang') { return o.tt; }
+                return d.tt === 'loi' ? 'loi' : d.tt === 'tam_dung' || d.tt === 'dung' ? 'tam' : 'dang';
+            });
             return {dang: 0, ban: ban, dienTiep: false};
         }
-        const dang = da < nk.length ? nk[da][1] : (nk.length ? nk[nk.length - 1][1] : 1);
+        const dang = da < nk.length ? nk[da][1] : (nk.length ? nk[nk.length - 1][1] : tt[0]);
         const gap = new Set(nk.slice(0, da).map(x => x[1]));
-        for (let i = 1; i <= 5; i++) {
-            ban.push(i === 5 ? 'chua' : i === dang ? 'dang' : (gap.has(i) && i < dang) ? 'xong' : 'cho');
-        }
+        const ban = tt.map((i, vi) => (d.tt !== 'chay' && !(d.tac_nhan || {})[i]) ? 'chua' : i === dang ? 'dang' : (gap.has(i) && vi < tt.indexOf(dang)) ? 'xong' : 'cho');
         return {dang: dang, ban: ban, dienTiep: true};
     }
 
@@ -42,6 +46,9 @@
 
     const s = {d: null, lan: null, da: 0, vi: 0, xem: null, che: false, hen: null, ve: '', dong: null, truoc: 0, nhanLuc: 0};
     const el = id => document.getElementById(id);
+    const thuTu = () => (s.d && s.d.thu_tu) || THU_TU;
+    const soBan = n => thuTu().indexOf(n) + 1;                       // số hiện trên màn hình = vị trí trong dây chuyền
+    const phanTram = vi => vi * 100 / (thuTu().length - 1) + '%';
 
     function tao(the, lop, chu) {
         const e = document.createElement(the);
@@ -71,7 +78,7 @@
             '<div class="ctr-day"><div class="day-ray"><i class="ray-day"></i><i class="ray-goi"></i></div><div class="day-ban"></div></div>' +
             '<div class="ctr-chan"></div></div>';
         const day = goc.querySelector('.day-ban');
-        for (let i = 1; i <= 5; i++) {
+        for (const i of thuTu()) {
             const b = tao('button', 'ban');
             b.type = 'button';
             b.dataset.i = i;
@@ -95,7 +102,7 @@
         const d = tao('div', 'dong ' + muc);
         d.style.setProperty('--mau', MAU[n - 1]);
         d.appendChild(tao('span', 'd-gio', gio));
-        if (caDoi) { d.appendChild(tao('span', 'd-ai', '0' + n)); }
+        if (caDoi) { d.appendChild(tao('span', 'd-ai', '0' + soBan(n))); }
         d.appendChild(tao('span', 'd-dau', DAU[muc] || DAU['']));
         d.appendChild(tao('span', 'd-chu', chu));
         return d;
@@ -137,13 +144,14 @@
     function veNhanVat(goc, xem, b) {
         const nv = goc.querySelector('.ctr-nv');
         const n = typeof xem === 'number' ? xem : 0;
-        const tt = n ? b.ban[n - 1] : !s.d.id ? 'cho' : b.dienTiep ? 'dang' : s.d.tt === 'loi' ? 'loi' : 'xong';
+        const chung = s.d.tt === 'loi' ? 'loi' : s.d.tt === 'tam_dung' || s.d.tt === 'dung' ? 'tam' : 'xong';
+        const tt = n ? b.ban[soBan(n) - 1] : !s.d.id ? 'cho' : b.dienTiep ? 'dang' : chung;
         const so = ((s.d.tac_nhan || {})[n || 2] || {}).chu || '';
         nv.dataset.tt = tt;
         nv.style.setProperty('--mau', n ? MAU[n - 1] : '#fb923c');
         goc.querySelector('.nv-ten').textContent = n ? s.d.ten[n] : 'Đội AI thị trường';
-        goc.querySelector('.nv-lam').textContent = n ? s.d.lam[n] : 'Năm tác nhân làm nối tiếp nhau';
-        goc.querySelector('.nv-tt').textContent = {dang: 'Đang làm việc', xong: 'Xong', cho: 'Chờ tới lượt', loi: 'Gặp lỗi', chua: 'Chưa bật'}[tt];
+        goc.querySelector('.nv-lam').textContent = n ? s.d.lam[n] : 'Bảy tác nhân làm nối tiếp nhau';
+        goc.querySelector('.nv-tt').textContent = {dang: 'Đang làm việc', xong: 'Xong', cho: 'Chờ tới lượt', loi: 'Gặp lỗi', chua: 'Chưa chạy', tam: s.d.tt === 'dung' ? 'Đã dừng' : 'Tạm dừng'}[tt];
         goc.querySelector('.nv-so').textContent = tt === 'dang' ? '' : (tt === 'xong' || tt === 'chua') && s.d.id ? so : '';
     }
 
@@ -151,26 +159,26 @@
         let xaNhat = 0;
         goc.querySelectorAll('.ban').forEach(e => {
             const i = Number(e.dataset.i);
-            const tt = b.ban[i - 1];
+            const tt = b.ban[soBan(i) - 1];
             const chu = ((s.d.tac_nhan || {})[i] || {}).chu || '';
             e.dataset.tt = tt;
             e.classList.toggle('chon', xem === i);
             e.querySelector('b').textContent = (s.d.ten || {})[i] || '';
             e.querySelector('.ban-so').textContent = tt === 'xong' || tt === 'chua' ? chu : '';
-            e.querySelector('small').textContent = {dang: 'Đang làm', xong: 'Xong', cho: 'Chờ', loi: 'Lỗi', chua: 'Chưa bật'}[tt];
-            if (tt === 'xong' || tt === 'dang') { xaNhat = Math.max(xaNhat, i); }
+            e.querySelector('small').textContent = {dang: 'Đang làm', xong: 'Xong', cho: 'Chờ', loi: 'Lỗi', chua: 'Chưa chạy', tam: 'Đang dừng'}[tt];
+            if (tt === 'xong' || tt === 'dang' || tt === 'tam') { xaNhat = Math.max(xaNhat, soBan(i) - 1); }
         });
-        goc.querySelector('.ray-day').style.width = Math.max(0, xaNhat - 1) * 20 + '%';
+        goc.querySelector('.ray-day').style.width = phanTram(xaNhat);
         if (b.dang && s.truoc && b.dang !== s.truoc) {                    // gói dữ liệu chạy giữa hai bàn; màu cam khi bị trả ngược về
             const goi = goc.querySelector('.ray-goi');
             goi.className = 'ray-goi';
             goi.style.transition = 'none';
-            goi.style.left = (s.truoc - 1) * 25 + '%';
+            goi.style.left = phanTram(soBan(s.truoc) - 1);
             void goi.offsetWidth;
             goi.style.transition = '';
             goi.classList.add('bay');
-            if (b.dang < s.truoc) { goi.classList.add('nguoc'); }
-            goi.style.left = (b.dang - 1) * 25 + '%';
+            if (soBan(b.dang) < soBan(s.truoc)) { goi.classList.add('nguoc'); }
+            goi.style.left = phanTram(soBan(b.dang) - 1);
         }
         if (b.dang) { s.truoc = b.dang; }
     }
@@ -180,12 +188,12 @@
         const tt = !s.d.id ? 'cho' : s.d.tt === 'chay' ? 'chay' : phat ? 'phat' : s.d.tt;
         const nhan = goc.querySelector('.ctr-tt');
         nhan.dataset.tt = tt;
-        nhan.querySelector('b').textContent = {cho: 'Sẵn sàng', chay: 'Đang chạy trực tiếp', phat: 'Đang phát nhật ký', xong: 'Hoàn tất', loi: 'Bị lỗi'}[tt];
+        nhan.querySelector('b').textContent = {cho: 'Sẵn sàng', chay: 'Đang chạy trực tiếp', phat: 'Đang phát nhật ký', xong: 'Hoàn tất', loi: 'Bị lỗi', tam_dung: 'Đang tạm dừng', dung: 'Đã dừng'}[tt];
         const giay = s.d.tt === 'chay' ? s.d.giay + Math.floor((Date.now() - s.nhanLuc) / 1000) : s.d.giay;
         const dh = String(Math.floor(giay / 60)).padStart(2, '0') + ':' + String(giay % 60).padStart(2, '0');
         goc.querySelector('.ctr-gio').textContent = s.d.id ? ['Lượt #' + s.d.id, s.d.gio, 'chạy ' + dh, s.d.chi_phi ? s.d.chi_phi + ' USD' : ''].filter(Boolean).join(' · ') : '';
         const nut = goc.querySelector('.ctr-nut');
-        nut.hidden = !s.d.id || !s.d.nk.length || (s.d.tt === 'chay' && s.da >= s.d.nk.length);
+        nut.hidden = !s.d.id || !s.d.nk.length || s.d.tt === 'tam_dung' || (s.d.tt === 'chay' && s.da >= s.d.nk.length);
         nut.textContent = b.dienTiep && s.da < s.d.nk.length ? 'Bỏ qua hiệu ứng' : 'Phát lại';
         goc.querySelector('.ctr-chan').textContent = s.che ? 'Phương án hiện ra khi đội làm xong.' : 'Bấm vào một tác nhân để xem màn hình riêng của nó.';
     }
@@ -201,7 +209,7 @@
         veNhanVat(noi, xem, b);
         veMan(noi, xem, b);
         veBan(noi, xem, b);
-        noi.querySelector('.man-ten').textContent = xem === 'tat' ? 'doi-ai · nhật ký cả đội' : 'agent-0' + xem + ' · ' + MA[xem - 1];
+        noi.querySelector('.man-ten').textContent = xem === 'tat' ? 'doi-ai · nhật ký cả đội' : 'agent-0' + soBan(xem) + ' · ' + MA[xem - 1];
         const doi = noi.querySelector('.man-doi');
         doi.textContent = s.xem === 'tat' ? 'Theo tác nhân đang làm' : 'Xem cả đội';
         doi.style.visibility = xem === 'tat' && !b.dienTiep ? 'hidden' : '';      // xong rồi và đang xem cả đội thì không còn gì để đổi
@@ -247,6 +255,7 @@
         const moi = s.lan !== d.id;
         s.d = d;
         s.nhanLuc = Date.now();
+        if (d.tt === 'tam_dung' || d.tt === 'dung') { s.da = d.nk.length; s.vi = 0; s.che = false; }      // dừng là dừng: hiện đúng chỗ đã làm tới
         if (moi) {
             const dien = d.id && (d.tt === 'chay' || !lanDau);            // mở trang thấy lượt cũ thì không diễn lại
             s.lan = d.id;
@@ -254,7 +263,7 @@
             s.vi = 0; s.xem = null; s.ve = ''; s.truoc = 0;
             s.che = Boolean(dien);
         }
-        s.da = Math.min(s.da, d.nk.length);
+        s.da = d.tt === 'tam_dung' || d.tt === 'dung' ? d.nk.length : Math.min(s.da, d.nk.length);
         setTimeout(() => { ve(); lenLich(0); }, 0);
     }
 

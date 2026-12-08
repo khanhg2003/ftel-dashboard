@@ -2498,12 +2498,12 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .man-tien { height: 3px; background: var(--vien); }
 .man-tien i { display: block; height: 100%; width: 0; background: #fb923c; transition: width .3s; }
 .ctr-day { position: relative; margin-top: 14px; }
-.day-ray { position: absolute; left: 10%; right: 10%; top: 31px; height: 2px; background: var(--vien); }
+.day-ray { position: absolute; left: 7.14%; right: 7.14%; top: 31px; height: 2px; background: var(--vien); }
 .ray-day { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: #fb923c; transition: width .5s; }
 .ray-goi { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fdba74; box-shadow: 0 0 12px 3px rgba(251,146,60,.75); opacity: 0; transition: left .6s ease-in-out; }
 .ray-goi.bay { animation: ctr-goi .9s ease-in-out forwards; }
 .ray-goi.nguoc { background: #fde047; box-shadow: 0 0 12px 3px rgba(250,204,21,.8); }
-.day-ban { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.day-ban { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .ctr .ban { --mau: #fb923c; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 9px; background: transparent; border: 1px solid transparent; border-radius: 12px; color: var(--chu); min-width: 0; text-align: center; }
 .ctr .ban:hover { border-color: var(--vien); }
 .ctr .ban.chon { border-color: var(--mau); background: var(--tam); }
@@ -2520,6 +2520,12 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .ban-so { font-size: 11.5px; color: var(--mo); line-height: 1.35; min-height: 15px; }
 .ctr .ban small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mo); margin-top: auto; }
 .ban[data-tt="dang"] small, .ban[data-tt="xong"] small { color: var(--mau) !important; }
+.ctr-tt[data-tt="tam_dung"] i { background: #fbbf24; animation: ctr-nhip 1.6s infinite; }
+.ctr-tt[data-tt="dung"] i { background: #fbbf24; }
+.ctr-nv[data-tt="tam"] { --mau: #fbbf24 !important; }
+.ban[data-tt="tam"] .ban-hinh { border-color: #fbbf24; border-style: dashed; }
+.ban[data-tt="tam"] .ban-hinh svg { stroke: #fbbf24; }
+.ban[data-tt="tam"] small { color: #fbbf24 !important; }
 .ctr-chan { text-align: center; font-size: 12px; color: var(--mo); margin-top: 6px; }
 #dtt-vung-ai[data-phat] #dtt-ai-than, #dtt-vung-ai[data-phat] #dtt-ai-zalo { display: none !important; }
 @keyframes ctr-nhip { 50% { opacity: .25; } }
@@ -2539,6 +2545,8 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
   .ctr-nv { flex-direction: row; justify-content: flex-start; text-align: left; padding: 10px 14px; gap: 18px; }
   .ctr-robot { width: 92px; height: 92px; }
   .man-than { height: 270px; }
+  .day-ban { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .day-ray { display: none; }
 }
 @media (max-width: 620px) {
   .ctr { padding: 9px; }
@@ -2573,6 +2581,15 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .doi-pa-them { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; }
 .doi-pa-y { color: var(--warn); margin-top: 4px; }
 .doi-moc { margin-top: 8px; font-size: 12px; }
+.doi-nut { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.doi-dung { color: var(--bad); border-color: var(--bad); }
+.doi-pa-rr { margin-top: 6px; }
+.doi-pa-rr ul, .doi-muc ul { margin: 4px 0 0; padding-left: 18px; }
+.doi-yk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.doi-yk .doi-ly { flex: 1 1 180px; min-width: 160px; }
+.doi-yk-tb { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+.doi-muc { margin-top: 10px; font-size: 13.5px; line-height: 1.5; }
+.doi-muc summary { cursor: pointer; font-weight: 600; }
 #dtt-ai-zalo { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 10px; }
 #dtt-ai-zalo summary { cursor: pointer; font-size: 14px; }
 .doi-gui { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 10px; }

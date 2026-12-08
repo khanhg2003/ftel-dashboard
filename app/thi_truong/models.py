@@ -196,7 +196,7 @@ class TtNhatKy(Base):
 
 
 class TtDoiAi(Base):
-    """Một lượt làm việc của Đội AI thị trường (`doi_ai.py`). `trang_thai`: chay | xong | loi. `tac_nhan` và `ket_qua` là JSON."""
+    """Một lượt làm việc của Đội AI thị trường (`doi_ai.py`). `trang_thai`: chay | tam_dung | dung | xong | loi. `tac_nhan` và `ket_qua` là JSON."""
     __tablename__ = "tt_doi_ai"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     tuan: Mapped[date] = mapped_column(Date, index=True)                 # thứ Hai của tuần được lập kế hoạch
@@ -216,9 +216,33 @@ class TtDoiAiNk(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     lan_id: Mapped[int] = mapped_column(Integer, index=True)
     luc: Mapped[datetime] = mapped_column(DateTime)
-    tac_nhan: Mapped[int] = mapped_column(Integer)                       # 1..5
+    tac_nhan: Mapped[int] = mapped_column(Integer)                       # 1..7 (`doi_ai.TAC_NHAN`)
     muc: Mapped[str] = mapped_column(String(8), default="")              # "" | canh (trả lại, cảnh báo) | loi
     noi_dung: Mapped[str] = mapped_column(String(500))
+
+
+class TtDoiAiLenh(Base):
+    """Lệnh của Ban Giám đốc cho một lượt đang chạy (`doi_ai_lenh.py`): "" (làm tiếp) | tam_dung | dung. `tam_giay` = tổng giây đã tạm dừng."""
+    __tablename__ = "tt_doi_ai_lenh"
+    lan_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lenh: Mapped[str] = mapped_column(String(10), default="")
+    nguoi: Mapped[str] = mapped_column(String(60), default="")
+    tam_tu: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)       # đang dừng từ lúc nào (đội đã thật sự dừng)
+    tam_giay: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TtDoiAiPhanHoi(Base):
+    """Ban Giám đốc đồng ý hay bác một phương án của đội AI, để tác nhân "Học bài học" nhớ cho lượt sau. Chỉ lựa chọn có sẵn, không có chữ gõ tự do."""
+    __tablename__ = "tt_doi_ai_phan_hoi"
+    __table_args__ = (UniqueConstraint("lan_id", "phong", "ma", name="uq_tt_doi_ai_ph"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    lan_id: Mapped[int] = mapped_column(Integer, index=True)
+    phong: Mapped[str] = mapped_column(String(20))
+    ma: Mapped[str] = mapped_column(String(90))                          # "KHU|tên phường" như hồ sơ
+    y_kien: Mapped[str] = mapped_column(String(8))                       # dong_y | bac
+    ly_do: Mapped[str] = mapped_column(String(20), default="")
+    nguoi: Mapped[str] = mapped_column(String(60))
+    luc: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
 _da_tao = False
@@ -228,6 +252,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True
