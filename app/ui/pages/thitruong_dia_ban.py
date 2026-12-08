@@ -37,7 +37,8 @@ TIP_CAN_DI = "Điểm 0 đến 100, chỉ phường Đà Nẵng.\n40: đơn vị
 TIP_CAN_GIU = ("Điểm 0 đến 100, chỉ phường Đà Nẵng, số của Dịch vụ khách hàng.\n40: tỷ lệ rời mạng.\n30: khiếu nại trên 1.000 khách.\n15: nguy cơ rời mạng trên 1.000 khách.\n"
                "15: hoá đơn chưa thu.\nBằng mức chung được nửa điểm, từ gấp đôi mức chung được đủ điểm.")
 TIP_NANG_LUC = ("Xét trước khi đẩy bán.\nKỹ thuật quá tải: sự cố hoặc tồn triển khai gấp từ 1,5 lần mức chung, hay đúng hẹn dưới 80%.\nHết port: còn trống dưới 10%.\n"
-                "Khảo sát trước: chưa đủ số Kỹ thuật (kể cả báo cáo sự cố) và port còn mới.")
+                "Khảo sát trước: chưa đủ số Kỹ thuật (kể cả báo cáo sự cố) và port còn mới.\n"
+                "Port của phường: cùng số với bản đồ (hộp cáp nằm trong ranh); chưa đủ file hộp cáp thì để trống.")
 MAU_NANG_LUC = {"styleConditions": [{"condition": "params.value == 'Kỹ thuật quá tải' || params.value == 'Hết port'", "style": {"color": "#B42318", "fontWeight": 600}},
                                     {"condition": "params.value == 'Port còn ít'", "style": {"color": "#B54708", "fontWeight": 600}},
                                     {"condition": "params.value == 'Đủ điều kiện'", "style": {"color": "#067647", "fontWeight": 600}}]}
@@ -275,6 +276,8 @@ def khoi_nang_luc(cap: str, ten: str, den: date, bgd: bool = False) -> list:
     dong = []
     if port:
         dong.append(f"Port: còn trống {so_vn(port['trong'])} / {so_vn(port['tong'])} ({so_vn(port['ty'], 1)}%).")
+    else:
+        dong.append("Port: chưa đủ số cho nơi này.")
     if kt:
         duoc = bgd or kt["mau"] != nl.MAU_KHACH
         ty = lambda v: f" ({so_vn(v, 1)} trên 1.000 {kt['mau']})" if duoc and v is not None else ""                      # noqa: E731

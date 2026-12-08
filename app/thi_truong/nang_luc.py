@@ -3,7 +3,7 @@
 Xét năng lực TRƯỚC khi nói chuyện bán (CEO: "khu đó checklist sự cố nhiều, đi thị trường bán vào thì không có năng lực triển khai"):
 - Kỹ thuật quá tải khi một trong ba: sự cố (checklist lặp + sau triển khai) trên 1.000 khách gấp từ 1,5 lần mức chung; hợp đồng tồn triển khai trên 1.000 khách gấp
   từ 1,5 lần mức chung; tỷ lệ đúng hẹn dưới 80%. Mẫu quá nhỏ thì không kết luận.
-- Port: còn trống dưới 10% là hết, dưới 25% là còn ít.
+- Port: còn trống dưới 10% là hết, dưới 25% là còn ít. Port của phường cộng từ hộp cáp NẰM TRONG ranh phường, cùng số với bản đồ (`ban_do_nhiet.port_phuong`).
 Mẫu số "khách": khách đang dùng của phường (file rời mạng DVKH, chỉ phường Đà Nẵng); nơi không có thì lấy số hợp đồng online 6 tháng. Chỉ so với mức chung của nhóm
 cùng loại mẫu số. Ngưỡng ở `config/rules.yml` → `dia_ban.nang_luc`. Không đọc tên khách hàng.
 """
@@ -243,8 +243,8 @@ def _trang_thai(kt: dict | None, port: dict | None, kt_moi: bool, port_moi: bool
     return "du" if kt and port and kt_moi and port_moi else "chua_du"
 
 
-def _port_theo(port: pd.DataFrame, df: pd.DataFrame, cap: str) -> dict:
-    """{địa bàn: (tổng, trống)}. Phường nhận port của các POP mà phần lớn hợp đồng của POP nằm trong phường đó."""
+def port_theo(port: pd.DataFrame, df: pd.DataFrame, cap: str) -> dict:
+    """{địa bàn: (tổng, trống)} gộp theo POP. Phường nhận port của các POP mà phần lớn hợp đồng của POP nằm trong phường đó."""
     if port.empty:
         return {}
     p = port.copy()
@@ -257,12 +257,13 @@ def _port_theo(port: pd.DataFrame, df: pd.DataFrame, cap: str) -> dict:
     return {k: (int(r.tong), int(r.trong)) for k, r in g.iterrows()}
 
 
-def tinh(df: pd.DataFrame, viec: pd.DataFrame, port: pd.DataFrame, dvkh: dict | None, cap: str, nay: date, c: dict) -> dict:
-    """Hàm thuần. {"o": {địa bàn: {kt, port, tt, nhan}}, "kt_den", "port_den", "kt_cu", "port_cu", "loai"}; khoá phường theo `nguon_dvkh.khoa`, POP theo mã."""
+def tinh(df: pd.DataFrame, viec: pd.DataFrame, port: pd.DataFrame, dvkh: dict | None, cap: str, nay: date, c: dict, ranh: dict | None = None) -> dict:
+    """Hàm thuần. {"o": {địa bàn: {kt, port, tt, nhan}}, "kt_den", "port_den", "kt_cu", "port_cu", "loai"}; khoá phường theo `nguon_dvkh.khoa`, POP theo mã.
+    `ranh` = `ban_do_nhiet.port_phuong` (cấp phường): chỉ nơi đủ số mới có port."""
     theo, kt_den = _viec_theo(viec, cap, c)
     mau = mau_so(df, dvkh, cap)
     tb_sc, tb_ton = _muc_chung(theo, mau, "su_co"), _muc_chung(theo, mau, "ton")
-    pt = _port_theo(port, df, cap)
+    pt = port_theo(port, df, cap) if ranh is None else {k: (x["tong"], x["trong"]) for k, x in ranh.items() if x["du"]}
     port_den = port.ngay.max().date() if len(port) else None
     moi = lambda d: d is not None and (nay - d).days <= c["cu_sau_ngay"]                    # noqa: E731
     khu_cua, phu = _khu_co_so(df, theo, cap, c)
@@ -286,7 +287,11 @@ def bang(den: date, nay: date, cap: str) -> dict | None:
     viec, port = doc_viec(), doc_port_moi()
     if viec.empty and port.empty:
         return None
-    return tinh(db.doc(den), viec, port, dv.bang(nay), cap, nay, cai())
+    df, ranh = db.doc(den), None
+    if cap == "phuong":
+        from app.thi_truong import ban_do_nhiet as nhiet          # nạp trong hàm: module đó dùng nang_luc
+        ranh = nhiet.port_phuong(df)
+    return tinh(df, viec, port, dv.bang(nay), cap, nay, cai(), ranh)
 
 
 def cua(kq: dict | None, cap: str, ten: str) -> dict | None:

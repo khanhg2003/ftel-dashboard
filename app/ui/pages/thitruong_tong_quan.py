@@ -74,12 +74,13 @@ def lua_chon(khu: str, phuong: str | None) -> tuple[list[dict], list[dict]]:
 
 
 def the_port(khu: str, pops: set | None = None, phuong: str = "", df=None):
-    """Thẻ "Port còn trống", theo lần chốt mới nhất của từng POP; `pops` thu theo ô POP. Lọc một phường thì cộng hộp cáp nằm trong ranh phường, cùng số với bản đồ."""
+    """Thẻ "Port còn trống", theo lần chốt mới nhất của từng POP; `pops` thu theo ô POP. Lọc một phường thì lấy đúng số của phường đó trên bản đồ."""
     if phuong:
         x = nhiet.port_phuong(df).get(dv.khoa(phuong.partition("|")[2]))
         if not x or not x["du"]:
             return kpi("Port còn trống", "Chưa đủ số", "Chưa có đủ file hộp cáp của phường này")
-        return kpi("Port còn trống", so_vn(x["trong"]), f"trên {so_vn(x['tong'])} port của hộp cáp trong ranh phường")
+        nguon = "theo bảng port nạp tay" if x.get("tay") else "của hộp cáp trong ranh phường"
+        return kpi("Port còn trống", so_vn(x["trong"]), f"trên {so_vn(x['tong'])} port {nguon}")
     p = nl.doc_port_moi()
     if len(p) and khu:
         p = p[p["pop"].str.startswith(khu)]
@@ -125,7 +126,7 @@ def _dong_chu(ten: str, x: dict) -> list[str]:
     if not port:
         ra.append("Chưa có số port")
     elif port["du"]:
-        ra.append(f"Port trống {so_vn(port['trong'])} / {so_vn(port['tong'])}")
+        ra.append(f"Port trống {so_vn(port['trong'])} / {so_vn(port['tong'])}{' (bảng nạp tay)' if port.get('tay') else ''}")
     else:
         ra.append(f"Port: chưa đủ số, mới có hộp cáp cho {pct_vn(port['phu'])} hợp đồng")
     return ra
@@ -156,7 +157,7 @@ def ban_do(khu: str, thang: str, phuong: str, pop: str, chi_so: str):
     if chi_so == "port":
         du = sum(1 for x in kq["phuong"].values() if x["port"] and x["port"]["du"])
         phu += (f" Port cộng từ hộp cáp nằm trong ranh phường: {so_vn(du)} phường đủ số, {so_vn(kq['so_ve'] - du)} phường chưa đủ file hộp cáp nên để xám."
-                " Port là số chụp mới nhất, không đổi theo ô Kỳ. Cột Port trống ở tab Phường / xã gộp theo POP nên có thể khác.")
+                " Phường không có hộp cáp nào thì lấy bảng port nạp tay nếu có. Port là số chụp mới nhất, không đổi theo ô Kỳ.")
     phu += " Ranh phường lấy từ OpenStreetMap, chỉ để nhìn tổng quan, không phải bản đồ hành chính chính thức."
     return du_lieu, _chu_giai_mau(chi_so, kq["giai"]), phu
 

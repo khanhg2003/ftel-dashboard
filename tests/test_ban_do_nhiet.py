@@ -10,7 +10,7 @@ from tests.test_thi_truong import NAY, _bat, _phong, _tk, pytestmark, sach  # no
 
 from app.thi_truong import ban_do_nhiet as nhiet
 from app.thi_truong import dia_ban as db
-from app.thi_truong import ha_tang
+from app.thi_truong import ha_tang, nang_luc
 from app.thi_truong import nguon_dvkh as dv
 
 HAI_CHAU, HOI_AN, BIEN = (16.0683, 108.2240), (15.8771, 108.3260), (16.10, 108.35)
@@ -97,3 +97,27 @@ def test_chua_co_hop_cap_thi_van_to_duoc_so_ban():
     du_lieu, giai, phu = tab.ban_do("", "", "", "", "online")
     assert du_lieu["phuong"] and giai
     assert all(x["mau"] == nhiet.KHONG for x in tab.ban_do("", "", "", "", "port")[0]["phuong"].values())
+
+
+def test_cot_port_trong_cua_bang_phuong_trung_voi_ban_do():
+    from app.ui.pages import thitruong_dia_ban as tab_db
+    den, df = tab_db._du_lieu()
+    pops = sorted(set(df[(df.phuong.map(dv.khoa) == HC)]["pop"]) - {""})
+    ha_tang.luu(_har([_dong(f"{p}.0001/HW", 16, 4, *HAI_CHAU) for p in pops] + [_dong("DNGP999.0001/HW", 16, 16, *HOI_AN)]), "map.har", "kiemthu", NAY)
+    ban_do, bang = nhiet.port_phuong(df), nang_luc.bang(den, NAY.date(), "phuong")["o"]
+    assert ban_do[HC]["du"] and (bang[HC]["port"]["tong"], bang[HC]["port"]["trong"]) == (ban_do[HC]["tong"], ban_do[HC]["trong"]) == (16 * len(pops), 4 * len(pops))
+    assert not ban_do[HA]["du"] and bang.get(HA, {}).get("port") is None, "phường chưa đủ file hộp cáp: bản đồ để xám thì bảng để trống"
+    assert {k for k, x in bang.items() if x["port"]} == {k for k, x in ban_do.items() if x["du"]}, "không phường nào có số ở bảng mà bản đồ không có"
+
+
+def test_bang_port_nap_tay_chi_dien_cho_phuong_khong_co_hop_cap():
+    df = pd.DataFrame([("Phường Hai Chau", "DNGP001"), ("Phường Hai Chau", "DNGP005"), ("Xã Núi Thành", "QNMP001")], columns=["phuong", "pop"])
+    nang_luc.luu_port(b"POP,Tong port,Port trong,Ngay\nDNGP005,99,99,01/12/2026\nQNMP001,8,1,01/12/2026\n", "p.csv", NAY.date(), "kiemthu", NAY)
+    nui_thanh = dv.khoa("Xã Núi Thành")
+    assert nhiet.port_phuong(df)[HC]["tong"] == 99, "chưa nạp hộp cáp nào thì gộp theo POP"
+    ha_tang.luu(_har([_dong("DNGP001.0001/HW", 16, 8, *HAI_CHAU)]), "map.har", "kiemthu", NAY)
+    x = nhiet.port_phuong(df)
+    assert x[HC] == {"tong": 16, "trong": 8, "phu": 50.0, "du": False}, "phường có hộp cáp thì không trộn số nạp tay"
+    assert x[nui_thanh] == {"tong": 8, "trong": 1, "phu": 100.0, "du": True, "tay": True}
+    kq = nang_luc.tinh(df.assign(khu="DNG", online=True), pd.DataFrame(), nang_luc.doc_port_moi(), None, "phuong", NAY.date(), nang_luc.cai(), x)["o"]
+    assert kq[nui_thanh]["port"]["trong"] == 1 and kq.get(HC, {}).get("port") is None

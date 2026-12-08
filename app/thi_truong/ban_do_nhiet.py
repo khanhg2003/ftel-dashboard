@@ -3,7 +3,7 @@
 Số lấy theo phường GHI TRÊN HỢP ĐỒNG (`dia_ban.bang(df, "phuong", ...)`, không tính lại), không cần toạ độ. Đường ranh: `assets/ranh_phuong.json`, lấy từ OpenStreetMap
 (`scripts/ranh_phuong.py`), do cộng đồng vẽ nên chỉ để nhìn tổng quan. Ghép tên phường bỏ dấu (`nguon_dvkh.khoa`).
 % port trống: cộng các hộp cáp (`ha_tang`) NẰM TRONG ranh; chỉ ghi khi ít nhất `phu_hop_cap` % hợp đồng của phường thuộc POP đã có hộp cáp, thiếu file hạ tầng thì để
-"chưa đủ số" chứ không tô một con số thiếu.
+"chưa đủ số" chứ không tô một con số thiếu. `port_phuong` cũng là số của cột Port trống ở bảng Phường / xã.
 Số đếm và điểm tô thang xanh dương (năm nhóm gần đều nhau, không phải đánh giá tốt xấu); đà tăng chênh không quá 7% là đi ngang (cùng quy ước xu hướng của DVKH);
 port đậm nhạt theo % còn trống, còn ít / hết theo ngưỡng của `nang_luc.xet_port`; phường dưới `dia_ban.MAU_TOI_THIEU` hợp đồng không tô tỷ lệ online.
 """
@@ -67,18 +67,23 @@ def hop_theo_phuong() -> pd.DataFrame:
 
 
 def port_phuong(df: pd.DataFrame, pop: str = "") -> dict[str, dict]:
-    """{khoá phường: {tong, trong, phu, du}} từ hộp cáp nằm trong ranh. `df` = `dia_ban.doc` đủ 6 tháng, để biết % hợp đồng của phường đã có hộp cáp (`phu`).
-    Lọc một POP thì chỉ cộng hộp của POP đó và coi là đủ."""
-    hop = hop_theo_phuong()
-    if hop.empty:
-        return {}
+    """{khoá phường: {tong, trong, phu, du}}: MỘT nguồn số port theo phường cho bản đồ, thẻ số và bảng Phường / xã. `df` = `dia_ban.doc` đủ 6 tháng.
+    Phường có hộp cáp trong ranh: cộng các hộp đó; `phu` = % hợp đồng của phường thuộc POP đã có hộp cáp, dưới ngưỡng thì chưa đủ số.
+    Bảng port nạp tay không có toạ độ: chỉ POP chưa có hộp cáp, ở phường không có hộp nào, gộp theo phường chiếm phần lớn hợp đồng của POP (thêm `tay`).
+    Lọc một POP thì chỉ cộng số của POP đó và coi là đủ."""
+    hop, moi = hop_theo_phuong(), nang_luc.doc_port_moi()
+    co_hop = set(hop["pop"])
+    tay = moi[~moi["pop"].isin(co_hop) & ((moi["pop"] == pop) if pop else True)]
+    co_trong_ranh = set(hop["ph"])
+    ra = {k: {"tong": t, "trong": r, "phu": 100.0, "du": True, "tay": True} for k, (t, r) in nang_luc.port_theo(tay, df, "phuong").items() if k not in co_trong_ranh}
     x = df[df.phuong != ""]
-    phu = (x["pop"].isin(set(hop["pop"])).groupby(x.phuong.map(dv.khoa)).mean() * 100).to_dict()
+    phu = (x["pop"].isin(co_hop).groupby(x.phuong.map(dv.khoa)).mean() * 100).to_dict()
     if pop:
         hop = hop[hop["pop"] == pop]
     nguong = nang_luc.cai()["phu_hop_cap"]
-    g = hop[hop.ph != ""].groupby("ph")[["tong", "trong"]].sum()
-    return {k: {"tong": int(r.tong), "trong": int(r.trong), "phu": float(phu.get(k, 0)), "du": bool(pop) or phu.get(k, 0) >= nguong} for k, r in g.iterrows()}
+    for k, r in hop[hop.ph != ""].groupby("ph")[["tong", "trong"]].sum().iterrows():
+        ra[k] = {"tong": int(r.tong), "trong": int(r.trong), "phu": float(phu.get(k, 0)), "du": bool(pop) or phu.get(k, 0) >= nguong}
+    return ra
 
 
 def _mau_so(gia_tri: dict[str, float | None]) -> tuple[dict[str, str], list[tuple]]:
