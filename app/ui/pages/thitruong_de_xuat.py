@@ -1,4 +1,4 @@
-"""Tab "Đề xuất tuần" của trang "Đi thị trường", chỉ Ban Giám đốc: đề xuất ghép từ Kinh doanh, Dịch vụ khách hàng, Kỹ thuật và port, quyết "Đồng ý / Không làm",
+"""Khối "Đề xuất tuần" ở đầu tab "Tư vấn triển khai" của trang "Đi thị trường", chỉ Ban Giám đốc: đề xuất ghép từ Kinh doanh, Dịch vụ khách hàng, Kỹ thuật và port, quyết "Đồng ý / Không làm",
 rồi xem hiệu quả. Cách chọn và cách đo ở `app/thi_truong/de_xuat.py`."""
 from __future__ import annotations
 
@@ -99,7 +99,7 @@ def _chan():
 
 
 def cb_bang(tab, _moi):
-    if tab != "dx":
+    if tab != "tv":
         raise PreventUpdate
     _chan()
     now = gio_viet_nam()

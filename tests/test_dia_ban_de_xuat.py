@@ -111,19 +111,19 @@ def test_de_xuat_chi_ban_giam_doc(monkeypatch):
     with app.server.test_request_context():
         _bat()
         login_user(_tk("phong", [_phong(0)]))
-        for ham, tham in ((tab.cb_bang, ("dx", 0)), (tab.cb_chon, ([{"loai": "ban_moi"}],)), (tab.cb_quyet, ("dong_y", {"khoa": "x"}, "", 0)),
+        for ham, tham in ((tab.cb_bang, ("tv", 0)), (tab.cb_chon, ([{"loai": "ban_moi"}],)), (tab.cb_quyet, ("dong_y", {"khoa": "x"}, "", 0)),
                           (tab.cb_mang, (1, {"loai": "ban_moi"}))):
             with pytest.raises(PreventUpdate):
                 ham(*tham)
-        assert "dtt-dx-bang" not in repr(tab.vung()) and "dx" not in [k for k, _ in thitruong._tab(False)]
+        assert "dtt-dx-bang" not in repr(tab.vung()) and "tv" not in [k for k, _ in thitruong._tab(False)]
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        assert [k for k, _ in thitruong._tab(True)][:2] == ["tq", "dx"] and "dtt-dx-bang" in repr(tab.vung())
-        moc, dong, hq, trong, khung, _ = tab.cb_bang("dx", 0)
+        assert "tv" in [k for k, _ in thitruong._tab(True)] and "dtt-dx-bang" in repr(tab.vung())
+        moc, dong, hq, trong, khung, _ = tab.cb_bang("tv", 0)
         assert dong and hq == [] and trong == {} and khung == {"display": "none"} and "Tuần" in moc
         r, ly, nut, mang, _ = tab.cb_chon([dong[0]])
         assert r["khoa"] == dong[0]["khoa"] and nut == {} and mang == {} and "Mục tiêu và cách đo" in repr(ly)
         assert tab.cb_chon([{**dong[0], "loai": "ha_tang"}])[3] == {"display": "none"}
         tin, moi = tab.cb_quyet("dong_y", dong[0], "ok", 0)
         assert moi == 1 and "Đã ghi" in repr(tin)
-        assert len(tab.cb_bang("dx", moi)[2]) == 1
+        assert len(tab.cb_bang("tv", moi)[2]) == 1

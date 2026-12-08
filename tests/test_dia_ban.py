@@ -103,26 +103,36 @@ def test_lich_tren_database_khong_trung_pop_trong_ngay():
     assert len(nguon.nguon(date(2026, 9, 12))) == 5
 
 
-def test_tab_phan_tich_chi_ban_giam_doc(monkeypatch):
+def test_tab_phan_tich_truong_phong_xem_so_ban_hang_con_tu_van_nguon_chi_ban_giam_doc(monkeypatch):
     from dash.exceptions import PreventUpdate
     from flask_login import login_user
 
     from app.phan_tich import ten_xa
     from app.thi_truong import cai_dat, danh_muc
     from app.ui.app import app
-    from app.ui.pages import thitruong, thitruong_dia_ban as tab_db, thitruong_nguon as tab_nd, thitruong_tu_van as tab_tv
+    from app.ui.pages import thitruong, thitruong_dia_ban as tab_db, thitruong_nguon as tab_nd, thitruong_tong_quan as tab_tq, thitruong_tu_van as tab_tv
     with app.server.test_request_context():
         _bat()
         login_user(_tk("phong", [_phong(0)]))
-        for ham, tham in ((tab_db.cb_tong_quan, ("tq", "", "")), (tab_tv.cb_goi_y, ("tv", "2026-09-12", 1, "", None)), (tab_nd.cb_bang, ("nd", 0)), (tab_tv.cb_mang, (1, {"phong": "x"}))):
+        for ham, tham in ((tab_tv.cb_goi_y, ("tv", "2026-09-12", 1, "", None)), (tab_nd.cb_bang, ("nd", 0)), (tab_tv.cb_mang, (1, {"phong": "x"}))):
             with pytest.raises(PreventUpdate):
                 ham(*tham)
-        assert "dtt-tq-kpi" in repr(thitruong.layout()) and "dtt-tv-bang" not in repr(thitruong.layout())
+        assert "dtt-tq-kpi" in repr(thitruong.layout()) and "dtt-map-nhiet" in repr(thitruong.layout()) and "dtt-tv-bang" not in repr(thitruong.layout())
+        assert [k for k, _ in thitruong._tab(False)] == ["tq", "px", "pop", "ss", "dk", "td", "link"]
+        moc, the, _, tiem, _, moc_dv, giu = tab_tq.cb_tong_quan("tq", "", "", None, None)
+        assert "Hợp đồng Internet" in moc and the and tiem and moc_dv is None and giu == [], "trưởng phòng xem được Tổng quan nhưng không có số Dịch vụ khách hàng"
     with app.server.test_request_context():
         login_user(_tk("admin"))
         ve = repr(thitruong.layout())
-        assert all(i in ve for i in ("dtt-tq-kpi", "dtt-db-bang", "dtt-tv-bang", "dtt-nd-bang", "Tư vấn triển khai"))
-        moc, the, hinh, tiem, can, _, _ = tab_db.tong_quan("", "")
+        assert all(i in ve for i in ("dtt-tq-kpi", "dtt-db-bang", "dtt-db-ss", "dtt-dx-bang", "dtt-tv-bang", "dtt-nd-bang", "Tư vấn triển khai"))
+        assert [k for k, _ in thitruong._tab(True)] == ["tq", "px", "pop", "ss", "tv", "nd", "dk", "td", "link", "cd"]
+        from app.ui.pages import thitruong_theo_doi as td
+        hien = lambda tab: {v for (v, _), s in zip(td.VUNG_THEO_TAB, td.cb_tab(tab)) if s == {}}          # noqa: E731
+        assert hien("tv") == {"dx", "tv"} and hien("px") == hien("pop") == {"db"} and hien("dk") == {"dk", "ds"} and hien("tq") == {"tq"}
+        assert tab_db.cb_bang("pop", "DNG", "")[3] == "pop" and tab_db.cb_bang("px", "DNG", "")[3] == "phuong"
+        a, b = tab_db.cb_chon_so_sanh("ss", "DNG", "", "pop")
+        assert a == b and a and "A hơn B" in repr(tab_db.cb_so_sanh(a[0]["value"], a[1]["value"], "DNG", "", "pop"))
+        moc, the, hinh, tiem, can, _, _ = tab_tq.tong_quan("", "")
         assert "Hợp đồng Internet" in moc and len(the) == 5 and hinh.data and tiem
         _, cot, rows, chon = tab_db.bang_dia_ban("DNG", "", "phuong")
         assert any(c["field"] == "can_di" for c in cot) and rows and len(chon) == len(rows)

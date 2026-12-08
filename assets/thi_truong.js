@@ -84,8 +84,8 @@
     if (!el || !window.L) return null;
     var b = BD[id];
     if (b && b.el === el) return b;
-    var nho = null;
-    try { nho = JSON.parse(localStorage.getItem("dtt-khung") || "null"); } catch (e) { nho = null; }
+    var nho = null, giu_khung = id !== "dtt-map-nhiet";            // bản đồ tổng quan tự vừa khung theo bộ lọc, không dùng chung chỗ đang xem của bản đồ đi thực địa
+    try { nho = giu_khung ? JSON.parse(localStorage.getItem("dtt-khung") || "null") : null; } catch (e) { nho = null; }
     var map = L.map(el).setView(nho ? nho.tam : [16.0601, 108.2145], nho ? nho.zoom : 15);
     L.tileLayer("/thi-truong/nen/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
     b = BD[id] = { el: el, map: map, luoi: L.layerGroup().addTo(map), lop: L.layerGroup().addTo(map), chon: null, loai: "khu", da_vua: false, lan_ht: 0, bat_ht: true };
@@ -96,7 +96,7 @@
     nutHaTang(b);
     map.on("moveend", function () {
       veLuoi(b); veHaTang(b);
-      try { localStorage.setItem("dtt-khung", JSON.stringify({ tam: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() })); } catch (e) { /* bỏ qua */ }
+      if (giu_khung) try { localStorage.setItem("dtt-khung", JSON.stringify({ tam: [map.getCenter().lat, map.getCenter().lng], zoom: map.getZoom() })); } catch (e) { /* bỏ qua */ }
     });
     var nut = L.control({ position: "topright" });
     nut.onAdd = function () {
@@ -178,6 +178,27 @@
     if (khung.length && b.da_vua !== khoa) { b.da_vua = khoa; b.map.fitBounds(khung, { padding: [30, 30], maxZoom: 17 }); }
   }
 
+  /* ---- tổng quan: tô các ô theo màu của POP (máy chủ tính màu và chữ) */
+  function veNhiet_(du_lieu) {
+    var b = banDo("dtt-map-nhiet");
+    if (!b || !du_lieu) return;
+    b.map.invalidateSize(); b.lop.clearLayers();
+    var khung = [], vung = {};
+    function vien(ma, bat) { vung[ma].forEach(function (l) { l.setStyle({ stroke: bat, color: "#0F2742", weight: 1.2 }); }); }
+    du_lieu.o.forEach(function (x) {
+      var ma = x[1], p = du_lieu.pop[ma], hop = hopO(x[0]);
+      var l = L.rectangle(hop, { stroke: false, fillColor: p.mau, fillOpacity: 0.74 });
+      l.bindTooltip(p.chu.map(chuAnToan).join("<br>"), { sticky: true });
+      l.on("mouseover", function () { vien(ma, true); });                    // rê vào một ô: viền cả vùng của POP đó
+      l.on("mouseout", function () { vien(ma, false); });
+      if (p.khoa) l.on("click", function () { window.dash_clientside.set_props("dtt-nhiet-chon", { data: { khoa: p.khoa, lan: Date.now() } }); });
+      l.addTo(b.lop);
+      (vung[ma] = vung[ma] || []).push(l);
+      khung = khung.concat(hop);
+    });
+    if (khung.length && b.da_vua !== du_lieu.vua) { b.da_vua = du_lieu.vua; b.map.fitBounds(khung, { padding: [20, 20], maxZoom: 16 }); }
+  }
+
   /* Khung bản đồ có thể chưa kịp dựng (hoặc đang ẩn) lúc số liệu về: thử lại vài lần */
   function khiSanSang(id, lam, lan) {
     var el = document.getElementById(id);
@@ -190,6 +211,10 @@
     dtt: {
       veDangKy: function (du_lieu, chon, loai, tab) {
         if (tab === "dk") khiSanSang("dtt-map-dk", function () { veDangKy_(du_lieu, chon, loai); });
+        return window.dash_clientside.no_update;
+      },
+      veNhiet: function (du_lieu, tab) {
+        if (tab === "tq") khiSanSang("dtt-map-nhiet", function () { veNhiet_(du_lieu); });
         return window.dash_clientside.no_update;
       },
       veTheoDoi: function (du_lieu, tab) {

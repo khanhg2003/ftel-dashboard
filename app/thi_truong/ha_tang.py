@@ -116,7 +116,7 @@ def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
 @nho(nang_luc.NHOM, 300)
 def doc_hop() -> pd.DataFrame:
     models.dam_bao_bang()
-    return pd.read_sql_query(text("SELECT nhanh, ngay, ten, tong, trong, lat, lon FROM tt_ha_tang"), engine, parse_dates=["ngay"])
+    return pd.read_sql_query(text("SELECT nhanh, ngay, ten, pop, tong, trong, lat, lon FROM tt_ha_tang"), engine, parse_dates=["ngay"])
 
 
 def tom_tat() -> list[dict]:

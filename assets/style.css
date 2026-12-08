@@ -2297,7 +2297,7 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-dp-moc { margin-bottom: 8px; }
 .dtt-dp-khoi h4 { margin: 12px 0 4px; font-size: 14px; }
 .dtt-dp-khoi p { margin: 2px 0; font-size: 14px; line-height: 1.5; }
-.dtt-trang > .tab-parent, .dtt-trang > .tab-parent > .tab-container.seg { overflow: visible; flex-wrap: wrap; height: auto; }   /* 8 tab nhỏ: màn hẹp thì xuống hàng, không bị cắt */
+.dtt-trang > .tab-parent, .dtt-trang > .tab-parent > .tab-container.seg { overflow: visible; flex-wrap: wrap; height: auto; }   /* hai hàng tab nhỏ: màn hẹp thì xuống hàng, không bị cắt */
 .dtt-doi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 .dtt-doi > * { min-width: 0; }
 @media (max-width: 1100px) { .dtt-doi { grid-template-columns: 1fr; } }
@@ -2314,3 +2314,9 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-ha-tang i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 6px; }
 .dtt-ha-tang i:first-child { margin-left: 0; }
 .dtt-m-con { background: #04843F; }
+
+/* Đi thị trường: hai nhóm tab (tên nhóm đứng đầu mỗi hàng) */
+.dtt-tabs .dtt-nhan-nhom { flex: 0 0 168px; align-self: center; padding: 6px 10px; border: 0; background: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted, #5B6B7D) !important; text-align: left; cursor: default; }
+.dtt-tabs .dtt-ngat { flex: 0 0 100%; height: 0; padding: 0; border: 0; margin: 0; overflow: hidden; }
+/* sáu chỉ số của bản đồ nhiệt xuống dòng ở màn hẹp, không bị cắt */
+#dtt-nhiet-cs.seg, #dtt-nhiet-cs .seg { flex-wrap: wrap; max-width: 100%; }

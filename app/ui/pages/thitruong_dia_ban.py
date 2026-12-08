@@ -1,6 +1,6 @@
-"""Tab "Tổng quan" và "Địa bàn" của trang "Đi thị trường": bức tranh Đà Nẵng, Quảng Nam theo phường / xã và POP, xem chi tiết một địa bàn, so hai địa bàn.
+"""Tab "Phường / xã", "Phân tích POP" và "So sánh khu vực" của trang "Đi thị trường": bảng địa bàn, chi tiết một địa bàn, so hai địa bàn. Tab Tổng quan ở `thitruong_tong_quan.py` (dùng lại các hàm ở đây).
 Số liệu và công thức ở `app/thi_truong/dia_ban.py` (Tiềm năng), `diem_phuong.py` (Cần đi, chỉ phường Đà Nẵng), `nguon_dvkh.py` (Cần giữ khách) và `nang_luc.py` (Kỹ thuật, port).
-Tổng quan chỉ Ban Giám đốc; Địa bàn ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ)."""
+Ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ)."""
 from __future__ import annotations
 
 from datetime import date
@@ -43,7 +43,7 @@ MAU_NANG_LUC = {"styleConditions": [{"condition": "params.value == 'Kỹ thuật
                                     {"condition": "params.value == 'Đủ điều kiện'", "style": {"color": "#067647", "fontWeight": 600}}]}
 COT_NL = [_so("port_trong", "Port trống", 110), {"field": "nang_luc", "headerName": "Năng lực ⓘ", "width": 160, "headerTooltip": TIP_NANG_LUC, "headerClass": "co-chu-thich", "cellStyle": MAU_NANG_LUC}]
 MOT_SO = {"function": "params.value == null ? '–' : Number(params.value).toLocaleString('vi-VN', {maximumFractionDigits: 2})"}
-TEN_GON = {"field": "nhan", "minWidth": 150, "flex": 1, "tooltipField": "nhan"}                 # cột tên ở hai bảng ngắn của Tổng quan
+TEN_GON = {"field": "nhan", "minWidth": 150, "flex": 1, "tooltipField": "nhan"}                 # cột tên ở các bảng ngắn của Tổng quan
 
 
 def cot_giu() -> list[dict]:
@@ -66,42 +66,37 @@ def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
             *([{"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 170}] if cap == "phuong" else [])]
 
 
+def chon_ky(thang: list[str]) -> list[dict]:
+    return [{"label": "Cả 6 tháng", "value": ""}] + [{"label": f"Tháng {t[5:]}/{t[:4]}", "value": t} for t in reversed(thang)]
+
+
 def _loc(tien_to: str, thang: list[str], them: list | None = None) -> html.Div:
-    chon = [{"label": "Cả 6 tháng", "value": ""}] + [{"label": f"Tháng {t[5:]}/{t[:4]}", "value": t} for t in reversed(thang)]
-    return html.Div([field("Khu vực", seg_control(f"{tien_to}-khu", KHU_CHON, "")), field("Kỳ", dcc.Dropdown(id=f"{tien_to}-thang", options=chon, value="", clearable=False)), *(them or [])],
-                    className="dtt-hang dtt-loc")
+    return html.Div([field("Khu vực", seg_control(f"{tien_to}-khu", KHU_CHON, "")), field("Kỳ", dcc.Dropdown(id=f"{tien_to}-thang", options=chon_ky(thang), value="", clearable=False)),
+                     *(them or [])], className="dtt-hang dtt-loc")
 
 
 def vung(thang: list[str]) -> list:
+    """Bảng địa bàn (dùng chung cho tab Phường / xã và Phân tích POP, cấp lấy theo tab) và tab So sánh khu vực."""
     an = {"display": "none"}
     bgd = quyen.la_bgd(current_user)
-    tong_quan = html.Div([
-        card([_loc("dtt-tq", thang), html.Div(id="dtt-tq-moc", className="desc dtt-dp-moc"), html.Div(id="dtt-tq-kpi", className="kpi-row kpi-5")], title="Tổng quan thị trường"),
-        card(dcc.Loading(dcc.Graph(id="dtt-tq-hinh", config={"displayModeBar": False}), type="dot"), title="Hợp đồng tạo và online theo tháng", desc="Đổi khu vực ở ô lọc phía trên."),
-        html.Div([card(bang("dtt-tq-tiem", [{**TEN_GON, "headerName": "Phường / xã"}, {"field": "khu_ten", "headerName": "Khu vực", "width": 105},
-                                            _so("diem", "Tiềm năng", 110, DIEM, TIP_TIEM_NANG), _so("online", "Online", 85)]),
-                       title="Phường tiềm năng nhất", desc="Bán tốt và đang lên. Bấm tab Địa bàn để xem đủ."),
-                  card(bang("dtt-tq-can", [{**TEN_GON, "headerName": "Phường / xã"}, _so("can_di", "Cần đi", 95, DIEM, TIP_CAN_DI),
-                                           {"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 150}]),
-                       title="Phường cần đi nhất (Đà Nẵng)", desc="Bị đơn vị ngoài bán vào, mình giảm, hoặc lâu chưa ai xuống.")], className="dtt-doi"),
-        card([html.Div(id="dtt-tq-dvkh"), bang("dtt-tq-giu", cot_giu())], title="Phường cần giữ khách nhất (Đà Nẵng)",
-             desc="Rời mạng, khiếu nại, nguy cơ rời mạng, nợ cước cao hơn mức chung. Nên đi cùng Dịch vụ khách hàng."),
-    ], id="dtt-vung-tq", style=an)
     dia_ban = html.Div([
-        card([_loc("dtt-db", thang, [field("Xem theo", seg_control("dtt-db-cap", list(db.CAP.items()), "phuong")),
-                                      field("Tìm", dcc.Input(id="dtt-db-tim", type="search", className="o-tim", placeholder="Tên phường hoặc mã POP", autoComplete="off"))]),
+        card([_loc("dtt-db", thang, [field("Tìm", dcc.Input(id="dtt-db-tim", type="search", className="o-tim", placeholder="Tên phường hoặc mã POP", autoComplete="off"))]),
+              dcc.Store(id="dtt-db-cap", data="phuong"),
               html.Div(id="dtt-db-moc", className="desc dtt-dp-moc"),
               bang("dtt-db-bang", cot_bang("phuong", bgd), cao=520, lop=f"{LOP} luoi-ke", tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),
               html.Div([icon("zoom_in", 14), html.Span("Bấm vào một địa bàn để xem chi tiết")], className="goi-y-bam"),
               chu_giai("Cách tính", [("Số liệu", "Hợp đồng Internet theo CN quản lý Đà Nẵng và Quảng Nam, không tính hợp đồng chi nhánh khác bán hộ (riêng điểm Cần đi có tính). Khác cách đếm của Báo cáo Tổng."),
                                      ("Tiềm năng", TIP_TIEM_NANG.replace("\n", " ")), ("Cần đi", TIP_CAN_DI.replace("\n", " ") + " Tính trên 90 ngày gần nhất, không đổi theo ô Kỳ."),
                                      *([("Cần giữ", TIP_CAN_GIU.replace("\n", " "))] if bgd else []),
-                                     ("Năng lực", TIP_NANG_LUC.replace("\n", " ") + " Số lấy từ file Kỹ thuật và bảng port do Ban Giám đốc nạp.")])], title="Địa bàn"),
-        card([html.Div([field("Địa bàn A", dcc.Dropdown(id="dtt-db-a", options=[], placeholder="Chọn địa bàn")), field("Địa bàn B", dcc.Dropdown(id="dtt-db-b", options=[], placeholder="Chọn địa bàn"))],
-                       className="dtt-doi"),
-              html.Div(id="dtt-db-ss")], title="So sánh hai địa bàn", desc="Cùng khu vực, cấp và kỳ đang lọc ở bảng trên."),
+                                     ("Năng lực", TIP_NANG_LUC.replace("\n", " ") + " Số lấy từ file Kỹ thuật và bảng port do Ban Giám đốc nạp.")])], title="Bảng địa bàn"),
     ], id="dtt-vung-db", style=an)
-    return [tong_quan, dia_ban, cua_so("dtt-db-md")]
+    so_sanh = html.Div([
+        card([_loc("dtt-ss", thang, [field("So theo", seg_control("dtt-ss-cap", list(db.CAP.items()), "phuong"))]),
+              html.Div([field("Địa bàn A", dcc.Dropdown(id="dtt-db-a", options=[], placeholder="Chọn địa bàn")), field("Địa bàn B", dcc.Dropdown(id="dtt-db-b", options=[], placeholder="Chọn địa bàn"))],
+                       className="dtt-doi"),
+              html.Div(id="dtt-db-ss")], title="So sánh hai địa bàn", desc="Chọn khu vực, kỳ và cấp so, rồi chọn hai phường hoặc hai POP."),
+    ], id="dtt-vung-ss", style=an)
+    return [dia_ban, so_sanh, cua_so("dtt-db-md")]
 
 
 # ------------------------------------------------------------------ số liệu để vẽ
@@ -159,16 +154,6 @@ def them_nang_luc(rows: list[dict], kq: dict | None, cap: str) -> list[dict]:
     return rows
 
 
-def the_port(khu: str) -> tuple:
-    """Thẻ "Port còn trống" của Tổng quan, theo lần chốt mới nhất của từng POP."""
-    p = nl.doc_port_moi()
-    if len(p) and khu:
-        p = p[p["pop"].str.startswith(khu)]
-    if not len(p):
-        return kpi("Port còn trống", "Chưa có", "Nạp bảng port ở tab Nguồn dữ liệu")
-    return kpi("Port còn trống", so_vn(p.trong.sum()), f"trên {so_vn(p.tong.sum())} port của {so_vn(len(p))} POP, chốt tới {p.ngay.max():%d/%m}")
-
-
 def _du_lieu():
     den = db.ngay_cuoi(gio_viet_nam().date())
     return (den, db.doc(den)) if den else (None, None)
@@ -188,23 +173,6 @@ def hinh_thang(dong: list[dict], cao: int = 280) -> go.Figure:
     fig.update_layout(height=cao, barmode="group", margin={"l": 8, "r": 8, "t": 10, "b": 8}, legend={"orientation": "h", "y": 1.15}, plot_bgcolor="white", paper_bgcolor="white")
     fig.update_yaxes(gridcolor="#F1F5F9")
     return fig
-
-
-def tong_quan(khu: str, thang: str):
-    """(dòng mốc, thẻ số, biểu đồ, top phường tiềm năng, top phường cần đi, dòng mốc DVKH, top phường cần giữ khách)."""
-    den, df = _du_lieu()
-    if den is None:
-        return "Chưa có hợp đồng nào.", [], go.Figure(), [], [], None, []
-    t = db.tom_tat(df, khu, thang)
-    the = [kpi("Hợp đồng tạo", so_vn(t["tao"]), f"{so_vn(t['so_phuong'])} phường, xã có hợp đồng"), kpi("Online", so_vn(t["online"]), "theo ngày online trong kỳ"),
-           kpi("Tỷ lệ online", pct_vn(t["ty_le"]), f"{so_vn(t['online_lua'])} trong {so_vn(t['tao'])} hợp đồng tạo đã online"),
-           kpi("POP có hợp đồng", so_vn(t["so_pop"]), f"{pct_vn(t['co_pop'])} hợp đồng có mã POP"), the_port(khu)]
-    phuong = them_can_di(db.bang(df, "phuong", khu, thang, den), _can_di())
-    can = sorted((r for r in phuong if r["can_di"] is not None), key=lambda r: -r["can_di"])[:8]
-    kq = dv.bang(gio_viet_nam().date())
-    giu = [] if khu == "QNM" else dong_giu(phuong, kq)                          # DVKH chỉ có Đà Nẵng
-    moc = " ".join(x for x in (_moc(df, den, thang), _canh_bao_ngoai()) if x)
-    return moc, the, hinh_thang(db.theo_thang(df, khu)), [r for r in phuong if r["diem"] is not None][:8], can, _moc_dvkh(kq), giu
 
 
 def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
@@ -339,16 +307,24 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
 
 
 # ------------------------------------------------------------------ callback
-def cb_tong_quan(tab, khu, thang):
-    if tab != "tq" or not quyen.la_bgd(current_user):
-        raise PreventUpdate
-    return tong_quan(khu or "", thang or "")
+CAP_THEO_TAB = {"px": "phuong", "pop": "pop"}
 
 
-def cb_bang(tab, khu, thang, cap):
-    if tab != "db":
+def cb_bang(tab, khu, thang):
+    """(dòng mốc, cột, dòng, cấp đang xem) của tab Phường / xã hoặc Phân tích POP."""
+    if tab not in CAP_THEO_TAB:
         raise PreventUpdate
-    return bang_dia_ban(khu or "", thang or "", cap or "phuong", quyen.la_bgd(current_user))
+    cap = CAP_THEO_TAB[tab]
+    moc, cot, rows, _ = bang_dia_ban(khu or "", thang or "", cap, quyen.la_bgd(current_user))
+    return moc, cot, rows, cap
+
+
+def cb_chon_so_sanh(tab, khu, thang, cap):
+    """Lựa chọn hai ô địa bàn của tab So sánh khu vực."""
+    if tab != "ss":
+        raise PreventUpdate
+    chon = bang_dia_ban(khu or "", thang or "", cap or "phuong")[3]
+    return chon, chon
 
 
 def cb_so_sanh(a, b, khu, thang, cap):
@@ -376,15 +352,14 @@ def cb_tim(chu):
 
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
-    cb(Output("dtt-tq-moc", "children"), Output("dtt-tq-kpi", "children"), Output("dtt-tq-hinh", "figure"), Output("dtt-tq-tiem", "rowData"), Output("dtt-tq-can", "rowData"),
-       Output("dtt-tq-dvkh", "children"), Output("dtt-tq-giu", "rowData"),
-       Input("dtt-tab", "value"), Input("dtt-tq-khu", "value"), Input("dtt-tq-thang", "value"))(cb_tong_quan)
-    cb(Output("dtt-db-moc", "children"), Output("dtt-db-bang", "columnDefs"), Output("dtt-db-bang", "rowData"), Output("dtt-db-a", "options"),
-       Input("dtt-tab", "value"), Input("dtt-db-khu", "value"), Input("dtt-db-thang", "value"), Input("dtt-db-cap", "value"))(cb_bang)
-    cb(Output("dtt-db-b", "options"), Input("dtt-db-a", "options"))(lambda o: o or [])
-    cb(Output("dtt-db-ss", "children"), Input("dtt-db-a", "value"), Input("dtt-db-b", "value"), State("dtt-db-khu", "value"), State("dtt-db-thang", "value"), State("dtt-db-cap", "value"))(cb_so_sanh)
+    cb(Output("dtt-db-moc", "children"), Output("dtt-db-bang", "columnDefs"), Output("dtt-db-bang", "rowData"), Output("dtt-db-cap", "data"),
+       Input("dtt-tab", "value"), Input("dtt-db-khu", "value"), Input("dtt-db-thang", "value"))(cb_bang)
+    cb(Output("dtt-db-a", "options"), Output("dtt-db-b", "options"), Input("dtt-tab", "value"), Input("dtt-ss-khu", "value"), Input("dtt-ss-thang", "value"),
+       Input("dtt-ss-cap", "value"))(cb_chon_so_sanh)
+    cb(Output("dtt-db-ss", "children"), Input("dtt-db-a", "value"), Input("dtt-db-b", "value"), Input("dtt-ss-khu", "value"), Input("dtt-ss-thang", "value"),
+       Input("dtt-ss-cap", "value"))(cb_so_sanh)
     cb(Output("dtt-db-md", "className"), Output("dtt-db-md-tieu-de", "children"), Output("dtt-db-md-than", "children"),
-       Input("dtt-db-bang", "selectedRows"), State("dtt-db-cap", "value"), prevent_initial_call=True)(cb_chi_tiet)
+       Input("dtt-db-bang", "selectedRows"), State("dtt-db-cap", "data"), prevent_initial_call=True)(cb_chi_tiet)
     cb(Output("dtt-db-md", "className", allow_duplicate=True), Output("dtt-db-bang", "selectedRows", allow_duplicate=True),
        Input("dtt-db-md-dong", "n_clicks"), Input("dtt-db-md-nen", "n_clicks"), prevent_initial_call=True)(cb_dong)
     cb(Output("dtt-db-bang", "dashGridOptions"), Input("dtt-db-tim", "value"), prevent_initial_call=True)(cb_tim)

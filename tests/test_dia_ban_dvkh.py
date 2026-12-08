@@ -77,15 +77,16 @@ def test_so_dich_vu_khach_hang_chi_ban_giam_doc(monkeypatch):
     with app.server.test_request_context():
         _bat()
         login_user(_tk("phong", [_phong(0)]))
-        _, cot, rows, _ = tab_db.cb_bang("db", "DNG", "", "phuong")
+        _, cot, rows, _ = tab_db.cb_bang("px", "DNG", "")
         assert all(c["field"] != "can_giu" for c in cot) and "can_giu" not in rows[0]
         assert "Cần giữ" not in repr(tab_db.cb_chi_tiet([{"khoa": rows[0]["khoa"]}], "phuong"))
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        moc, cot, rows, _ = tab_db.cb_bang("db", "DNG", "", "phuong")
+        moc, cot, rows, _ = tab_db.cb_bang("px", "DNG", "")
         assert any(c["field"] == "can_giu" for c in cot) and rows[0]["can_giu"] == 89 and "rời mạng chốt 21/10/2026" in moc
         assert "Cần giữ khách: 89 / 100" in repr(tab_db.cb_chi_tiet([{"khoa": rows[0]["khoa"]}], "phuong"))
-        ra = tab_db.tong_quan("", "")
-        assert ra[6][0]["nhan"] == "Phường Hải Châu" and tab_db.tong_quan("QNM", "")[6] == []
+        from app.ui.pages import thitruong_tong_quan as tab_tq
+        ra = tab_tq.tong_quan("", "", bgd=True)
+        assert ra[6][0]["nhan"] == "Phường Hải Châu" and tab_tq.tong_quan("QNM", "", bgd=True)[6] == [] and tab_tq.tong_quan("", "")[6] == []
         dong = tab_tv.them_luu_y([{"khu": "Đà Nẵng", "phuong": "Phường Hai Chau", "ly_do": []}, {"khu": "Quảng Nam", "phuong": "Phường Hai Chau", "ly_do": []}], kq)
         assert dong[0]["luu_y"].startswith("Cần giữ khách") and dong[0]["ly_do"] and dong[1]["luu_y"] == ""
