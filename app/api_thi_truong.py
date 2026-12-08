@@ -4,6 +4,7 @@ GET  /thi-truong/s/<mã>      : trang nhẹ cho điện thoại (không phải D
 POST /api/thi-truong/toi     : {ma, may} -> tên, buổi và khu HÔM NAY của chính người đó, số điểm đã ghi.
 POST /api/thi-truong/diem    : {ma, may, diem: [...]} -> kết quả từng điểm. Gửi lại cùng điểm không ghi trùng.
 GET  /thi-truong/nen/z/x/y.png : ảnh nền OpenStreetMap tải hộ, chỉ vùng Đà Nẵng - Quảng Nam (công khai, không có dữ liệu app).
+GET  /thi-truong/ha-tang     : hộp cáp trong khung đang xem. KHÔNG dành cho sale: cần đăng nhập Ban Giám đốc hoặc trưởng phòng.
 Chỉ trả dữ liệu của đúng người cầm link, không có số liệu kinh doanh. Công tắc "mở" tắt thì mọi lệnh đều bị từ chối.
 """
 from __future__ import annotations
@@ -40,6 +41,23 @@ def nen(z: int, x: int, y: int):
     if anh is None:
         return Response(status=404)
     return Response(anh, mimetype="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
+
+@bp.get("/thi-truong/ha-tang")
+def lop_ha_tang():
+    """Hộp cáp trong khung bản đồ đang xem. Cần đăng nhập, CHỈ Ban Giám đốc và trưởng phòng (khi mục đã mở); link của sale không gọi được."""
+    from flask_login import current_user
+
+    from app.thi_truong import ha_tang, quyen
+    if not current_user.is_authenticated or not quyen.duoc_vao(current_user):
+        return jsonify({"ok": False}), 403
+    try:
+        nam, tay, bac, dong = (float(request.args[k]) for k in ("s", "w", "n", "e"))
+    except (KeyError, ValueError):
+        return jsonify({"ok": False}), 400
+    kq = jsonify({"ok": True, **ha_tang.trong_khung(nam, tay, bac, dong)})
+    kq.headers["Cache-Control"] = "no-store"
+    return kq
 
 
 def _xac_thuc():

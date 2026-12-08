@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.thi_truong import dia_ban as db
-from app.thi_truong import nang_luc, nguon_dvkh
+from app.thi_truong import ha_tang, nang_luc, nguon_dvkh
 
 
 def _hoi(sql: str):
@@ -74,9 +74,11 @@ def _port(nay: date) -> dict:
     ten = "Hạ tầng: port theo POP"
     p = nang_luc.doc_port_moi()
     if p.empty:
-        return _dong(ten, "Chưa có", "–", "Tải bảng port theo POP. Lấy tự động từ map.fpt.net chỉ làm khi đơn vị quản lý cho phép.")
+        return _dong(ten, "Chưa có", "–", "Tải file .har xuất từ map.fpt.net, hoặc bảng port theo POP, ở ô nạp bên dưới.")
     den = p.ngay.max().date()
-    return _dong(ten, _dang_dung(den, nay), _ngay(den), f"{_so(len(p))} POP, còn trống {_so(p.trong.sum())} / {_so(p.tong.sum())} port.")
+    nhanh = ", ".join(f"{x['ten']} ({_so(x['so_hop'])} hộp, {x['ngay']:%d/%m})" for x in ha_tang.tom_tat())
+    return _dong(ten, _dang_dung(den, nay), _ngay(den),
+                 f"{_so(len(p))} POP, còn trống {_so(p.trong.sum())} / {_so(p.tong.sum())} port." + (f" Từ map.fpt.net: {nhanh}." if nhanh else ""))
 
 
 def nguon(nay: date) -> list[dict]:

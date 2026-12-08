@@ -1,0 +1,139 @@
+"""Hạ tầng PON (hộp cáp, port) đọc từ file HAR xuất ở map.fpt.net. Ban Giám đốc đã cho phép đưa lên app (CEO xác nhận 08/12/2026); chỉ Ban Giám đốc và trưởng phòng xem.
+
+App KHÔNG gọi map.fpt.net và không dùng tài khoản của ai: người có quyền tự mở hệ thống, xuất HAR rồi nạp. Chỉ đọc đúng phần TRẢ VỀ của danh sách thiết bị theo chi nhánh;
+mọi thứ khác trong file bị bỏ qua và file không được lưu. Mỗi chi nhánh giữ MỘT ảnh chụp mới nhất. Port theo POP (cộng các hộp) được `nang_luc.doc_port_moi` dùng chung với bảng port nạp tay.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+from datetime import date, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
+
+import pandas as pd
+from sqlalchemy import delete, insert, text
+
+from app.bo_nho import ghi, nho
+from app.db import engine, session_scope
+from app.models import AuditLog
+from app.thi_truong import dia_ban as db
+from app.thi_truong import models, nang_luc, o_luoi
+from app.thi_truong.doc_nguon import LoiNguon
+from app.thoi_gian import LECH_GIO_VN
+
+MAY_CHU = "map.fpt.net"
+DUONG = "/PON/LoadObjectPONByBranch"
+HOP_CAP = "3"                       # "type" của hộp cáp; 1 và 2 là thiết bị cấp trên, không phải chỗ cắm khách
+TEN_NHANH = {"12": "Đà Nẵng 1"}     # mã chi nhánh của map.fpt.net đã gặp; mã khác hiện nguyên số
+TOI_DA_VE = 3000                    # quá chừng này hộp trong khung đang xem thì yêu cầu phóng to
+_TOA_DO = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _so(v: int) -> str:
+    return f"{v:,}".replace(",", ".")
+
+
+def ten_nhanh(ma: str) -> str:
+    return TEN_NHANH.get(ma, f"chi nhánh mã {ma}")
+
+
+def _mot_hop(r: dict) -> dict | None:
+    """Một dòng của danh sách thiết bị -> hộp cáp dùng được, hoặc None (không phải hộp, thiếu mã POP, số port hoặc toạ độ sai)."""
+    if str(r.get("type")) != HOP_CAP:
+        return None
+    ten = str(r.get("name") or "").strip().upper()
+    xy = _TOA_DO.findall(str(r.get("latlng") or ""))
+    try:
+        tong, dung, trong = (int(r.get(k) or 0) for k in ("porttotal", "portused", "portfree"))
+        lat, lon = float(xy[0]), float(xy[1])
+    except (ValueError, TypeError, IndexError):
+        return None
+    if not db.ma_pop(ten) or tong <= 0 or dung < 0 or not 0 <= trong <= tong or not o_luoi.trong_khung(lat, lon):
+        return None
+    return {"ten": ten[:40], "pop": db.ma_pop(ten), "tong": tong, "dung": dung, "trong": trong, "lat": lat, "lon": lon}
+
+
+def _danh_sach(entry: dict) -> list:
+    noi_dung = entry["response"]["content"]
+    chu = noi_dung.get("text") or ""
+    if noi_dung.get("encoding") == "base64":
+        chu = base64.b64decode(chu).decode("utf-8-sig")
+    du_lieu = json.loads(chu)
+    if isinstance(du_lieu, str):                       # hệ thống trả JSON bọc trong chuỗi
+        du_lieu = json.loads(du_lieu)
+    return du_lieu["table"]
+
+
+def doc_har(du_lieu: bytes) -> list[dict]:
+    """[{nhanh, ngay (giờ VN lúc lấy), hop: [..], bo: số dòng bỏ}], mỗi chi nhánh một mục (lượt tải mới nhất trong file)."""
+    try:
+        cac_luot = json.loads(du_lieu.decode("utf-8-sig"))["log"]["entries"]
+    except (ValueError, KeyError, TypeError):
+        raise LoiNguon("Không đọc được file. Cần file .har xuất từ tab Network của trình duyệt.") from None
+    theo_nhanh: dict = {}
+    for e in cac_luot:
+        try:
+            u = urlsplit(e["request"]["url"])
+            if u.hostname != MAY_CHU or u.path != DUONG:
+                continue
+            nhanh = parse_qs(u.query)["branchId"][0]
+            luc = datetime.fromisoformat(e["startedDateTime"].replace("Z", "+00:00")).replace(tzinfo=None) + LECH_GIO_VN
+            dong = _danh_sach(e)
+            hop = {h["ten"]: h for h in map(_mot_hop, dong) if h}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if nhanh.isdigit() and len(nhanh) <= 6 and hop:
+            theo_nhanh[nhanh] = {"nhanh": nhanh, "ngay": luc.date(), "hop": list(hop.values()), "bo": len(dong) - len(hop)}
+    if not theo_nhanh:
+        raise LoiNguon("File không có danh sách thiết bị PON theo chi nhánh. Mở map.fpt.net, bật F12 > Network trước, rồi cho hiện hạ tầng của chi nhánh và xuất lại.")
+    return list(theo_nhanh.values())
+
+
+@ghi(nang_luc.NHOM)
+def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
+    """Thay ảnh chụp của đúng những chi nhánh có trong file."""
+    models.dam_bao_bang()
+    cac = doc_har(du_lieu)
+    if any(c["ngay"] > now.date() + timedelta(days=1) for c in cac):
+        raise LoiNguon("Ngày trong file nằm ở tương lai, kiểm tra lại giờ của máy đã xuất file.")
+    T, cau = models.TtHaTang, []
+    with session_scope() as s:
+        for c in cac:
+            s.execute(delete(T).where(T.nhanh == c["nhanh"]))
+            nang_luc._bo_lan_nap_rong(s, "ha_tang", T)
+            nap = models.TtNguonNap(loai="ha_tang", ten_file=f"{ten_file} ({ten_nhanh(c['nhanh'])})"[:200], nap_luc=now, nap_boi=nguoi, so_dong=len(c["hop"]),
+                                    so_khop=len(c["hop"]), tu=c["ngay"], den=c["ngay"])
+            s.add(nap)
+            s.flush()
+            s.execute(insert(T), [{"nap_id": nap.id, "nhanh": c["nhanh"], "ngay": c["ngay"], **h} for h in c["hop"]])
+            so, trong, tong = len(c["hop"]), sum(h["trong"] for h in c["hop"]), sum(h["tong"] for h in c["hop"])
+            s.add(AuditLog(username=nguoi, action="di_thi_truong_nap", detail=f"{ten_file}: hạ tầng {ten_nhanh(c['nhanh'])}, {so} hộp ngày {c['ngay']}"))
+            cau.append(f"{ten_nhanh(c['nhanh'])}: {_so(so)} hộp cáp, còn trống {_so(trong)} / {_so(tong)} port, chụp ngày {c['ngay']:%d/%m/%Y}")
+    return "Hạ tầng từ map.fpt.net. " + "; ".join(cau) + "."
+
+
+@nho(nang_luc.NHOM, 300)
+def doc_hop() -> pd.DataFrame:
+    models.dam_bao_bang()
+    return pd.read_sql_query(text("SELECT nhanh, ngay, ten, tong, trong, lat, lon FROM tt_ha_tang"), engine, parse_dates=["ngay"])
+
+
+def tom_tat() -> list[dict]:
+    """[{ten, so_hop, ngay}] của từng chi nhánh đã nạp."""
+    df = doc_hop()
+    return [{"ten": ten_nhanh(str(k)), "so_hop": len(g), "ngay": g.ngay.max().date()} for k, g in df.groupby("nhanh")] if len(df) else []
+
+
+def trong_khung(nam: float, tay: float, bac: float, dong: float) -> dict:
+    """Hộp cáp trong khung bản đồ đang xem: {hop: [[lat, lon, trống, tổng, mức, tên]], nhieu: bool, den: ngày số cũ nhất đang hiện}. Mức theo cùng ngưỡng port của POP."""
+    df = doc_hop()
+    if df.empty:
+        return {"hop": [], "nhieu": False, "den": None}
+    x = df[df.lat.between(nam, bac) & df.lon.between(tay, dong)]
+    den: date = (x if len(x) else df).ngay.min().date()
+    if len(x) > TOI_DA_VE:
+        return {"hop": [], "nhieu": True, "den": f"{den:%d/%m/%Y}"}
+    c = nang_luc.cai()
+    hop = [[round(r.lat, 6), round(r.lon, 6), int(r.trong), int(r.tong), nang_luc.xet_port(r.tong, r.trong, c)["muc"], r.ten] for r in x.itertuples()]
+    return {"hop": hop, "nhieu": False, "den": f"{den:%d/%m/%Y}"}

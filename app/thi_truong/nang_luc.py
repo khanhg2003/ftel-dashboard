@@ -123,7 +123,7 @@ def go_lan_nap(nap_id: int, nguoi: str) -> str:
         nap = s.get(models.TtNguonNap, int(nap_id))
         if nap is None:
             return "Không còn lần nạp này."
-        T = models.TtPort if nap.loai == "port" else models.TtKtViec
+        T = {"port": models.TtPort, "ha_tang": models.TtHaTang}.get(nap.loai, models.TtKtViec)
         s.execute(delete(T).where(T.nap_id == nap.id))
         s.add(AuditLog(username=nguoi, action="di_thi_truong_go", detail=f"{nap.ten_file} ({nap.loai})"))
         s.delete(nap)
@@ -139,10 +139,12 @@ def doc_viec() -> pd.DataFrame:
 
 @nho(NHOM, 300)
 def doc_port_moi() -> pd.DataFrame:
-    """Port ở lần chốt mới nhất của từng POP."""
+    """Port ở lần chốt mới nhất của từng POP, từ bảng port nạp tay và hộp cáp map.fpt.net (`ha_tang`). Cùng ngày thì lấy số hộp cáp."""
     models.dam_bao_bang()
-    df = pd.read_sql_query(text("SELECT pop, ngay, tong, dung, trong FROM tt_port ORDER BY ngay"), engine, parse_dates=["ngay"])
-    return df.drop_duplicates("pop", keep="last").reset_index(drop=True)
+    sql = """SELECT pop, ngay, tong, dung, trong, 0 AS thu_tu FROM tt_port
+             UNION ALL SELECT pop, MAX(ngay), SUM(tong), SUM(dung), SUM(trong), 1 FROM tt_ha_tang GROUP BY pop ORDER BY 2, 6"""
+    df = pd.read_sql_query(text(sql), engine, parse_dates=["ngay"])
+    return df.drop_duplicates("pop", keep="last").drop(columns="thu_tu").reset_index(drop=True)
 
 
 @nho(NHOM, 60)

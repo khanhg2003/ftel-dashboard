@@ -2307,3 +2307,10 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-ss td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
 .dtt-ly h4 { margin: 12px 0 4px; font-size: 14px; }
 .dtt-ly ul { margin: 4px 0 8px 18px; font-size: 14px; line-height: 1.6; }
+
+/* Đi thị trường: ô bật lớp hộp cáp trên bản đồ */
+.dtt-ha-tang { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.6; }
+.dtt-ha-tang label { font-weight: 600; cursor: pointer; }
+.dtt-ha-tang i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 6px; }
+.dtt-ha-tang i:first-child { margin-left: 0; }
+.dtt-m-con { background: #04843F; }

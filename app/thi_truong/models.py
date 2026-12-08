@@ -133,6 +133,22 @@ class TtPort(Base):
     trong: Mapped[int] = mapped_column(Integer)
 
 
+class TtHaTang(Base):
+    """Hộp cáp PON đọc từ map.fpt.net (xem `ha_tang.py`): ảnh chụp mới nhất của từng chi nhánh."""
+    __tablename__ = "tt_ha_tang"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nap_id: Mapped[int] = mapped_column(Integer, index=True)
+    nhanh: Mapped[str] = mapped_column(String(10), index=True)
+    ngay: Mapped[date] = mapped_column(Date)
+    ten: Mapped[str] = mapped_column(String(40))
+    pop: Mapped[str] = mapped_column(String(10), index=True)
+    tong: Mapped[int] = mapped_column(Integer)
+    dung: Mapped[int] = mapped_column(Integer)
+    trong: Mapped[int] = mapped_column(Integer)
+    lat: Mapped[float] = mapped_column(Float)
+    lon: Mapped[float] = mapped_column(Float)
+
+
 class TtQuyet(Base):
     """Quyết định của Ban Giám đốc cho một đề xuất trong tuần (giai đoạn 4), kèm ảnh chụp số lúc quyết để đo lại sau."""
     __tablename__ = "tt_quyet"
@@ -156,6 +172,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtQuyet):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

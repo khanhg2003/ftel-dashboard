@@ -9,7 +9,7 @@ from dash import Input, Output, State, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
-from app.thi_truong import doc_nguon, nang_luc, nguon, quyen
+from app.thi_truong import doc_nguon, ha_tang, nang_luc, nguon, quyen
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, field
 from app.ui.icons import icon
@@ -24,8 +24,8 @@ COT_NAP = [{"field": "luc", "headerName": "Nạp lúc", "width": 140}, {"field":
            {"field": "so_khop", "headerName": "Ghép được địa bàn", "type": "numericColumn", "width": 160, "valueFormatter": SO}, {"field": "nap_boi", "headerName": "Người nạp", "width": 120}]
 
 
-def _nut_tai(id_: str, chu: str, nhieu: bool) -> dcc.Upload:
-    return dcc.Upload(id=id_, multiple=nhieu, accept=".xlsx,.csv", children=html.Button([icon("upload", 15), html.Span(chu)], className="btn", type="button"))
+def _nut_tai(id_: str, chu: str, nhieu: bool, loai_file: str = ".xlsx,.csv") -> dcc.Upload:
+    return dcc.Upload(id=id_, multiple=nhieu, accept=loai_file, children=html.Button([icon("upload", 15), html.Span(chu)], className="btn", type="button"))
 
 
 def vung() -> html.Div:
@@ -40,8 +40,11 @@ def vung() -> html.Div:
                   html.Div("Báo cáo xuất từ hệ thống: tồn triển khai, triển khai đúng hẹn, checklist lặp, checklist sau triển khai. "
                            "App không đọc tên, số điện thoại hay ghi chú của khách.", className="desc")], title="Nạp báo cáo Kỹ thuật"),
             card([html.Div([field("Ngày chốt (khi file không có cột ngày)", dcc.DatePickerSingle(id="dtt-nd-ngay", date=nay.isoformat(), display_format="DD/MM/YYYY", first_day_of_week=1)),
-                            _nut_tai("dtt-nd-port", "Chọn bảng port", False), html.Button("Tải file mẫu", id="dtt-nd-mau", n_clicks=0, className="btn")], className="dtt-hang"),
-                  html.Div("Mỗi dòng một POP hoặc tập điểm: tổng port, port đã dùng, port trống.", className="desc"), dcc.Download(id="dtt-nd-tai")], title="Nạp port hạ tầng"),
+                            _nut_tai("dtt-nd-port", "Chọn file .har hoặc bảng port", False, ".har,.xlsx,.csv"),
+                            html.Button("Tải file mẫu", id="dtt-nd-mau", n_clicks=0, className="btn")], className="dtt-hang"),
+                  html.Div("File .har xuất từ map.fpt.net (bản sanitized): app chỉ lấy hộp cáp, số port và vị trí, không lưu file. Mỗi chi nhánh giữ bản mới nhất. "
+                           "Bảng port nạp tay: mỗi dòng một POP hoặc tập điểm với tổng port, đã dùng, còn trống.", className="desc"),
+                  dcc.Download(id="dtt-nd-tai")], title="Nạp port hạ tầng"),
         ], className="dtt-doi"),
         dcc.Loading(html.Div(id="dtt-nd-tb"), type="dot"),
         card([bang("dtt-nd-ls", COT_NAP, cao=300, tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),
@@ -72,13 +75,15 @@ def nap_ky_thuat(noi_dung: list, ten: list) -> list:
 def nap_port(noi_dung: str, ten: str, ngay: str):
     try:
         nay = gio_viet_nam()
+        if str(ten).lower().endswith(".har"):
+            return alert(ha_tang.luu(_giai_ma(noi_dung), ten, current_user.username, nay), "ok")
         return alert(nang_luc.luu_port(_giai_ma(noi_dung), ten, date.fromisoformat((ngay or nay.date().isoformat())[:10]), current_user.username, nay), "ok")
     except doc_nguon.LoiNguon as e:
         return alert(f"{ten}: {e}", "bad")
 
 
 def lich_su() -> list[dict]:
-    ten = {**doc_nguon.TEN_LOAI, "port": "Port hạ tầng"}
+    ten = {**doc_nguon.TEN_LOAI, "port": "Port hạ tầng", "ha_tang": "Hạ tầng map.fpt.net"}
     ra = []
     for r in nang_luc.lich_su_nap():
         tu, den = (f"{date.fromisoformat(str(r[k])[:10]):%d/%m/%Y}" for k in ("tu", "den"))
