@@ -916,6 +916,18 @@ def test_giong_noi_bo_qua_o_tu_dem_hom_nay_van_ghi_o_khac(monkeypatch, hai_nguoi
         _don_hom_nay(a, b)
 
 
+def _lui_gio_ca(ma):
+    """Đồng hồ Windows nhảy từng nấc ~15 ms nên ghi ca rồi ghi Nhập tồn liền nhau có thể TRÙNG giờ, khi đó app không kéo ca (đúng thiết kế).
+    Lùi giờ các ca để "Nhập tồn được sửa SAU ca" là chắc chắn, như người dùng thật thao tác cách nhau vài giây."""
+    from sqlalchemy import select
+
+    from app.db import session_scope
+    from app.models import OnlineCa
+    with session_scope() as s:
+        for r in s.execute(select(OnlineCa).where(OnlineCa.ma_hd == ma)).scalars():
+            r.cap_nhat_luc -= timedelta(seconds=30)
+
+
 def test_doi_moc_hen_o_nhap_ton_keo_ca_ve_ngay_moi_vao_chua_hen_gio(hai_nguoi, ma_ton, hen_that):
     """Chủ app 13/10/2026: Nhập tồn đang hẹn 15/10, sale sửa thành 13/10 thì Theo dõi Online ngày 13/10 phải hiện HĐ đó để xếp khung giờ."""
     from app import nhap_ton as nt
@@ -930,6 +942,7 @@ def test_doi_moc_hen_o_nhap_ton_keo_ca_ve_ngay_moi_vao_chua_hen_gio(hai_nguoi, m
         oc.them(ma, a, "10-12", PHONG, AI, xa, ghi_chu="khách rảnh chiều")
         assert ot._moc([ma])[ma]["ngay"] == xa
         m0 = oc.moc(PHONG, hn)
+        _lui_gio_ca(ma)
         nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hn.isoformat()}, PHONG, AI, ghi_ten=AI)         # sale sửa mốc ở Nhập tồn
         assert oc.moc(PHONG, hn) != m0                                                           # trang đang mở nạp lại được
         assert [x["ma"] for v in ot.hen_cho_ngay(PHONG, hn).values() for x in v] == [ma]                  # chưa có ca hôm nay: hộp nhắc vẫn hiện
@@ -959,6 +972,7 @@ def test_nhap_ton_hen_hom_nay_ma_ca_da_doi_di_thi_tu_keo_ve_khi_nap_va_nhac_khi_
     try:
         i = oc.them(ma_ton[0], a, "10-12", PHONG, AI, hn)
         oc.doi_ngay(i, PHONG, AI, hn + timedelta(days=1))                                       # dời sang mai: phiếu hôm nay thành doi_mai
+        _lui_gio_ca(ma_ton[0])
         nt.luu(ma_ton[0], {"loai_moc": "hen", "ngay_moc": hn.isoformat()}, PHONG, AI, ghi_ten=AI)   # ai đó sửa mốc về hôm nay ở Nhập tồn (không qua trang)
         assert oc.ds_ca(PHONG, hn) == []
         oc.du_lieu(PHONG, hn)                                                                   # mở / nạp mục Theo dõi Online
