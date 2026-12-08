@@ -128,7 +128,7 @@ def test_tab_phan_tich_truong_phong_xem_so_ban_hang_con_tu_van_nguon_chi_ban_gia
         assert [k for k, _ in thitruong._tab(True)] == ["tq", "px", "pop", "ss", "dt", "tv", "dk", "td", "nk", "link", "nd", "cd"]
         from app.ui.pages import thitruong_theo_doi as td
         hien = lambda tab: {v for (v, _), s in zip(td.VUNG_THEO_TAB, td.cb_tab(tab)) if s == {}}          # noqa: E731
-        assert hien("tv") == {"dx", "tv"} and hien("px") == hien("pop") == {"db"} and hien("dk") == {"dk", "ds"} and hien("tq") == {"tq"}
+        assert hien("tv") == {"ai", "dx", "tv"} and hien("px") == hien("pop") == {"db"} and hien("dk") == {"dk", "ds"} and hien("tq") == {"tq"}
         assert tab_db.cb_bang("pop", "DNG", "")[3] == "pop" and tab_db.cb_bang("px", "DNG", "")[3] == "phuong"
         a, b = tab_db.cb_chon_so_sanh("ss", "DNG", "", "pop")
         assert a == b and a and "A hơn B" in repr(tab_db.cb_so_sanh(a[0]["value"], a[1]["value"], "DNG", "", "pop"))

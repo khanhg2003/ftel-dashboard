@@ -47,7 +47,7 @@ def vung() -> html.Div:
         html.Div(id="dtt-tv-tb"),
         chu_giai("Cách gợi ý", [("Mỗi ngày", "Mỗi phòng bán hàng một POP chính và một POP dự phòng, không hai phòng chung POP. POP vừa gợi ý 1 đến 4 ngày trước bị hạ ưu tiên."),
                                 ("Điểm phù hợp", "Lịch sử phòng bán ở đó, nhu cầu của POP trong 28 ngày, 7 ngày gần nhất so 7 ngày trước, tỷ lệ online, và phường ít được đi."),
-                                ("Năng lực", "Nạp file Kỹ thuật và port ở tab Nguồn dữ liệu. Port còn ít bị trừ điểm. Rời mạng, khiếu nại xem ở cột Lưu ý và khối Đề xuất tuần phía trên.")])],
+                                ("Năng lực", "Nạp file Kỹ thuật và port ở tab Nguồn dữ liệu. Port còn ít bị trừ điểm. Rời mạng, khiếu nại xem ở cột Lưu ý và khối Đề xuất theo luật cố định phía trên.")])],
         title="Tư vấn triển khai thị trường", desc="Gợi ý cho Ban Giám đốc, tính bằng công thức cố định. Gợi ý không chắc chắn bán được.")], id="dtt-vung-tv", style=an)
 
 

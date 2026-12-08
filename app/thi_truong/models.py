@@ -195,6 +195,32 @@ class TtNhatKy(Base):
     sua_luc: Mapped[datetime] = mapped_column(DateTime)
 
 
+class TtDoiAi(Base):
+    """Một lượt làm việc của Đội AI thị trường (`doi_ai.py`). `trang_thai`: chay | xong | loi. `tac_nhan` và `ket_qua` là JSON."""
+    __tablename__ = "tt_doi_ai"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tuan: Mapped[date] = mapped_column(Date, index=True)                 # thứ Hai của tuần được lập kế hoạch
+    bat_dau: Mapped[datetime] = mapped_column(DateTime, index=True)
+    cap_nhat: Mapped[datetime] = mapped_column(DateTime)                 # lần ghi gần nhất, để biết lượt chạy bị ngắt
+    trang_thai: Mapped[str] = mapped_column(String(8))
+    nguoi: Mapped[str] = mapped_column(String(60))
+    nguon: Mapped[str] = mapped_column(String(8), default="")            # ai | luat (ai lập phương án)
+    chi_phi_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    tac_nhan: Mapped[str] = mapped_column(Text, default="{}")
+    ket_qua: Mapped[str] = mapped_column(Text, default="{}")
+
+
+class TtDoiAiNk(Base):
+    """Nhật ký làm việc của đội AI: mỗi dòng một việc đã làm THẬT."""
+    __tablename__ = "tt_doi_ai_nk"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    lan_id: Mapped[int] = mapped_column(Integer, index=True)
+    luc: Mapped[datetime] = mapped_column(DateTime)
+    tac_nhan: Mapped[int] = mapped_column(Integer)                       # 1..5
+    muc: Mapped[str] = mapped_column(String(8), default="")              # "" | canh (trả lại, cảnh báo) | loi
+    noi_dung: Mapped[str] = mapped_column(String(500))
+
+
 _da_tao = False
 
 
@@ -202,6 +228,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

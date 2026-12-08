@@ -1,0 +1,189 @@
+"""Tác nhân 1 "Thu số liệu" của Đội AI thị trường, kèm các công cụ để tác nhân "Lập phương án" tự tra.
+
+Gom MỘT lần mọi số đã có (bán, rời mạng, năng lực, port, lịch đi, đăng ký, nhật ký, quyết định cũ) thành hồ sơ từng phường và từng phòng, bằng đúng hàm của các tab khác
+(không tính lại công thức). Hồ sơ chỉ có số đếm và lựa chọn có sẵn: KHÔNG có tên khách, tên sale hay chữ gõ tự do của nhật ký, vì hồ sơ được gửi cho AI.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+
+from app.phan_tich import ten_xa
+from app.thi_truong import buoi, de_xuat, nang_luc, nhat_ky, quyen
+from app.thi_truong import dia_ban as db
+from app.thi_truong import diem_phuong as dp
+from app.thi_truong import nguon_dvkh as dv
+from app.thi_truong import nhat_ky_mau as mau
+from app.thi_truong import nhat_ky_tong_hop as th
+
+NHAT_KY_NGAY = 90
+SO_PHONG_MOI_PHUONG = 4
+SAP = {"tiem_nang": ("Tiềm năng cao nhất", lambda x: -(x["tiem_nang"] or -1)),
+       "ban_giam": ("Chi nhánh bán giảm nhiều nhất", lambda x: (x["cn_ban_30_ngay"] or 0) - (x["cn_ban_30_truoc"] or 0)),
+       "lau_chua_di": ("Lâu chưa ai đi", lambda x: -(x["so_ngay_chua_di"] if x["so_ngay_chua_di"] is not None else 9999)),
+       "noi_khac_ban_vao": ("Nơi khác bán vào nhiều", lambda x: -(x["noi_khac_ban_vao_pct"] or 0)),
+       "roi_mang": ("Rời mạng cao", lambda x: -((x["dvkh"] or {}).get("roi_pct") or 0))}
+
+
+def ngay_ke_hoach(nay: date) -> list[date]:
+    """Bảy ngày của tuần được lập kế hoạch: thứ Hai thì lập cho tuần này, ngày khác lập cho tuần sau."""
+    dau = nay if nay.weekday() == 0 else nay + timedelta(days=7 - nay.weekday())
+    return [dau + timedelta(days=i) for i in range(7)]
+
+
+def _lam_tron(v, n: int = 1):
+    return None if v is None else round(float(v), n)
+
+
+def _nhat_ky_phuong(ds: list[dict]) -> dict | None:
+    """Cộng nhật ký của một phường: thị phần theo hộ đã hỏi, lựa chọn hay gặp, cách làm hiệu quả."""
+    if not ds:
+        return None
+    t = th.tong(ds)
+    n = t["da_hoi"]
+    ra = {"so_nhat_ky": t["so_nhat_ky"], "ho_da_hoi": n, "ho_gap": t["ho_gap"], "ky_nong": t["ky_nong"],
+          "thi_phan_pct": {mau.NHA_MANG[k]: round(v * 100 / n) for k, v in t["thi_phan"].items()} if n else {}, "it_mau": n < th.MAU_IT}
+    for khoa in ("than_phien", "tu_choi", "chon_fpt", "dan_cu", "gio_de_gap", "doi_thu_lam", "co_hoi", "vuong"):
+        ra[khoa] = [f"{chu} ({so})" for chu, so in th.dem_chon(ds, khoa)[:3]]
+    ra["cach_lam"] = [{"cach": r["cach"], "so_buoi": r["so"], "ky_tren_100_ho_gap": r["ky_100"], "data_tren_100_ho_gap": r["data_100"]} for r in th.theo_cach_lam(ds)[:3]]
+    return ra
+
+
+def _ho_so(kd: dict, can: dict | None, dvkh: dict | None, nl: dict | None) -> dict:
+    d = dv.cua_phuong(dvkh, kd["ten"]) if kd["khu"] == "DNG" else None
+    port = (nl or {}).get("port")
+    return {"ma": f"{kd['khu']}|{kd['ten']}", "phuong": kd["nhan"], "khu": kd["khu_ten"],
+            "tiem_nang": kd["diem"], "hd_6_thang": kd["tao"], "da_online_6_thang": kd["online_lua"], "ty_le_online_pct": kd["ty_le"], "doi_online_2_thang_pct": kd["da_tang"],
+            "diem_can_di": (can or {}).get("diem"), "cn_ban_30_ngay": (can or {}).get("minh_moi"), "cn_ban_30_truoc": (can or {}).get("minh_truoc"),
+            "noi_khac_ban_vao_pct": (can or {}).get("ty_le_ngoai"), "so_ngay_chua_di": (can or {}).get("so_ngay"), "phong_di_gan_nhat": (can or {}).get("phong_cuoi") or [],
+            "dvkh": None if d is None or d.get("diem") is None else {"diem_can_giu": d["diem"], "can_giu": d["can_giu"], "roi_mang_pct": _lam_tron(d["roi_pct"], 2),
+                                                                     "khieu_nai_tren_1000": _lam_tron(d["kn_1000"], 2), "so_khach": d["kh"]},
+            "port": None if not port else {"trong": port["trong"], "tong": port["tong"], "trong_pct": round(port["ty"])},
+            "nang_luc": (nl or {}).get("nhan") or "Chưa có số Kỹ thuật và port", "tt_nang_luc": (nl or {}).get("tt") or "chua_du",
+            "phong_ban_90_ngay": [], "da_dang_ky": [], "nhat_ky": None, "bgd_da_quyet": []}
+
+
+def _ban_theo_phong(df, den: date, ho_so: dict) -> dict:
+    """Điền phòng bán nhiều ở mỗi phường (90 ngày) và trả {phòng: {phường: số hợp đồng}}."""
+    import pandas as pd
+    d = df[(df.ngay_tao > pd.Timestamp(den - timedelta(days=90))) & (df.phuong != "")]
+    dem = d.groupby(["khu", "phuong", "phong"]).size()
+    phong = set(quyen.phong_ap_dung())
+    theo: dict[str, dict] = {p: {} for p in phong}
+    for (khu, phuong, p), n in dem.sort_values(ascending=False).items():
+        ma = f"{khu}|{phuong}"
+        if p in phong and ma in ho_so:
+            theo[p][ma] = int(n)
+            if len(ho_so[ma]["phong_ban_90_ngay"]) < SO_PHONG_MOI_PHUONG:
+                ho_so[ma]["phong_ban_90_ngay"].append({"phong": p, "so_hd": int(n)})
+    return theo
+
+
+def _khoa_ten(ho_so: dict) -> dict:
+    """{khoá bỏ dấu của tên phường: mã hồ sơ} để ghép đăng ký, nhật ký (ghi tên theo danh mục) vào hồ sơ."""
+    return {dv.khoa(x["phuong"]): ma for ma, x in ho_so.items()}
+
+
+def _gan_lich_va_nhat_ky(ho_so: dict, phong: dict, ngay: list[date], now: datetime) -> None:
+    theo_ten = _khoa_ten(ho_so)
+    ma_cua = lambda ten: theo_ten.get(dv.khoa(db.ten_dep(ten_xa(ten or ""))))                    # noqa: E731
+    for b in buoi.ds_buoi(now.date(), ngay[-1], now):
+        for k in b["khu"]:
+            if k["hieu_luc"] in ("tu_choi", "tu_nha"):
+                continue
+            ma = ma_cua(k.get("phuong"))
+            if ma:
+                ho_so[ma]["da_dang_ky"].append(f"{b['phong']} ngày {b['ngay']:%d/%m}")
+            if b["phong"] in phong:
+                phong[b["phong"]]["da_dang_ky"].append(f"{b['ngay']:%d/%m}")
+    nk: dict[str, list] = {}
+    for x in nhat_ky.ds(now.date() - timedelta(days=NHAT_KY_NGAY)):
+        ma = ma_cua(x["phuong"])
+        if ma:
+            nk.setdefault(ma, []).append(x)
+        if x["phong_code"] in phong:
+            phong[x["phong_code"]]["so_nhat_ky_90_ngay"] += 1
+    for ma, ds in nk.items():
+        ho_so[ma]["nhat_ky"] = _nhat_ky_phuong(ds)
+    for q in de_xuat.ds_quyet():
+        ma = f"{q['khu']}|{q['phuong']}"
+        if ma in ho_so and len(ho_so[ma]["bgd_da_quyet"]) < 3:
+            ho_so[ma]["bgd_da_quyet"].append(f"Tuần {q['tuan']:%d/%m}: {de_xuat.QUYET.get(q['quyet'], q['quyet'])} ({de_xuat.LOAI.get(q['loai'], (q['loai'],))[0]})")
+
+
+def thu(now: datetime) -> dict | None:
+    """Toàn bộ số liệu cho một lượt chạy; None khi chưa có hợp đồng nào.
+
+    {"den", "ngay": [date], "phuong": {mã: hồ sơ}, "phong": {mã phòng: tóm tắt}, "moc": [câu ghi ngày số], "thieu": [nguồn còn thiếu / cũ]}
+    """
+    den = db.ngay_cuoi(now.date())
+    if den is None:
+        return None
+    df, dvkh = db.doc(den), dv.bang(now.date())
+    nl = nang_luc.bang(den, now.date(), "phuong")
+    can = {x["phuong"]: x for x in (dp.bang_diem(now) or {}).get("phuong", [])}
+    ho_so = {}
+    for kd in db.bang(df, "phuong", "", "", den):
+        x = _ho_so(kd, can.get(kd["ten"]) if kd["khu"] == "DNG" else None, dvkh, nang_luc.cua(nl, "phuong", kd["ten"]))
+        ho_so[x["ma"]] = x
+    ban = _ban_theo_phong(df, den, ho_so)
+    ten = db.ten_phong()
+    phong = {p: {"phong": p, "ten": ten.get(p, p), "hd_90_ngay": sum(ban[p].values()),
+                 "phuong_ban_nhieu": [{"ma": ma, "phuong": ho_so[ma]["phuong"], "so_hd": n} for ma, n in sorted(ban[p].items(), key=lambda kv: -kv[1])[:5]],
+                 "da_dang_ky": [], "so_nhat_ky_90_ngay": 0} for p in sorted(ban) if ban[p]}
+    ngay = ngay_ke_hoach(now.date())
+    _gan_lich_va_nhat_ky(ho_so, phong, ngay, now)
+    thieu = []
+    if dvkh is None:
+        thieu.append("Chưa có số Dịch vụ khách hàng.")
+    elif dvkh["cu"]:
+        thieu.append(f"Số Dịch vụ khách hàng đã cũ {dvkh['tuoi']} ngày.")
+    if nl is None:
+        thieu.append("Chưa có số Kỹ thuật và port.")
+    elif nl["kt_cu"] or nl["port_cu"]:
+        thieu.append("Số Kỹ thuật hoặc port đã cũ.")
+    co_port = sum(1 for x in ho_so.values() if x["port"])
+    if co_port < len(ho_so):
+        thieu.append(f"Chỉ {co_port} / {len(ho_so)} phường có số port.")
+    so_nk = sum((x["nhat_ky"] or {}).get("so_nhat_ky", 0) for x in ho_so.values())
+    thieu.append(f"Nhật ký thị trường {NHAT_KY_NGAY} ngày: {so_nk} bản.")
+    moc = [f"Hợp đồng tới {den:%d/%m/%Y}.", dv.chu_moc(dvkh) if dvkh else "Chưa có số Dịch vụ khách hàng.", nang_luc.chu_moc(nl)]
+    return {"den": den, "ngay": ngay, "phuong": ho_so, "phong": phong, "moc": moc, "thieu": thieu}
+
+
+# ------------------------------------------------------------------ công cụ của tác nhân Lập phương án
+def _cc(ten: str, mo_ta: str, thuoc_tinh: dict, bat_buoc: list[str]) -> dict:
+    return {"type": "function", "function": {"name": ten, "description": mo_ta,
+                                             "parameters": {"type": "object", "properties": thuoc_tinh, "required": bat_buoc, "additionalProperties": False}}}
+
+
+CONG_CU = [
+    _cc("danh_sach_phuong", "Danh sách phường / xã xếp theo một góc nhìn, kèm vài số chính. Dùng để chọn phường đáng xem kỹ.",
+        {"sap_theo": {"type": "string", "enum": list(SAP)}, "khu": {"type": "string", "enum": ["", "Đà Nẵng", "Quảng Nam"]}, "so": {"type": "integer", "minimum": 5, "maximum": 20}},
+        ["sap_theo"]),
+    _cc("ho_so_phuong", "Hồ sơ đầy đủ của tối đa 5 phường: bán, rời mạng, port, lịch đi, đăng ký, nhật ký (đối thủ, khách), phòng bán nhiều, quyết định cũ.",
+        {"ma": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 5}}, ["ma"]),
+    _cc("thong_tin_phong", "Các phòng bán hàng: hợp đồng 90 ngày, phường bán nhiều, buổi đã đăng ký, số nhật ký đã ghi.", {}, []),
+]
+
+
+def dong_ngan(x: dict) -> dict:
+    return {"ma": x["ma"], "phuong": x["phuong"], "tiem_nang": x["tiem_nang"], "cn_ban_30_ngay": x["cn_ban_30_ngay"], "cn_ban_30_truoc": x["cn_ban_30_truoc"],
+            "so_ngay_chua_di": x["so_ngay_chua_di"], "noi_khac_ban_vao_pct": x["noi_khac_ban_vao_pct"], "roi_mang_pct": (x["dvkh"] or {}).get("roi_mang_pct"),
+            "port_trong_pct": (x["port"] or {}).get("trong_pct"), "nang_luc": x["nang_luc"], "so_nhat_ky": (x["nhat_ky"] or {}).get("so_nhat_ky", 0)}
+
+
+def chay_cong_cu(kho: dict, ten: str, tham_so: dict) -> tuple[object, str]:
+    """(kết quả cho AI, câu ghi vào nhật ký làm việc)."""
+    if ten == "danh_sach_phuong":
+        sap = tham_so.get("sap_theo") if tham_so.get("sap_theo") in SAP else "tiem_nang"
+        khu, so = tham_so.get("khu") or "", min(20, max(5, int(tham_so.get("so") or 12)))
+        ds = sorted((x for x in kho["phuong"].values() if not khu or x["khu"] == khu), key=lambda x: (SAP[sap][1](x), x["phuong"]))[:so]
+        return [dong_ngan(x) for x in ds], f"Tra danh sách {len(ds)} phường theo “{SAP[sap][0].lower()}”{' ở ' + khu if khu else ''}."
+    if ten == "ho_so_phuong":
+        ds = [kho["phuong"][m] for m in (tham_so.get("ma") or [])[:5] if m in kho["phuong"]]
+        if not ds:
+            return "Không có phường nào khớp mã. Lấy mã ở công cụ danh_sach_phuong.", "Tra hồ sơ phường: mã không khớp."
+        return ds, "Xem hồ sơ " + ", ".join(x["phuong"] for x in ds) + "."
+    if ten == "thong_tin_phong":
+        return list(kho["phong"].values()), f"Xem tình hình {len(kho['phong'])} phòng bán hàng."
+    return "Không có công cụ này.", f"Gọi công cụ lạ: {ten}."

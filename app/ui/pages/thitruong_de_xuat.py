@@ -1,4 +1,4 @@
-"""Khối "Đề xuất tuần" ở đầu tab "Tư vấn triển khai" của trang "Đi thị trường", chỉ Ban Giám đốc: đề xuất ghép từ Kinh doanh, Dịch vụ khách hàng, Kỹ thuật và port, quyết "Đồng ý / Không làm",
+"""Khối "Đề xuất theo luật cố định" ở tab "Đội AI thị trường" (dưới màn hình đội AI, trên Tư vấn triển khai) của trang "Đi thị trường", chỉ Ban Giám đốc: đề xuất ghép từ Kinh doanh, Dịch vụ khách hàng, Kỹ thuật và port, quyết "Đồng ý / Không làm",
 rồi xem hiệu quả. Cách chọn và cách đo ở `app/thi_truong/de_xuat.py`."""
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def vung() -> html.Div:
                        id="dtt-dx-nut", style=an),
               html.Div(id="dtt-dx-tb"),
               _chu_giai()],
-             title="Đề xuất tuần", desc="Máy xếp từ số của các khối, Ban Giám đốc quyết. Chỗ thiếu số được ghi rõ ở cột Độ tin cậy."),
+             title="Đề xuất theo luật cố định", desc="Không dùng AI. Máy xếp từ số của các khối, Ban Giám đốc quyết. Chỗ thiếu số được ghi rõ ở cột Độ tin cậy."),
         card([html.Div("Chưa có quyết định nào.", id="dtt-dx-hq-trong", className="desc"),
               html.Div(bang("dtt-dx-hq", COT_HQ, cao=320, lop=f"{LOP} luoi-ke"), id="dtt-dx-hq-khung", style=an)], title="Đã quyết và hiệu quả"),
     ], id="dtt-vung-dx", style=an)
