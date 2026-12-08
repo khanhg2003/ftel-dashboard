@@ -98,6 +98,7 @@ def test_duong_hop_cap_chi_ban_giam_doc_va_truong_phong_khi_da_mo(may, monkeypat
     r = may.get(duong)
     assert r.status_code == 200 and r.get_json()["hop"][0][5] == "DNGP001.0001/HW" and r.headers["Cache-Control"] == "no-store"
     assert may.get("/thi-truong/ha-tang?s=a").status_code == 400
+    assert may.get(duong + "&z=abc").status_code == 400 and "cum" in may.get(duong + "&z=12").get_json()
     _bat()
     tai_khoan["u"] = _tk("phong", [p])
     assert may.get(duong).status_code == 200
@@ -116,3 +117,20 @@ def test_nap_file_har_qua_trang_nguon():
         tin, moi, _ = tab.cb_nap_port(noi_dung, "map.HAR", "2026-12-05", 0)
         assert moi == 1 and "3 hộp cáp" in repr(tin)
         assert "Hạ tầng map.fpt.net" in repr(tab.lich_su())
+
+
+def test_nhin_xa_thi_gop_cum_dem_tron_o_va_hop_le_van_hien_rieng(monkeypatch):
+    ha_tang.luu(_har([_dong(f"DNGP001.{i:04d}/HW", 16, 4, 16.0601, 108.2201) for i in range(1, 6)] + [_dong("DNGP002.0001/HW", 8, 8, 16.09, 108.15)]), "map.har", "kiemthu", NAY)
+    monkeypatch.setattr(ha_tang, "TOI_DA_VE", 2)
+    kq = ha_tang.trong_khung(16.0, 108.1, 16.2, 108.3, 13)
+    assert kq["cum"] == [[16.0601, 108.2201, 5]] and [h[5] for h in kq["hop"]] == ["DNGP002.0001/HW"] and kq["so"] == 6 and not kq["nhieu"]
+    assert ha_tang.trong_khung(16.0602, 108.2202, 16.0605, 108.2205, 13)["cum"] == [[16.0601, 108.2201, 5]], "khung chỉ lấn vào một góc ô vẫn đếm đủ ô"
+
+
+def test_hai_cum_sat_nhau_don_vao_cum_lon_va_khong_mat_hop():
+    canh = ha_tang.O_CUM / 2 ** 13
+    ria = round(1170 * canh, 6)                                                  # đúng ranh hai ô: hai nhóm cách nhau vài chục mét
+    ha_tang.luu(_har([_dong(f"DNGP001.{i:04d}/HW", 8, 1, ria - 0.0002, 108.2201) for i in range(1, 8)]
+                     + [_dong(f"DNGP002.{i:04d}/HW", 8, 1, ria + 0.0002, 108.2201) for i in range(1, 4)]), "map.har", "kiemthu", NAY)
+    kq = ha_tang.trong_khung(16.0, 108.1, 16.2, 108.3, 13)
+    assert [c[2] for c in kq["cum"]] == [10] and kq["cum"][0][0] == round(ria - 0.0002, 6) and not kq["hop"] and kq["so"] == 10

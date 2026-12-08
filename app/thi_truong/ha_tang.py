@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import delete, insert, text
 
@@ -27,6 +28,8 @@ DUONG = "/PON/LoadObjectPONByBranch"
 HOP_CAP = "3"                       # "type" của hộp cáp; 1 và 2 là thiết bị cấp trên, không phải chỗ cắm khách
 TEN_NHANH = {"12": "Đà Nẵng 1"}     # mã chi nhánh của map.fpt.net đã gặp; mã khác hiện nguyên số
 TOI_DA_VE = 3000                    # quá chừng này hộp trong khung đang xem thì yêu cầu phóng to
+O_CUM = 112.5                       # cạnh ô gộp cụm (độ) = O_CUM / 2 ** mức phóng, tức khoảng 80 px trên màn hình
+CUM_TU = 3                          # ô có từ chừng này hộp thì gộp thành một vòng có số, ít hơn thì hiện từng hộp
 _TOA_DO = re.compile(r"-?\d+(?:\.\d+)?")
 
 
@@ -125,15 +128,39 @@ def tom_tat() -> list[dict]:
     return [{"ten": ten_nhanh(str(k)), "so_hop": len(g), "ngay": g.ngay.max().date()} for k, g in df.groupby("nhanh")] if len(df) else []
 
 
-def trong_khung(nam: float, tay: float, bac: float, dong: float) -> dict:
-    """Hộp cáp trong khung bản đồ đang xem: {hop: [[lat, lon, trống, tổng, mức, tên]], nhieu: bool, den: ngày số cũ nhất đang hiện}. Mức theo cùng ngưỡng port của POP."""
+def _gop(df: pd.DataFrame, khung: tuple, phong: int) -> tuple[pd.DataFrame, list, int]:
+    """(hộp lẻ, cụm [[lat, lon, số hộp]], tổng số hộp) theo lưới cố định: đếm trọn ô dù ô chỉ lấn một phần vào khung, kéo bản đồ thì số không đổi."""
+    nam, tay, bac, dong = khung
+    canh = O_CUM / 2 ** min(max(phong, 9), 19)
+    a, b = np.floor(df.lat / canh).rename("a"), np.floor(df.lon / canh).rename("b")
+    trong = a.between(np.floor(nam / canh), np.floor(bac / canh)) & b.between(np.floor(tay / canh), np.floor(dong / canh))
+    x, a, b = df[trong], a[trong], b[trong]
+    dong_duc = x.groupby([a, b]).lat.transform("size") >= CUM_TU
+    g = x[dong_duc].groupby([a[dong_duc], b[dong_duc]]).agg(lat=("lat", "mean"), lon=("lon", "mean"), so=("lat", "size"))
+    cum: list = []
+    for r in g.sort_values("so", ascending=False).itertuples():              # hai vòng sát nhau (dưới ~50 px) thì dồn vào vòng lớn, không để che số
+        gan = next((c for c in cum if abs(c[0] - r.lat) < 0.6 * canh and abs(c[1] - r.lon) < 0.6 * canh), None)
+        if gan:
+            gan[2] += int(r.so)
+        else:
+            cum.append([round(r.lat, 6), round(r.lon, 6), int(r.so)])
+    return x[~dong_duc], cum, len(x)
+
+
+def trong_khung(nam: float, tay: float, bac: float, dong: float, phong: int | None = None) -> dict:
+    """Hộp cáp trong khung bản đồ đang xem: {hop: [[lat, lon, trống, tổng, mức, tên]], nhieu: bool, den: ngày số cũ nhất đang hiện}. Mức theo cùng ngưỡng port của POP.
+    Có `phong` (đang nhìn xa) thì gộp cụm như map.fpt.net: thêm `cum` [[lat, lon, số hộp]] và `so` = tổng số hộp; `hop` chỉ còn các hộp đứng lẻ."""
     df = doc_hop()
     if df.empty:
         return {"hop": [], "nhieu": False, "den": None}
     x = df[df.lat.between(nam, bac) & df.lon.between(tay, dong)]
     den: date = (x if len(x) else df).ngay.min().date()
-    if len(x) > TOI_DA_VE:
+    them = {}
+    if phong is not None:
+        x, cum, so = _gop(df, (nam, tay, bac, dong), phong)
+        them = {"cum": cum, "so": so}
+    elif len(x) > TOI_DA_VE:
         return {"hop": [], "nhieu": True, "den": f"{den:%d/%m/%Y}"}
     c = nang_luc.cai()
     hop = [[round(r.lat, 6), round(r.lon, 6), int(r.trong), int(r.tong), nang_luc.xet_port(r.tong, r.trong, c)["muc"], r.ten] for r in x.itertuples()]
-    return {"hop": hop, "nhieu": False, "den": f"{den:%d/%m/%Y}"}
+    return {"hop": hop, "nhieu": False, "den": f"{den:%d/%m/%Y}", **them}

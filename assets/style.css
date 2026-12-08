@@ -2320,3 +2320,9 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-tabs .dtt-ngat { flex: 0 0 100%; height: 0; padding: 0; border: 0; margin: 0; overflow: hidden; }
 /* sáu chỉ số của bản đồ nhiệt xuống dòng ở màn hẹp, không bị cắt */
 #dtt-nhiet-cs.seg, #dtt-nhiet-cs .seg { flex-wrap: wrap; max-width: 100%; }
+/* vòng gộp hộp cáp: màu theo SỐ HỘP như map.fpt.net (không phải đánh giá port) */
+.dtt-cum { border-radius: 50%; display: flex !important; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #000; cursor: pointer; }
+.dtt-cum-nho { background: #1E90FF; box-shadow: 0 0 0 4px rgba(30, 144, 255, .35); }
+.dtt-cum-vua { background: #F21CE0; box-shadow: 0 0 0 4px rgba(242, 28, 224, .35); }
+.dtt-cum-to { background: #FF1A1A; box-shadow: 0 0 0 4px rgba(255, 26, 26, .35); }
+.dtt-ha-tang i.dtt-cum-nho, .dtt-ha-tang i.dtt-cum-vua, .dtt-ha-tang i.dtt-cum-to { box-shadow: none; }

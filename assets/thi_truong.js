@@ -6,7 +6,7 @@
   var MAU = { do: "#C8372D", vang: "#E0A100", minh: "#7A6FB0", chon: "#0072BC", khu: "#0F2742" };
   var MAU_PHONG = ["#0072BC", "#F37021", "#04843F", "#8E44AD", "#00838F", "#AD1457", "#6D4C41", "#455A64"];
   var BD = {}, dang_tai = null, LUOI = null, RANH = null;
-  var MAU_PORT = { con: "#04843F", it: "#E0A100", het: "#C8372D" }, PHONG_HA_TANG = 15;
+  var MAU_PORT = { con: "#04843F", it: "#E0A100", het: "#C8372D" }, PHONG_HA_TANG = 15, PHONG_TACH_TQ = 17;
 
   function taiLeaflet() {
     if (window.L) return Promise.resolve();
@@ -34,27 +34,33 @@
   }
   function chuAnToan(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
 
-  /* ---- lớp hộp cáp (Ban Giám đốc, trưởng phòng): chỉ hỏi máy chủ phần đang xem, khi phóng đủ to */
+  /* ---- lớp hộp cáp (Ban Giám đốc, trưởng phòng): chỉ hỏi máy chủ phần đang xem. Nhìn xa thì gộp thành vòng có số như map.fpt.net, phóng to thì tách từng hộp */
   function chuHaTang(d) {
     if (!d || !d.den) return d ? "Chưa nạp dữ liệu hạ tầng" : "";
     if (d.nhieu) return "Phóng to thêm để thấy hộp cáp";
-    return d.hop.length + " hộp trong khung · số ngày " + d.den;
+    return (d.so == null ? d.hop.length : d.so) + " hộp trong khung · số ngày " + d.den;
+  }
+  function veCum(b, c) {
+    var so = c[2], co = so >= 100 ? 40 : so >= 10 ? 34 : 28, mau = so >= 100 ? "to" : so >= 10 ? "vua" : "nho";
+    var m = L.marker([c[0], c[1]], { pane: "ha-tang", keyboard: false, icon: L.divIcon({ className: "dtt-cum dtt-cum-" + mau, html: String(Number(so)), iconSize: [co, co] }) });
+    m.bindTooltip(chuAnToan(so + " hộp cáp · bấm để phóng to"));
+    m.on("click", function () { b.map.setView([c[0], c[1]], b.map.getZoom() + 2); });
+    m.addTo(b.ha_tang);
   }
   function veHaTang(b) {
     var lan = ++b.lan_ht;
-    if (!b.bat_ht || b.map.getZoom() < PHONG_HA_TANG) {
-      b.ha_tang.clearLayers(); b.chu_ht.textContent = b.bat_ht ? "Phóng to để thấy hộp cáp" : ""; return;
-    }
-    var k = b.map.getBounds();
-    fetch("/thi-truong/ha-tang?s=" + k.getSouth() + "&w=" + k.getWest() + "&n=" + k.getNorth() + "&e=" + k.getEast())
+    if (!b.bat_ht) { b.ha_tang.clearLayers(); b.chu_ht.textContent = ""; return; }
+    var k = b.map.getBounds(), z = b.map.getZoom(), gop = z < (b.el.id === "dtt-map-nhiet" ? PHONG_TACH_TQ : PHONG_HA_TANG);   // bản đồ đi thực địa giữ mức tách cũ
+    fetch("/thi-truong/ha-tang?s=" + k.getSouth() + "&w=" + k.getWest() + "&n=" + k.getNorth() + "&e=" + k.getEast() + (gop ? "&z=" + z : ""))
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (lan !== b.lan_ht) return;                       // đã kéo sang chỗ khác
         b.ha_tang.clearLayers(); b.chu_ht.textContent = chuHaTang(d);
         ((d && d.hop) || []).forEach(function (h) {
-          L.circleMarker([h[0], h[1]], { pane: "ha-tang", radius: b.map.getZoom() >= 17 ? 6 : 3.5, color: "#fff", weight: 1, fillColor: MAU_PORT[h[4]], fillOpacity: 1 })
+          L.circleMarker([h[0], h[1]], { pane: "ha-tang", radius: z >= 17 ? 6 : gop ? 5 : 3.5, color: "#fff", weight: 1, fillColor: MAU_PORT[h[4]], fillOpacity: 1 })
             .bindTooltip(chuAnToan(h[5] + " · còn " + h[2] + "/" + h[3] + " port")).addTo(b.ha_tang);
         });
+        ((d && d.cum) || []).forEach(function (c) { veCum(b, c); });
       })
       .catch(function () { if (lan === b.lan_ht) b.chu_ht.textContent = "Chưa tải được hộp cáp"; });
   }
@@ -67,7 +73,9 @@
       var mau = document.createElement("div");
       mau.innerHTML = '<i class="dtt-m-con"></i>còn port <i class="dtt-m-vang"></i>còn ít <i class="dtt-m-do"></i>hết';
       b.chu_ht = document.createElement("div");
-      o.appendChild(nhan); o.appendChild(mau); o.appendChild(b.chu_ht);
+      var cum = document.createElement("div");
+      cum.innerHTML = 'Vòng số hộp: <i class="dtt-cum-nho"></i>dưới 10 <i class="dtt-cum-vua"></i>10 đến 99 <i class="dtt-cum-to"></i>từ 100';
+      o.appendChild(nhan); o.appendChild(mau); o.appendChild(cum); o.appendChild(b.chu_ht);
       L.DomEvent.disableClickPropagation(o);
       L.DomEvent.on(tich, "change", function () {
         b.bat_ht = tich.checked;

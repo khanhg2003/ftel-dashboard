@@ -53,9 +53,10 @@ def lop_ha_tang():
         return jsonify({"ok": False}), 403
     try:
         nam, tay, bac, dong = (float(request.args[k]) for k in ("s", "w", "n", "e"))
+        phong = int(request.args["z"]) if "z" in request.args else None          # có z = đang nhìn xa, gộp cụm
     except (KeyError, ValueError):
         return jsonify({"ok": False}), 400
-    kq = jsonify({"ok": True, **ha_tang.trong_khung(nam, tay, bac, dong)})
+    kq = jsonify({"ok": True, **ha_tang.trong_khung(nam, tay, bac, dong, phong)})
     kq.headers["Cache-Control"] = "no-store"
     return kq
 
