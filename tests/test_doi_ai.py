@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -79,7 +82,9 @@ def test_ca_doi_chay_ai_tra_so_bi_tra_lai_roi_sua(kho):
     kq = doi_ai.moi_nhat()
     assert kq["trang_thai"] == "xong" and kq["nguon"] == "ai"
     chu = [f"{x['ten']}: {x['noi_dung']}" for x in kq["nhat_ky"]]
-    assert any("Xem hồ sơ" in c for c in chu) and any("Phản biện: Trả lại" in c for c in chu) and any("Đã sửa" in c for c in chu)
+    assert any("Xem hồ sơ" in c for c in chu) and any("Phản biện: Trả lại" in c for c in chu) and any("Sau khi sửa" in c for c in chu)
+    muc = {(x["tac_nhan"], x["muc"]) for x in kq["nhat_ky"]}
+    assert {(2, "ai"), (2, "tra"), (3, "ai"), (3, "dat"), (3, "chuyen"), (1, "chuyen")} <= muc, "màn hình diễn theo các mức này"
     (p,) = kq["ket_qua"]["phuong_an"]
     assert p["phong"] == p0 and p["tin_cay"] == "Thấp" and "chưa rõ port" in p["thieu"] and p["do_bang"] and p["ngay_chu"].startswith("thứ Ba")
     assert [kq["tac_nhan"][str(i)]["tt"] for i in range(1, 6)] == ["xong", "xong", "xong", "xong", "chua"]
@@ -195,4 +200,29 @@ def test_man_hinh_va_callback_chi_ban_giam_doc():
     assert "đang làm việc" in man.ve_trang_thai(doi_ai.moi_nhat())
     doi_ai.chay(lan, NAY, "kiemthu.admin", None)
     kq = doi_ai.moi_nhat()
-    assert "theo luật" in man.ve_trang_thai(kq) and "doi-pa" in str(man.ve_than(kq)) and "Nhật ký làm việc" in str(man.ve_than(kq))
+    assert "theo luật" in man.ve_trang_thai(kq) and "doi-pa" in str(man.ve_phuong_an(kq))
+    goi = man.du_lieu(kq)
+    assert goi["id"] == lan and goi["tt"] == "xong" and goi["chi_phi"] == "" and len(goi["nk"]) == len(kq["nhat_ky"]) and all(len(d) == 4 for d in goi["nk"])
+    assert goi["nk"][-1][1] == 4 and goi["nk"][0][1] == 1 and json.dumps(goi, ensure_ascii=False)
+    assert man.du_lieu(None)["id"] == 0 and man.ve_phuong_an(None) is None
+
+
+def test_phong_dieu_hanh_dien_dung_tac_nhan_theo_nhat_ky():
+    """Chạy đúng hàm `tinhBan` của trình duyệt bằng Node: bàn nào đang làm phải theo dòng nhật ký đang diễn, không theo trạng thái cuối."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Máy không có Node")
+    nk = [["", n, "", "x"] for n in (1, 2, 3, 2, 3, 4)]
+    xong = {str(i): {"tt": "xong"} for i in range(1, 5)} | {"5": {"tt": "chua"}}
+    vao = [[{"id": 0, "nk": []}, 0], [{"id": 1, "tt": "xong", "nk": nk, "tac_nhan": xong}, 0], [{"id": 1, "tt": "xong", "nk": nk, "tac_nhan": xong}, 3],
+           [{"id": 1, "tt": "chay", "nk": nk[:3], "tac_nhan": {}}, 3], [{"id": 1, "tt": "xong", "nk": nk, "tac_nhan": xong}, 6]]
+    js = Path(__file__).resolve().parent.parent / "assets" / "doi_ai.js"
+    ma = "const m = require(process.argv[1]); const v = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify(v.map(a => m.tinhBan(a[0], a[1]))))"
+    kq = subprocess.run([node, "-e", ma, str(js)], input=json.dumps(vao), capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert kq.returncode == 0, kq.stderr
+    chua_co, dau, tra_ve, cho_ai, het = json.loads(kq.stdout)
+    assert chua_co["dang"] == 0 and chua_co["ban"] == ["cho"] * 4 + ["chua"]
+    assert dau["dang"] == 1 and dau["ban"] == ["dang", "cho", "cho", "cho", "chua"]
+    assert tra_ve["dang"] == 2 and tra_ve["ban"] == ["xong", "dang", "cho", "cho", "chua"], "bị trả về thì Phản biện chờ lại"
+    assert cho_ai["dang"] == 3 and cho_ai["dienTiep"], "đang chạy mà hết dòng thì tác nhân của dòng cuối vẫn đang làm"
+    assert het["dang"] == 0 and not het["dienTiep"] and het["ban"] == ["xong"] * 4 + ["chua"]

@@ -59,6 +59,7 @@ def yeu_cau(kho: dict) -> str:
 def lap_bang_ai(kho: dict, messages: list[dict], hoi_ai, ghi) -> list[dict]:
     """Vòng AI gọi công cụ cho tới khi trả JSON. `messages` được nối thêm để lần sửa sau vẫn nhớ những gì đã tra."""
     for vong in range(VONG_TRA):
+        ghi(2, f"Gửi cho AI, chờ trả lời (lượt {vong + 1}).", "ai")
         msg = hoi_ai(messages, sl.CONG_CU if vong < VONG_TRA - 1 else None, "lap")
         goi = msg.get("tool_calls") or []
         if not goi:
@@ -73,7 +74,7 @@ def lap_bang_ai(kho: dict, messages: list[dict], hoi_ai, ghi) -> list[dict]:
                 kq, chu = sl.chay_cong_cu(kho, g["function"]["name"], json.loads(g["function"].get("arguments") or "{}"))
             except (ValueError, TypeError, KeyError, AttributeError):
                 kq, chu = "Tham số sai.", "Gọi công cụ với tham số sai, tra lại."
-            ghi(2, chu)
+            ghi(2, chu, "tra")
             messages.append({"role": "tool", "tool_call_id": g["id"], "content": json.dumps(kq, ensure_ascii=False, default=str)[:20000]})
     raise ValueError("AI tra quá nhiều mà chưa chốt được phương án.")
 
@@ -154,16 +155,31 @@ def _ten(kho: dict, p: dict) -> str:
     return f"{p['phong']} - {x['phuong'] if x else p['ma']}"
 
 
+def mo_ta(kho: dict, p: dict) -> str:
+    """Một phương án thành một dòng nhật ký (chịu được mã, ngày sai do AI trả về)."""
+    ngay = next((_ngay_chu(d) for d in kho["ngay"] if d.isoformat() == p["ngay"]), p["ngay"] or "chưa có ngày")
+    x = kho["phuong"].get(p["ma"])
+    return f"{p['phong']} → {x['phuong'] if x else p['ma']} · {ngay} · {LOAI.get(p['loai'], p['loai'])}"
+
+
+def _ghi_soan(kho: dict, ds: list[dict], ghi, dau: str) -> None:
+    for p in ds:
+        ghi(2, f"{dau}: {mo_ta(kho, p)}")
+    ghi(2, f"Chuyển {len(ds)} phương án cho Phản biện.", "chuyen")
+
+
 def lap_va_soat(kho: dict, hoi_ai, ghi, trang_thai) -> list[dict]:
     """Lập, soát, sửa. Trả các phương án đạt luật; ý kiến AI chưa được giải quyết thì giữ kèm `phan_bien`."""
     messages = [{"role": "system", "content": LOI_DAN_LAP}, {"role": "user", "content": yeu_cau(kho)}]
     trang_thai(2, "dang", "AI đang tra số và soạn")
     ds = [chuan(p) for p in lap_bang_ai(kho, messages, hoi_ai, ghi)]
-    ghi(2, f"Soạn xong {len(ds)} phương án.")
+    _ghi_soan(kho, ds, ghi, "Soạn")
     tra_lai, vong = 0, 0
     while True:
         trang_thai(3, "dang", "Đang soát")
+        ghi(3, f"Soát luật {len(ds)} phương án: mã phòng, phường, ngày, năng lực, con số.")
         loi = kiem(kho, ds)
+        ghi(3, "Gửi AI phản biện soát lại, chờ trả lời.", "ai")
         y_kien = soat_bang_ai(kho, ds, hoi_ai)
         sai = {i: "; ".join(loi[i]) or y_kien.get(i, "") for i in range(len(ds)) if loi[i] or i in y_kien}
         for i, ly_do in sai.items():
@@ -172,16 +188,19 @@ def lap_va_soat(kho: dict, hoi_ai, ghi, trang_thai) -> list[dict]:
             break
         vong, tra_lai = vong + 1, tra_lai + len(sai)
         trang_thai(2, "dang", f"Sửa lần {vong}")
+        ghi(3, f"Trả {len(sai)} phương án về cho Lập phương án sửa.", "chuyen")
         messages.append({"role": "user", "content": "Phản biện trả lại:\n" + "\n".join(f"- Phương án {_ten(kho, ds[i])}: {s}" for i, s in sai.items())
                          + "\nSửa các phương án đó (tra thêm nếu cần) rồi trả lại TOÀN BỘ danh sách dưới dạng JSON như trước."})
         ds = [chuan(p) for p in lap_bang_ai(kho, messages, hoi_ai, ghi)]
-        ghi(2, f"Đã sửa, còn {len(ds)} phương án.")
+        _ghi_soan(kho, ds, ghi, "Sau khi sửa")
     dat = []
     for i, p in enumerate(ds):
         if loi[i]:
             ghi(3, f"Bỏ phương án {_ten(kho, p)} vì vẫn sai: {'; '.join(loi[i])}", "canh")
         else:
             dat.append({**p, "phan_bien": y_kien.get(i, "")})
+            if i not in y_kien:
+                ghi(3, f"Đạt: {_ten(kho, p)}", "dat")
     ghi(3, f"Soát xong: {len(dat)} phương án đạt luật." + (f" Còn {sum(1 for p in dat if p['phan_bien'])} ý kiến chưa giải quyết." if any(p["phan_bien"] for p in dat) else ""))
     trang_thai(2, "xong", f"{len(ds)} phương án, sửa {vong} lần")
     trang_thai(3, "xong", f"Trả lại {tra_lai} lượt" if tra_lai else "Không trả lại")

@@ -1,8 +1,9 @@
 """Màn hình "Đội AI thị trường" ở đầu tab cùng tên của trang "Đi thị trường", chỉ Ban Giám đốc: năm tác nhân đang làm tới đâu, nhật ký làm việc thật, phương án, gửi thử Zalo.
-Cách làm việc của từng tác nhân ở `app/thi_truong/doi_ai*.py`. Trang chỉ hỏi lại máy chủ (2,5 giây một lần) khi một lượt đang chạy và đúng tab này đang mở."""
+Cách làm việc của từng tác nhân ở `app/thi_truong/doi_ai*.py`. "Phòng điều hành" (nhân vật, terminal, băng chuyền) do `assets/doi_ai.js` vẽ từ `du_lieu()`; phần dưới
+(phương án, tin Zalo) do Dash dựng. Trang chỉ hỏi lại máy chủ (1,5 giây một lần) khi một lượt đang chạy và đúng tab này đang mở."""
 from __future__ import annotations
 
-from dash import Input, Output, State, dcc, html, no_update
+from dash import ClientsideFunction, Input, Output, State, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
@@ -10,7 +11,6 @@ from app.thi_truong import doi_ai, quyen
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, chu_giai, field
 
-NHAN_TT = {"cho": "Chờ", "dang": "Đang làm", "xong": "Xong", "loi": "Lỗi", "chua": "Chưa bật"}
 AI_LAM = {1: "Máy gom, không dùng AI", 2: "AI tự chọn số cần tra", 3: "Luật cố định, rồi AI soát", 4: "Soạn tin, gửi khi được bấm", 5: "So số bán sau chuyến đi"}
 AN = {"display": "none"}
 
@@ -32,6 +32,7 @@ def vung() -> html.Div:
     return html.Div(card([
         html.Div([html.Div(id="dtt-ai-tt", className="doi-tt"), html.Button("Cho đội AI chạy", id="dtt-ai-chay", n_clicks=0, className="btn primary")], className="doi-dau"),
         html.Div(id="dtt-ai-tb"),
+        html.Div(id="dtt-ai-san"),
         html.Div(id="dtt-ai-than"),
         html.Div([
             html.Details([html.Summary("Xem trước tin Zalo"), html.Div(id="dtt-ai-xem", className="doi-tin")]),
@@ -39,26 +40,22 @@ def vung() -> html.Div:
                       html.Button("Gửi thử qua Zalo", id="dtt-ai-gui", n_clicks=0, className="btn")], className="doi-gui"),
             html.Div(id="dtt-ai-gui-tb"),
         ], id="dtt-ai-zalo", style=AN),
-        dcc.Store(id="dtt-ai-lan"), dcc.Store(id="dtt-ai-moi", data=0), dcc.Interval(id="dtt-ai-nhip", interval=2500, disabled=True),
+        dcc.Store(id="dtt-ai-lan"), dcc.Store(id="dtt-ai-moi", data=0), dcc.Store(id="dtt-ai-du-lieu"), dcc.Store(id="dtt-ai-da-ve"),
+        dcc.Interval(id="dtt-ai-nhip", interval=1500, disabled=True),
         _chu_giai(),
     ], title="Đội AI thị trường", desc="Năm tác nhân cùng làm: gom số, lập phương án, phản biện, điều phối, đo kết quả. Đợt này chưa tự gửi cho ai."),
         id="dtt-vung-ai", style=AN)
 
 
 # ------------------------------------------------------------------ dựng phần hiển thị
-def _o_tac_nhan(tt: dict) -> html.Div:
-    o = []
-    for i, ten in doi_ai.TAC_NHAN.items():
-        x = tt.get(str(i)) or {"tt": "cho", "chu": ""}
-        o.append(html.Div([html.B(f"{i}. {ten}"), html.Span(NHAN_TT.get(x["tt"], x["tt"]), className=f"doi-nhan {x['tt']}"),
-                           html.Span(x["chu"], className="doi-chu"), html.Small(AI_LAM[i])], className=f"doi-o {x['tt']}"))
-    return html.Div(o, className="doi-hang")
-
-
-def _nhat_ky(ds: list[dict]) -> html.Div:
-    dong = [html.Div([html.Span(f"{x['luc']:%H:%M:%S}", className="doi-gio"), html.Span([html.B(x["ten"] + ": "), x["noi_dung"]])], className=f"doi-dong {x['muc']}".strip())
-            for x in reversed(ds)]
-    return html.Div([html.H4("Nhật ký làm việc"), html.Div(dong or "Chưa có gì.", className="doi-nk")], className="doi-cot")
+def du_lieu(lan: dict | None) -> dict:
+    """Gói gửi cho `assets/doi_ai.js`: chỉ nhật ký thật và trạng thái từng tác nhân."""
+    chung = {"ten": doi_ai.TAC_NHAN, "lam": AI_LAM}
+    if lan is None:
+        return {**chung, "id": 0, "tt": "", "gio": "", "giay": 0, "chi_phi": "", "tac_nhan": {}, "nk": []}
+    return {**chung, "id": lan["id"], "tt": lan["trang_thai"], "gio": f"{lan['bat_dau']:%d/%m %H:%M}", "giay": lan["giay"],
+            "chi_phi": f"{lan['chi_phi']:.3f}".replace(".", ",") if lan["nguon"] == "ai" else "", "tac_nhan": lan["tac_nhan"],
+            "nk": [[f"{x['luc']:%H:%M:%S}", x["tac_nhan"], x["muc"], x["noi_dung"]] for x in lan["nhat_ky"]]}
 
 
 def _mot_phuong_an(i: int, p: dict) -> html.Details:
@@ -73,15 +70,18 @@ def _mot_phuong_an(i: int, p: dict) -> html.Details:
     ], className="doi-pa")
 
 
-def _phuong_an(lan: dict) -> html.Div:
+def ve_phuong_an(lan: dict | None) -> html.Div | None:
+    """Phương án của lượt đã xong; đang chạy hay chưa chạy thì để trống (phòng điều hành đã nói đội đang làm gì)."""
+    if lan is None or lan["trang_thai"] == "chay":
+        return None
     kq = lan["ket_qua"]
     ds = kq.get("phuong_an") or []
     if not ds:
-        chu = "Đội đang làm, phương án sẽ hiện ở đây." if lan["trang_thai"] == "chay" else "Lượt này chưa ra phương án nào."
-        return html.Div([html.H4("Phương án"), html.Div(chu, className="desc")], className="doi-cot")
+        return html.Div("Lượt này chưa ra phương án nào. Xem nhật ký ở trên.", className="desc")
     them = [html.Div(f"Chưa có phương án cho: {', '.join(kq['chua_co'])}.", className="desc")] if kq.get("chua_co") else []
-    return html.Div([html.H4(f"Phương án ({len(ds)})"), html.Div("Bấm vào một phương án để xem việc cần làm và cách đo.", className="desc"),
-                     *[_mot_phuong_an(i, p) for i, p in enumerate(ds, 1)], *them, html.Div(" ".join(kq.get("moc") or []), className="desc doi-moc")], className="doi-cot")
+    return html.Div([html.H4(f"Phương án đề xuất ({len(ds)})"), html.Div("Bấm vào một phương án để xem việc cần làm và cách đo.", className="desc"),
+                     html.Div([_mot_phuong_an(i, p) for i, p in enumerate(ds, 1)], className="doi-luoi"), *them,
+                     html.Div(" ".join(kq.get("moc") or []), className="desc doi-moc")], className="doi-cot")
 
 
 def ve_trang_thai(lan: dict | None) -> str:
@@ -99,12 +99,6 @@ def ve_trang_thai(lan: dict | None) -> str:
     return f"{dau} · kế hoạch {ngay(kq['tu'])} đến {ngay(kq['den'])} · {nguon}."
 
 
-def ve_than(lan: dict | None):
-    if lan is None:
-        return _o_tac_nhan({})
-    return [_o_tac_nhan(lan["tac_nhan"]), html.Div([_phuong_an(lan), _nhat_ky(lan["nhat_ky"])], className="doi-hai")]
-
-
 # ------------------------------------------------------------------ callback (chỉ Ban Giám đốc)
 def _chan():
     if not quyen.la_bgd(current_user):
@@ -112,14 +106,14 @@ def _chan():
 
 
 def cb_nap(tab, _nhip, _moi):
-    """(trạng thái, thân, tắt nhịp, mã lượt, xem trước tin, hiện phần gửi, khoá nút chạy). Rời tab thì tắt nhịp."""
+    """(trạng thái, dữ liệu phòng điều hành, phương án, tắt nhịp, mã lượt, xem trước tin, hiện phần gửi, khoá nút chạy). Rời tab thì tắt nhịp."""
     if tab != "tv":
-        return no_update, no_update, True, no_update, no_update, no_update, no_update
+        return no_update, no_update, no_update, True, no_update, no_update, no_update, no_update
     _chan()
     lan = doi_ai.moi_nhat()
     chay = bool(lan and lan["trang_thai"] == "chay")
     tin = doi_ai.tin_zalo(lan["ket_qua"]) if lan and lan["trang_thai"] == "xong" else []
-    return (ve_trang_thai(lan), ve_than(lan), not chay, lan["id"] if lan else None, [html.Div(str(t), className="doi-bong") for t in tin], {} if tin else AN, chay)
+    return (ve_trang_thai(lan), du_lieu(lan), ve_phuong_an(lan), not chay, lan["id"] if lan else None, [html.Div(str(t), className="doi-bong") for t in tin], {} if tin else AN, chay)
 
 
 def cb_chay(n, moi):
@@ -146,7 +140,8 @@ def cb_gui(n, lan_id, nguoi, moi):
 
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")           # quyền Ban Giám đốc kiểm thêm trong từng hàm
-    cb(Output("dtt-ai-tt", "children"), Output("dtt-ai-than", "children"), Output("dtt-ai-nhip", "disabled"), Output("dtt-ai-lan", "data"),
+    app.clientside_callback(ClientsideFunction("doiAi", "nhan"), Output("dtt-ai-da-ve", "data"), Input("dtt-ai-du-lieu", "data"))
+    cb(Output("dtt-ai-tt", "children"), Output("dtt-ai-du-lieu", "data"), Output("dtt-ai-than", "children"), Output("dtt-ai-nhip", "disabled"), Output("dtt-ai-lan", "data"),
        Output("dtt-ai-xem", "children"), Output("dtt-ai-zalo", "style"), Output("dtt-ai-chay", "disabled"),
        Input("dtt-tab", "value"), Input("dtt-ai-nhip", "n_intervals"), Input("dtt-ai-moi", "data"))(cb_nap)
     cb(Output("dtt-ai-tb", "children"), Output("dtt-ai-moi", "data", allow_duplicate=True), Input("dtt-ai-chay", "n_clicks"), State("dtt-ai-moi", "data"),

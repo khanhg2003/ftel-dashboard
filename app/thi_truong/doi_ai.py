@@ -46,6 +46,7 @@ def _tac_nhan_dau() -> dict:
 
 # ------------------------------------------------------------------ ghi / đọc
 def ghi(lan_id: int, tac_nhan: int, noi_dung: str, muc: str = "") -> None:
+    """`muc`: "" việc thường | tra (gọi công cụ) | ai (đang chờ AI) | chuyen (giao việc) | dat | canh | loi. Màn hình tô và diễn theo mức này."""
     luc = gio_viet_nam()
     with session_scope() as s:
         s.add(TtDoiAiNk(lan_id=lan_id, luc=luc, tac_nhan=tac_nhan, muc=muc, noi_dung=noi_dung[:500]))
@@ -80,6 +81,7 @@ def moi_nhat() -> dict | None:
         nk = s.execute(select(TtDoiAiNk).where(TtDoiAiNk.lan_id == r.id).order_by(TtDoiAiNk.id)).scalars().all()
         return {"id": r.id, "tuan": r.tuan, "bat_dau": r.bat_dau, "trang_thai": r.trang_thai, "nguoi": r.nguoi, "nguon": r.nguon, "chi_phi": r.chi_phi_usd or 0.0,
                 "tac_nhan": json.loads(r.tac_nhan or "{}"), "ket_qua": json.loads(r.ket_qua or "{}"),
+                "giay": json.loads(r.ket_qua or "{}").get("giay", max(0, int(((gio_viet_nam() if r.trang_thai == "chay" else r.cap_nhat) - r.bat_dau).total_seconds()))),
                 "nhat_ky": [{"luc": x.luc, "tac_nhan": x.tac_nhan, "ten": TAC_NHAN[x.tac_nhan], "muc": x.muc, "noi_dung": x.noi_dung} for x in nk]}
 
 
@@ -136,24 +138,54 @@ def _lap_phuong_an(lan_id: int, kho: dict, hoi_ai, ly_do_khong_ai: str) -> tuple
             ly_do_khong_ai = str(e)[:250]
     nk(2, f"Chưa dùng được AI: {ly_do_khong_ai} Chuyển sang lập theo luật cố định.", "canh")
     ds = nao.theo_luat(kho)
-    ds = [p for p, loi in zip(ds, nao.kiem(kho, ds)) if not loi]
-    nk(2, f"Lập theo luật: {len(ds)} phương án.")
+    for p in ds:
+        nk(2, f"Lập theo luật: {nao.mo_ta(kho, p)}")
+    nk(2, f"Chuyển {len(ds)} phương án cho Phản biện.", "chuyen")
+    nk(3, f"Soát luật {len(ds)} phương án: mã phòng, phường, ngày, năng lực, con số.")
+    loi = nao.kiem(kho, ds)
+    for p, sai in zip(ds, loi):
+        nk(3, f"Bỏ {nao.mo_ta(kho, p)}: {'; '.join(sai)}" if sai else f"Đạt: {nao.mo_ta(kho, p)}", "canh" if sai else "dat")
+    ds = [p for p, sai in zip(ds, loi) if not sai]
     tt(2, "xong", f"{len(ds)} phương án theo luật")
     tt(3, "xong", "Chỉ soát bằng luật, không có AI")
     return ds, "luat"
 
 
+def _bao_cao_gom(lan_id: int, kho: dict) -> None:
+    """Nhật ký của tác nhân Thu số liệu: đã mở nguồn nào, mỗi phòng bán ở đâu, còn thiếu gì."""
+    for chu in kho["moc"]:
+        ghi(lan_id, 1, chu, "tra")
+    for ma, p in sorted(kho["phong"].items()):
+        nhat = p["phuong_ban_nhieu"][0] if p["phuong_ban_nhieu"] else None
+        ghi(lan_id, 1, f"{ma}: {p['hd_90_ngay']} hợp đồng 90 ngày" + (f", nhiều nhất {nhat['phuong']} ({nhat['so_hd']})" if nhat else ""))
+    co_nk = sum(1 for x in kho["phuong"].values() if x["nhat_ky"])
+    chan = sum(1 for x in kho["phuong"].values() if x["tt_nang_luc"] in ("het_port", "qua_tai"))
+    ghi(lan_id, 1, f"Gom số của {len(kho['phuong'])} phường và {len(kho['phong'])} phòng: {co_nk} phường có nhật ký, {chan} phường chưa nên đẩy bán.", "dat")
+    for chu in kho["thieu"]:
+        ghi(lan_id, 1, chu, "canh")
+    ghi(lan_id, 1, "Chuyển hồ sơ phường cho Lập phương án.", "chuyen")
+
+
+def _bao_cao_dieu_phoi(lan_id: int, kq: dict) -> None:
+    ds = kq["phuong_an"]
+    dem = {m: sum(1 for p in ds if p["tin_cay"] == m) for m in ("Khá", "Trung bình", "Thấp")}
+    ghi(lan_id, 4, f"Chấm độ tin cậy theo nguồn đang có: {dem['Khá']} khá, {dem['Trung bình']} trung bình, {dem['Thấp']} thấp.")
+    tin = tin_zalo(kq)
+    if tin:
+        ghi(lan_id, 4, f"Soạn tin Zalo cho {len(ds)} phương án: {len(tin)} tin, {sum(len(str(t)) for t in tin)} ký tự.", "dat")
+    ghi(lan_id, 4, "Chờ Ban Giám đốc bấm gửi thử, chưa gửi cho ai.")
+
+
 def chay(lan_id: int, now: datetime, username: str, hoi_ai=None, ly_do_khong_ai: str = "Trợ lý AI chưa bật.") -> None:
     """Một lượt làm việc trọn vẹn. Lỗi bất ngờ được ghi vào nhật ký, không làm treo trang."""
+    bat_dau_luc = gio_viet_nam()
     try:
         trang_thai(lan_id, 1, "dang", "Đang gom số")
+        ghi(lan_id, 1, "Mở hợp đồng Internet, số Dịch vụ khách hàng, Kỹ thuật và port, nhật ký thị trường.", "tra")
         kho = sl.thu(now)
         if kho is None or not kho["phong"]:
             raise LoiDoiAi("Chưa có hợp đồng nào để lập kế hoạch.")
-        co_nk = sum(1 for x in kho["phuong"].values() if x["nhat_ky"])
-        ghi(lan_id, 1, f"Gom số của {len(kho['phuong'])} phường và {len(kho['phong'])} phòng. {kho['moc'][0]} {co_nk} phường có nhật ký.")
-        for chu in kho["thieu"]:
-            ghi(lan_id, 1, chu, "canh")
+        _bao_cao_gom(lan_id, kho)
         trang_thai(lan_id, 1, "xong", f"{len(kho['phuong'])} phường, {len(kho['phong'])} phòng")
         moc = _moc_chi_phi()
         ds, nguon = _lap_phuong_an(lan_id, kho, hoi_ai, ly_do_khong_ai)
@@ -161,9 +193,11 @@ def chay(lan_id: int, now: datetime, username: str, hoi_ai=None, ly_do_khong_ai:
         trang_thai(lan_id, 4, "dang", "Đang soạn tin")
         con = [p for p in sorted(kho["phong"]) if p not in {x["phong"] for x in ds}]
         kq = {"tu": kho["ngay"][0].isoformat(), "den": kho["ngay"][-1].isoformat(), "moc": kho["moc"], "thieu": kho["thieu"], "phuong_an": ds, "chua_co": con}
-        _ket_thuc(lan_id, "xong", nguon, kq, _chi_phi(moc, username))
-        ghi(lan_id, 4, f"Soạn tin Zalo cho {len(ds)} phương án. Chờ Ban Giám đốc bấm gửi thử, chưa gửi cho ai.")
+        ghi(lan_id, 3, f"Giao {len(ds)} phương án cho Điều phối.", "chuyen")
+        _bao_cao_dieu_phoi(lan_id, kq)
         trang_thai(lan_id, 4, "xong" if ds else "loi", "Tin đã soạn, chưa gửi" if ds else "Không có phương án để gửi")
+        kq["giay"] = int((gio_viet_nam() - bat_dau_luc).total_seconds())
+        _ket_thuc(lan_id, "xong", nguon, kq, _chi_phi(moc, username))          # ghi sau cùng: trang ngừng hỏi khi thấy "xong"
     except Exception as e:                                                            # noqa: BLE001 - chạy nền: mọi lỗi phải thành chữ trong nhật ký
         chu = str(e) if isinstance(e, LoiDoiAi) else f"Lỗi khi chạy ({type(e).__name__}). Báo lại để kiểm tra."
         if not isinstance(e, LoiDoiAi):
