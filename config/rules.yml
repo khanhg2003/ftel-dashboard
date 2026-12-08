@@ -158,6 +158,7 @@ dia_ban:
     viec_toi_thieu: 10          # dưới chừng này việc triển khai thì không xét đúng hẹn
     port_het: 10                # % port trống dưới mức này là hết port
     port_it: 25                 # % port trống dưới mức này là còn ít
+    phu_hop_cap: 80             # bản đồ theo phường: chỉ ghi % port khi chừng này % hợp đồng của phường thuộc POP đã có hộp cáp (thiếu file thì "chưa đủ số")
     cu_sau_ngay: 35
   de_xuat:                      # đề xuất tuần cho Ban Giám đốc (giai đoạn 4): ngưỡng CEO duyệt 05/12/2026
     so_moi_loai: 3              # mỗi loại chuyến nhiều nhất chừng này phường một tuần

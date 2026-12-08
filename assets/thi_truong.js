@@ -5,7 +5,7 @@
   var CDN = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.";
   var MAU = { do: "#C8372D", vang: "#E0A100", minh: "#7A6FB0", chon: "#0072BC", khu: "#0F2742" };
   var MAU_PHONG = ["#0072BC", "#F37021", "#04843F", "#8E44AD", "#00838F", "#AD1457", "#6D4C41", "#455A64"];
-  var BD = {}, dang_tai = null, LUOI = null;
+  var BD = {}, dang_tai = null, LUOI = null, RANH = null;
   var MAU_PORT = { con: "#04843F", it: "#E0A100", het: "#C8372D" }, PHONG_HA_TANG = 15;
 
   function taiLeaflet() {
@@ -87,8 +87,8 @@
     var nho = null, giu_khung = id !== "dtt-map-nhiet";            // bản đồ tổng quan tự vừa khung theo bộ lọc, không dùng chung chỗ đang xem của bản đồ đi thực địa
     try { nho = giu_khung ? JSON.parse(localStorage.getItem("dtt-khung") || "null") : null; } catch (e) { nho = null; }
     var map = L.map(el).setView(nho ? nho.tam : [16.0601, 108.2145], nho ? nho.zoom : 15);
-    L.tileLayer("/thi-truong/nen/{z}/{x}/{y}.png", { minZoom: 10, maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-    b = BD[id] = { el: el, map: map, luoi: L.layerGroup().addTo(map), lop: L.layerGroup().addTo(map), chon: null, loai: "khu", da_vua: false, lan_ht: 0, bat_ht: true };
+    L.tileLayer("/thi-truong/nen/{z}/{x}/{y}.png", { minZoom: 9, maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    b = BD[id] = { el: el, map: map, luoi: L.layerGroup().addTo(map), lop: L.layerGroup().addTo(map), chon: null, loai: "khu", da_vua: false, lan_ht: 0, lan_ve: 0, bat_ht: true };
     try { b.bat_ht = localStorage.getItem("dtt-ha-tang") !== "0"; } catch (e) { /* máy chặn bộ nhớ: để bật */ }
     map.createPane("ha-tang").style.zIndex = 450;          // trên các ô tô màu, dưới nhãn
     map.createPane("diem").style.zIndex = 460;             // điểm sale ghi không bị hộp cáp che
@@ -110,10 +110,10 @@
     setTimeout(function () { veLuoi(b); veHaTang(b); }, 200);
     return b;
   }
-  /* lưới ô mờ khi phóng đủ to, để người dùng thấy ô sắp chọn */
+  /* lưới ô mờ khi phóng đủ to, để người dùng thấy ô sắp chọn (bản đồ đăng ký và theo dõi) */
   function veLuoi(b) {
     b.luoi.clearLayers();
-    if (!LUOI || b.map.getZoom() < 15) return;
+    if (!LUOI || b.map.getZoom() < 15 || b.el.id === "dtt-map-nhiet") return;      // bản đồ tổng quan tô theo phường, không kẻ lưới ô
     var k = b.map.getBounds(), h0 = Math.floor(k.getSouth() / LUOI.vi), h1 = Math.ceil(k.getNorth() / LUOI.vi),
       c0 = Math.floor(k.getWest() / LUOI.kinh), c1 = Math.ceil(k.getEast() / LUOI.kinh), i;
     if ((h1 - h0) + (c1 - c0) > 160) return;
@@ -178,25 +178,35 @@
     if (khung.length && b.da_vua !== khoa) { b.da_vua = khoa; b.map.fitBounds(khung, { padding: [30, 30], maxZoom: 17 }); }
   }
 
-  /* ---- tổng quan: tô các ô theo màu của POP (máy chủ tính màu và chữ) */
+  /* ---- tổng quan: tô theo ranh phường (máy chủ tính màu và chữ, ghép theo tên); ranh tải một lần */
+  function taiRanh() {
+    if (!RANH) RANH = fetch("/assets/ranh_phuong.json").then(function (r) { if (!r.ok) throw new Error("khong tai duoc ranh phuong"); return r.json(); })
+      .catch(function (e) { RANH = null; throw e; });
+    return RANH;
+  }
+  function doDam(b) { return b.map.getZoom() >= PHONG_HA_TANG ? 0.28 : 0.66; }    // phóng tới mức thấy hộp cáp thì tô nhạt để đọc được tên đường
   function veNhiet_(du_lieu) {
     var b = banDo("dtt-map-nhiet");
     if (!b || !du_lieu) return;
-    b.map.invalidateSize(); b.lop.clearLayers();
-    var khung = [], vung = {};
-    function vien(ma, bat) { vung[ma].forEach(function (l) { l.setStyle({ stroke: bat, color: "#0F2742", weight: 1.2 }); }); }
-    du_lieu.o.forEach(function (x) {
-      var ma = x[1], p = du_lieu.pop[ma], hop = hopO(x[0]);
-      var l = L.rectangle(hop, { stroke: false, fillColor: p.mau, fillOpacity: 0.74 });
-      l.bindTooltip(p.chu.map(chuAnToan).join("<br>"), { sticky: true });
-      l.on("mouseover", function () { vien(ma, true); });                    // rê vào một ô: viền cả vùng của POP đó
-      l.on("mouseout", function () { vien(ma, false); });
-      if (p.khoa) l.on("click", function () { window.dash_clientside.set_props("dtt-nhiet-chon", { data: { khoa: p.khoa, lan: Date.now() } }); });
-      l.addTo(b.lop);
-      (vung[ma] = vung[ma] || []).push(l);
-      khung = khung.concat(hop);
-    });
-    if (khung.length && b.da_vua !== du_lieu.vua) { b.da_vua = du_lieu.vua; b.map.fitBounds(khung, { padding: [20, 20], maxZoom: 16 }); }
+    var lan = ++b.lan_ve;
+    if (!b.nghe_phong) { b.nghe_phong = true; b.map.on("zoomend", function () { b.lop.eachLayer(function (l) { if (l.options.fill) l.setStyle({ fillOpacity: doDam(b) }); }); }); }
+    taiRanh().then(function (ranh) {
+      if (lan !== b.lan_ve) return;                          // đã đổi bộ lọc trong lúc chờ
+      b.map.invalidateSize(); b.lop.clearLayers();
+      var khung = L.latLngBounds([]);
+      ranh.phuong.forEach(function (w) {
+        var p = du_lieu.phuong[w.ten], nen = { color: "#8795A8", weight: 1, opacity: 0.7, fill: false, interactive: false };
+        var to = p && { color: "#fff", weight: 1.2, opacity: 1, fillColor: p.mau, fillOpacity: doDam(b) };
+        var l = L.polygon(w.vong.map(function (v) { return [v]; }), to || nen).addTo(b.lop);
+        if (!p) return;                                      // phường không có số: chỉ vẽ đường ranh
+        l.bindTooltip(p.chu.map(chuAnToan).join("<br>"), { sticky: true });
+        l.on("mouseover", function () { l.setStyle({ color: "#0F2742", weight: 3 }); l.bringToFront(); });
+        l.on("mouseout", function () { l.setStyle({ color: to.color, weight: to.weight, fillOpacity: doDam(b) }); });
+        l.on("click", function () { window.dash_clientside.set_props("dtt-nhiet-chon", { data: { khoa: p.khoa, lan: Date.now() } }); });
+        khung.extend(l.getBounds());
+      });
+      if (khung.isValid() && b.da_vua !== du_lieu.vua) { b.da_vua = du_lieu.vua; b.map.fitBounds(khung, { padding: [20, 20], maxZoom: 15 }); }
+    }).catch(function () { var e = document.getElementById("dtt-nhiet-phu"); if (e) e.textContent = "Chưa tải được ranh phường. Tải lại trang."; });
   }
 
   /* Khung bản đồ có thể chưa kịp dựng (hoặc đang ẩn) lúc số liệu về: thử lại vài lần */

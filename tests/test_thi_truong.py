@@ -510,7 +510,7 @@ def test_anh_nen_chi_trong_vung_nho_tam_va_khong_can_dang_nhap(may, monkeypatch)
     goi = []
     monkeypatch.setattr(nen, "_tai", lambda z, x, y: goi.append((z, x, y)) or b"PNG-thu")
     nen._nho.clear()
-    assert nen.trong_vung(15, 26233, 14946) and not nen.trong_vung(15, 0, 0) and not nen.trong_vung(9, 409, 233) and not nen.trong_vung(20, 1, 1) and not nen.trong_vung(15, -1, 5)
+    assert nen.trong_vung(15, 26233, 14946) and not nen.trong_vung(15, 0, 0) and not nen.trong_vung(8, 204, 116) and not nen.trong_vung(20, 1, 1) and not nen.trong_vung(15, -1, 5)
     r = may.get("/thi-truong/nen/15/26233/14946.png")
     assert r.status_code == 200 and r.data == b"PNG-thu" and "max-age=604800" in r.headers["Cache-Control"]
     assert may.get("/thi-truong/nen/15/26233/14946.png").status_code == 200 and goi == [(15, 26233, 14946)]        # lần hai lấy từ bộ nhớ tạm

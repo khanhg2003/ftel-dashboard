@@ -14,7 +14,7 @@ from app.thi_truong.o_luoi import KHUNG
 
 NGUON = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 TEN_UNG_DUNG = "field-map-viewer/1.0"
-PHONG_TO = (10, 19)
+PHONG_TO = (9, 19)
 NHO_GIAY = 7 * 24 * 3600
 TOI_DA_O_NHO = 3000                 # mỗi ô vài chục KB: tối đa cỡ vài chục MB trong bộ nhớ
 TOI_DA_GOI_MOI_PHUT = 900

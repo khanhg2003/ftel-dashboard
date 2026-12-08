@@ -23,7 +23,7 @@ from app.thi_truong import doc_nguon, models
 from app.thi_truong import nguon_dvkh as dv
 
 NHOM = "thi_truong"
-MAC_DINH = {"ngay": 30, "su_co_toi_thieu": 5, "gap_muc_chung": 1.5, "dung_hen_toi_thieu": 80, "viec_toi_thieu": 10, "port_het": 10, "port_it": 25, "cu_sau_ngay": 35}
+MAC_DINH = {"ngay": 30, "su_co_toi_thieu": 5, "gap_muc_chung": 1.5, "dung_hen_toi_thieu": 80, "viec_toi_thieu": 10, "port_het": 10, "port_it": 25, "cu_sau_ngay": 35, "phu_hop_cap": 80}
 SU_CO = ("checklist", "checklist_sau_tk")
 MAU_KHACH = "khách đang dùng"      # mẫu số lấy từ file DVKH: tỷ lệ trên mẫu số này chỉ Ban Giám đốc được thấy (suy ngược ra được số khách)
 # trạng thái năng lực -> chữ hiển thị

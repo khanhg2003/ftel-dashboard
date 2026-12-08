@@ -1,4 +1,4 @@
-"""Tab "Tổng quan" của trang "Đi thị trường": bộ lọc, thẻ số, bản đồ nhiệt theo POP, số theo tháng, phường ưu tiên.
+"""Tab "Tổng quan" của trang "Đi thị trường": bộ lọc, thẻ số, bản đồ nhiệt theo phường, số theo tháng, phường ưu tiên.
 Ban Giám đốc và trưởng phòng đều xem (CEO chốt 08/12/2026); số Dịch vụ khách hàng chỉ Ban Giám đốc, chặn ở máy chủ (`bgd`)."""
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def _the_ban_do() -> html.Div:
                  html.Div(id="dtt-map-nhiet", className="dtt-map"),
                  html.Div(id="dtt-nhiet-phu", className="desc"),
                  dcc.Store(id="dtt-nhiet-bd"), dcc.Store(id="dtt-nhiet-chon"), dcc.Store(id="dtt-ve3")],
-                title="Bản đồ theo POP", desc="Chọn chỉ số để tô màu. Rê chuột vào một vùng để xem các số của khu đó, bấm để mở chi tiết.")
+                title="Bản đồ theo phường, xã", desc="Chọn chỉ số để tô màu. Rê chuột vào một phường để xem các số của phường đó, bấm để mở chi tiết.")
 
 
 def vung(thang: list[str]) -> list:
@@ -73,8 +73,13 @@ def lua_chon(khu: str, phuong: str | None) -> tuple[list[dict], list[dict]]:
             [{"label": p, "value": p} for p in sorted(set(pop[pop != ""]))])
 
 
-def the_port(khu: str, pops: set | None = None):
-    """Thẻ "Port còn trống", theo lần chốt mới nhất của từng POP; `pops` thu theo ô Phường / POP."""
+def the_port(khu: str, pops: set | None = None, phuong: str = "", df=None):
+    """Thẻ "Port còn trống", theo lần chốt mới nhất của từng POP; `pops` thu theo ô POP. Lọc một phường thì cộng hộp cáp nằm trong ranh phường, cùng số với bản đồ."""
+    if phuong:
+        x = nhiet.port_phuong(df).get(dv.khoa(phuong.partition("|")[2]))
+        if not x or not x["du"]:
+            return kpi("Port còn trống", "Chưa đủ số", "Chưa có đủ file hộp cáp của phường này")
+        return kpi("Port còn trống", so_vn(x["trong"]), f"trên {so_vn(x['tong'])} port của hộp cáp trong ranh phường")
     p = nl.doc_port_moi()
     if len(p) and khu:
         p = p[p["pop"].str.startswith(khu)]
@@ -96,7 +101,7 @@ def tong_quan(khu: str, thang: str, phuong: str = "", pop: str = "", bgd: bool =
     pops = set(hep.loc[(hep["pop"] != "") & ((hep.khu == khu) if khu else True), "pop"]) if phuong or pop else None
     the = [kpi("Hợp đồng tạo", so_vn(t["tao"]), f"{so_vn(t['so_phuong'])} phường, xã có hợp đồng"), kpi("Online", so_vn(t["online"]), "theo ngày online trong kỳ"),
            kpi("Tỷ lệ online", pct_vn(t["ty_le"]), f"{so_vn(t['online_lua'])} trong {so_vn(t['tao'])} hợp đồng tạo đã online"),
-           kpi("POP có hợp đồng", so_vn(t["so_pop"]), f"{pct_vn(t['co_pop'])} hợp đồng có mã POP"), the_port(khu, pops)]
+           kpi("POP có hợp đồng", so_vn(t["so_pop"]), f"{pct_vn(t['co_pop'])} hợp đồng có mã POP"), the_port(khu, pops, "" if pop else phuong, df)]
     phuong_bang = tab_db.them_can_di(db.bang(df, "phuong", khu, thang, den), tab_db._can_di())
     can = sorted((r for r in phuong_bang if r["can_di"] is not None), key=lambda r: -r["can_di"])[:8]
     moc_dv, giu = None, []
@@ -108,19 +113,21 @@ def tong_quan(khu: str, thang: str, phuong: str = "", pop: str = "", bgd: bool =
     return moc, the, tab_db.hinh_thang(db.theo_thang(hep, khu)), [r for r in phuong_bang if r["diem"] is not None][:8], can, moc_dv, giu
 
 
-def _dong_chu(ma: str, x: dict) -> list[str]:
-    """Các dòng hiện khi rê chuột vào vùng của một POP."""
+def _dong_chu(ten: str, x: dict) -> list[str]:
+    """Các dòng hiện khi rê chuột vào một phường."""
     r, port = x["dong"], x["port"]
-    ra = [ma + (f" · {r['doi_ung']}" if r and r["doi_ung"] else "")]
-    if r:
-        ra += [f"Hợp đồng tạo {so_vn(r['tao'])} · online {so_vn(r['online'])}",
-               f"Tỷ lệ online {pct_vn(r['ty_le'])} · đà tăng {'–' if r['da_tang'] is None else pct_vn(r['da_tang'], True)}",
-               "Tiềm năng: chưa đủ mẫu" if r["diem"] is None else f"Tiềm năng {r['diem']} / 100"]
-        if r["phong_chinh"]:
-            ra.append(f"Phòng bán nhiều: {r['phong_chinh']}")
+    it_mau = r["tao"] < db.MAU_TOI_THIEU
+    ra = [ten, f"Hợp đồng tạo {so_vn(r['tao'])} · online {so_vn(r['online'])}",
+          f"Tỷ lệ online {pct_vn(r['ty_le'])}{' (ít hợp đồng)' if it_mau else ''} · đà tăng {'–' if r['da_tang'] is None else pct_vn(r['da_tang'], True)}",
+          "Tiềm năng: chưa đủ mẫu" if r["diem"] is None else f"Tiềm năng {r['diem']} / 100"]
+    if r["phong_chinh"]:
+        ra.append(f"Phòng bán nhiều: {r['phong_chinh']}")
+    if not port:
+        ra.append("Chưa có số port")
+    elif port["du"]:
+        ra.append(f"Port trống {so_vn(port['trong'])} / {so_vn(port['tong'])}")
     else:
-        ra.append("Chưa có hợp đồng trong kỳ")
-    ra.append(f"Port trống {so_vn(port[0])} / {so_vn(port[1])}" if port else "Chưa có số port")
+        ra.append(f"Port: chưa đủ số, mới có hộp cáp cho {pct_vn(port['phu'])} hợp đồng")
     return ra
 
 
@@ -134,21 +141,23 @@ def _chu_giai_mau(chi_so: str, giai: list[tuple]) -> list:
 
 
 def ban_do(khu: str, thang: str, phuong: str, pop: str, chi_so: str):
-    """(dữ liệu vẽ cho trình duyệt, chú giải, dòng nói rõ độ phủ)."""
+    """(dữ liệu vẽ cho trình duyệt, chú giải, dòng nói rõ cách tô và chỗ thiếu)."""
     den, df = tab_db._du_lieu()
-    rows = db.bang(loc_dia_ban(df, phuong, pop), "pop", khu, thang, den) if den else []
-    kq = nhiet.tinh(rows, nl.doc_port_moi(), chi_so, None if phuong or pop else khu)
-    khoa = {p: f"{x['dong']['khu']}|{p}" if x["dong"] else "" for p, x in kq["pop"].items()}
-    du_lieu = {"o": kq["o"], "pop": {p: {"mau": x["mau"], "khoa": khoa[p], "chu": _dong_chu(p, x)} for p, x in kq["pop"].items()}, "vua": f"{khu}|{phuong or ''}|{pop or ''}"}
-    if not kq["co_hop"]:
-        return du_lieu, [], "Chưa nạp hộp cáp nên chưa tô được bản đồ. Ban Giám đốc nạp file .har ở tab Nguồn dữ liệu."
-    phu = f"Tô được {so_vn(kq['so_ve'])} POP"
-    if kq["phu"] is not None:
-        phu += f", chiếm {pct_vn(kq['phu'])} hợp đồng tạo đang lọc"
-    phu += f". {so_vn(kq['thieu'])} POP có hợp đồng nhưng chưa có vị trí hộp cáp nên không hiện." if kq["thieu"] else "."
-    phu += " Hợp đồng không có toạ độ: vùng của mỗi POP lấy theo vị trí hộp cáp của POP đó."
+    rows = db.bang(loc_dia_ban(df, phuong, pop), "phuong", khu, thang, den) if den else []
+    port = nhiet.port_phuong(df, pop) if den else {}
+    kq = nhiet.tinh(rows, port, chi_so)
+    du_lieu = {"phuong": {ten: {"mau": x["mau"], "khoa": x["dong"]["khoa"], "chu": _dong_chu(ten, x)} for ten, x in kq["phuong"].items()},
+               "vua": f"{khu}|{phuong or ''}|{pop or ''}"}
+    phu = f"Tô theo phường ghi trên hợp đồng: {so_vn(kq['so_ve'])} phường, xã"
+    ty = "gần 100%" if kq["ngoai"] and pct_vn(kq["phu"]) == "100%" else pct_vn(kq["phu"])          # còn hợp đồng không vẽ được thì không làm tròn thành đủ
+    phu += "." if kq["phu"] is None else f", chiếm {ty} hợp đồng tạo đang lọc."
+    if kq["ngoai"]:
+        phu += f" {so_vn(kq['ngoai'])} hợp đồng ghi tên phường không có trên bản đồ."
     if chi_so == "port":
-        phu += " Port là số chụp mới nhất, không đổi theo ô Kỳ."
+        du = sum(1 for x in kq["phuong"].values() if x["port"] and x["port"]["du"])
+        phu += (f" Port cộng từ hộp cáp nằm trong ranh phường: {so_vn(du)} phường đủ số, {so_vn(kq['so_ve'] - du)} phường chưa đủ file hộp cáp nên để xám."
+                " Port là số chụp mới nhất, không đổi theo ô Kỳ. Cột Port trống ở tab Phường / xã gộp theo POP nên có thể khác.")
+    phu += " Ranh phường lấy từ OpenStreetMap, chỉ để nhìn tổng quan, không phải bản đồ hành chính chính thức."
     return du_lieu, _chu_giai_mau(chi_so, kq["giai"]), phu
 
 
@@ -179,11 +188,11 @@ def cb_ban_do(tab, khu, thang, phuong, pop, chi_so):
     return ban_do(khu or "", thang or "", phuong or "", pop or "", chi_so or "online")
 
 
-def cb_mo_pop(chon):
-    """Bấm một vùng trên bản đồ -> cửa sổ chi tiết của POP đó (dùng chung với tab Phân tích POP)."""
+def cb_mo_phuong(chon):
+    """Bấm một phường trên bản đồ -> cửa sổ chi tiết của phường đó (dùng chung với tab Phường / xã)."""
     if not chon or not chon.get("khoa"):
         raise PreventUpdate
-    tieu_de, than = tab_db.chi_tiet("pop", chon["khoa"], quyen.la_bgd(current_user))
+    tieu_de, than = tab_db.chi_tiet("phuong", chon["khoa"], quyen.la_bgd(current_user))
     return "modal mo", tieu_de, than
 
 
@@ -197,5 +206,5 @@ def register(app):
        Output("dtt-tq-dvkh", "children"), Output("dtt-tq-giu", "rowData"), *loc)(cb_tong_quan)
     cb(Output("dtt-nhiet-bd", "data"), Output("dtt-nhiet-giai", "children"), Output("dtt-nhiet-phu", "children"), *loc, Input("dtt-nhiet-cs", "value"))(cb_ban_do)
     cb(Output("dtt-db-md", "className", allow_duplicate=True), Output("dtt-db-md-tieu-de", "children", allow_duplicate=True), Output("dtt-db-md-than", "children", allow_duplicate=True),
-       Input("dtt-nhiet-chon", "data"), prevent_initial_call=True)(cb_mo_pop)
+       Input("dtt-nhiet-chon", "data"), prevent_initial_call=True)(cb_mo_phuong)
     clientside_callback(ClientsideFunction(namespace="dtt", function_name="veNhiet"), Output("dtt-ve3", "data"), Input("dtt-nhiet-bd", "data"), Input("dtt-tab", "value"))
