@@ -9,7 +9,8 @@ Cột: PKD | Nhân sự | INTERNET (Mục tiêu, Số tồn, Số online, Tỷ l
 PTTB CNQL MỚI = hợp đồng có CN Quản lý thuộc chi nhánh (DNG_01/DNG_02/QNM),
 đã đối chiếu khớp 20/20 phòng với file hiện tại.
 PTTB CNQL CŨ (chủ app thêm 08/12/2026) = như trên nhưng KHÔNG tính CN Quản lý QNM, chỉ DNG_01/DNG_02;
-đếm như nhau cho mọi phòng (kể cả phòng Quảng Nam), tỷ lệ cũng chia cho tổng online của dòng.
+CHỈ tính phòng Đà Nẵng: phòng Quảng Nam để trống, dòng tổng (bầy, toàn chi nhánh) chỉ cộng phòng Đà Nẵng
+và tỷ lệ chia cho online của đúng các phòng Đà Nẵng đó; dòng không có phòng Đà Nẵng nào thì để trống.
 
 MTTN (chốt với chủ app 01/10/2026): hiện thêm trong ngoặc cạnh "Số online" và "Tỷ lệ" của PTTB
 CNQL, ví dụ "210 (65)" và "31% (62%)" - CHỈ ở đúng phòng có bật MTTN (`app.mttn`, hiện là IBB7) và
@@ -231,13 +232,20 @@ def bang_tong_quan(thang: str, ngay: int | None = None,
         "ngay_vvip": cot("ngay_vvip"),
     }, index=codes)
 
+    # PTTB CNQL cũ chỉ tính phòng Đà Nẵng; hai cột phụ này cộng theo dòng tổng rồi bỏ ở `_them_ty_le`
+    la_dng = pd.Series([meta[c].get("chi_nhanh") != "QNM" for c in codes], index=codes)
+    df["phong_cu"] = la_dng.astype(int)
+    df["online_cu"] = df.online.where(la_dng, 0)
+    df["cnql_cu"] = df.cnql_cu.where(la_dng, 0)
+
     # MTTN chỉ hiện (số) cạnh PTTB CNQL ở đúng phòng có bật MTTN và dòng tổng bầy chứa phòng đó -
     # chốt với chủ app 01/10/2026, không hiện ở bầy khác (dù cộng ra 0) hay dòng tổng chi nhánh/toàn phòng.
     mttn_phong_bat = set(mttn.cau_hinh()["phong"])
     mttn_bay_bat = {meta[c]["bay"] for c in mttn_phong_bat if c in meta}
 
     # "Chưa gán phòng" chỉ hiện khi còn số (HĐ của sale chi nhánh khác đã loại khỏi báo cáo, xem org.yml)
-    cot_dem = [c for c in df.columns if c not in ("phong", "bay", *COT_KHONG_CONG, "mt_camera")]
+    cot_dem = [c for c in df.columns
+               if c not in ("phong", "bay", *COT_KHONG_CONG, "mt_camera", "phong_cu", "online_cu")]
     if "CHUA_GAN" in df.index and not df.loc["CHUA_GAN", cot_dem].any():
         df = df.drop("CHUA_GAN")
     rows = []
@@ -301,7 +309,8 @@ def _them_ty_le(out: pd.DataFrame, tam_tinh: bool = False) -> pd.DataFrame:
                           out.ck_online.replace(0, np.nan) * 100).round(0)
     out["fpl_ty_le"] = _ty_le(out.fpl_combo, out.online)
     out["cnql_ty_le"] = _ty_le(out.cnql, out.online)
-    out["cnql_cu_ty_le"] = _ty_le(out.cnql_cu, out.online)
+    out["cnql_cu"] = out.cnql_cu.where(out.phong_cu > 0)
+    out["cnql_cu_ty_le"] = _ty_le(out.cnql_cu, out.online_cu)
     out["mttn_ty_le"] = _ty_le(out.mttn, out.online)
     out["vvip_ty_le"] = _ty_le(out.vvip, out.online)
     out["htkh_camera"] = _ty_le(out.camera, out.mt_camera)
@@ -313,7 +322,7 @@ def _them_ty_le(out: pd.DataFrame, tam_tinh: bool = False) -> pd.DataFrame:
                                "Chưa đạt" if tam_tinh else "Không đạt")
     if not (out[out.loai_dong == "data"].mt_internet > 0).any():
         out["ket_luan"] = "—"
-    return out.replace({np.nan: None})
+    return out.drop(columns=["phong_cu", "online_cu"]).replace({np.nan: None})
 
 
 def lan_nap_so_cuoi() -> datetime | None:

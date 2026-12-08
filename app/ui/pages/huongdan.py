@@ -139,7 +139,7 @@ def layout():
                 _muc("Số tồn", "", "Đã ký hợp đồng nhưng chưa online, và còn nằm trong file mới nhất."),
                 _muc("V.VIP", "", "Hợp đồng có gói truyền hình V.VIP, đã gồm cả V.VIP Plus."),
                 _muc("PTTB CNQL", "", "Hợp đồng do chi nhánh quản lý sau bán. Cột MỚI tính Đà Nẵng và Quảng Nam, "
-                                      "cột CŨ chỉ tính Đà Nẵng."),
+                                      "cột CŨ chỉ tính phòng Đà Nẵng và hợp đồng Đà Nẵng quản lý."),
                 _muc("Bầy", "", "Nhóm nhiều phòng kinh doanh, xếp lại được theo từng tháng."),
                 _muc("Acc inside", "", "Tài khoản nhân viên trên hệ thống bán hàng "
                                        "(vd: DNG.HongDTA3) - căn cứ gán hợp đồng về phòng."),

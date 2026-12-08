@@ -357,7 +357,7 @@ def _cols(thang: str, ngay: int, gon: bool = False, tu: str | None = None):
         {"headerName": "PTTB CNQL CŨ", "children": [
             {"headerName": "Số online ⓘ", "field": "cnql_cu", "width": 82, "valueFormatter": SO,
              "headerClass": "co-chu-thich",
-             "headerTooltip": "Hợp đồng có CN Quản lý là DNG_01 hoặc DNG_02.\nKhông tính Quảng Nam (QNM)."},
+             "headerTooltip": "Hợp đồng có CN Quản lý là DNG_01 hoặc DNG_02.\nChỉ tính phòng Đà Nẵng: phòng Quảng Nam để trống, dòng tổng chỉ cộng phòng Đà Nẵng."},
             {"headerName": "Tỷ lệ", "field": "cnql_cu_ty_le", "width": w, "valueFormatter": PCT,
              "cellStyle": _heat("ty_le")},
         ]},

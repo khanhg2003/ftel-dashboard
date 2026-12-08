@@ -28,7 +28,7 @@ COT_TONG = {"phong": "Phòng", "nhan_su": "Nhân sự", "mt_internet": "MT Inter
             "htkh_internet": "%HTKH", "ck_online": "Cùng kỳ", "tang_truong": "%Tăng trưởng",
             "so_ton": "Số tồn", "vvip": "V.VIP", "vvip_ty_le": "%VVIP/PTTB", "fpl_combo": "FPT Play",
             "camera": "Camera", "mt_camera": "MT Camera", "htkh_camera": "%HTKH Camera",
-            "cnql": "PTTB CNQL mới", "cnql_cu": "PTTB CNQL cũ (không tính QNM)", "ngay_online": "Online ngày cuối", "mt_ngay": "MT ngày",
+            "cnql": "PTTB CNQL mới", "cnql_cu": "PTTB CNQL cũ (chỉ Đà Nẵng)", "ngay_online": "Online ngày cuối", "mt_ngay": "MT ngày",
             # tính sẵn cho insight - AI không phải tự làm phép tính
             "chenh_tien_do": "Chênh tiến độ", "chenh_ck": "Chênh cùng kỳ (số)", "dong_gop": "% phần tăng/giảm của cả chi nhánh",
             "mau_nho": "Mẫu nhỏ", "tuan_nay": "7 ngày gần nhất", "tuan_truoc": "7 ngày trước đó",
