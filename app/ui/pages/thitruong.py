@@ -1,5 +1,5 @@
 """Trang "Đi thị trường" (`/dithitruong`): BGĐ và trưởng phòng bán hàng DNG (khi BGĐ bật mở). Tab Đăng ký buổi đi ở đây; Theo dõi, Link cho sale, Cài đặt ở
-`thitruong_theo_doi.py`; Nhật ký thị trường ở `thitruong_nhat_ky.py` + `thitruong_nk_form.py`, Đối thủ & khách hàng (cộng từ nhật ký) ở `thitruong_doi_thu.py`; Tổng quan (bản đồ theo POP) ở `thitruong_tong_quan.py`; Phường / xã, Phân tích POP, So sánh khu vực ở `thitruong_dia_ban.py`; Tư vấn triển khai gồm `thitruong_de_xuat.py` (đề xuất tuần) và `thitruong_tu_van.py`; Nguồn dữ liệu (nạp file Kỹ thuật, port) ở `thitruong_nguon.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
+`thitruong_theo_doi.py`; Nhật ký thị trường ở `thitruong_nhat_ky.py` + `thitruong_nk_form.py`, Đối thủ & khách hàng (cộng từ nhật ký) ở `thitruong_doi_thu.py`; Tổng quan (bản đồ theo POP) ở `thitruong_tong_quan.py`; Phường / xã, Phân tích POP, So sánh khu vực ở `thitruong_dia_ban.py`; Đề xuất đi đâu gồm `thitruong_de_xuat.py` (đề xuất tuần) và `thitruong_tu_van.py`; Nguồn dữ liệu (nạp file Kỹ thuật, port) ở `thitruong_nguon.py`. Bản đồ do `assets/thi_truong.js` vẽ (Leaflet + nền OpenStreetMap, chỉ tải khi mở trang). Mọi kiểm tra quyền và luật nằm ở `app/thi_truong/`."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -35,7 +35,7 @@ def _ngay_chon(ch: dict) -> list[dict]:
 
 def _che_do(ch: dict) -> html.Div:
     if not ch["mo"]:
-        return alert("Mục này CHƯA MỞ cho trưởng phòng và sale: chỉ Ban Giám đốc thấy, link sale chưa ghi được điểm. Bật ở tab Cài đặt.", "warn")
+        return alert("Mục này CHƯA MỞ cho trưởng phòng và sale: chỉ Ban Giám đốc thấy, link sale chưa ghi được điểm. Bật ở Thiết lập → Cài đặt.", "warn")
     if not ch["chan"]:
         return alert("Giai đoạn GHI NHẬN: ô đỏ / vàng chỉ cảnh báo, chưa chặn.", "info")
     return alert(f"Đang CHẶN: ô đỏ (phòng khác đi trong {ch['ngay_do']} ngày hoặc đang giữ) phải được Ban Giám đốc duyệt; ô vàng phải ghi lý do.", "info")
@@ -70,29 +70,33 @@ def _form_dang_ky(ch: dict) -> html.Div:
     ], className="dtt-form")
 
 
-def _nhom_tab(bgd: bool) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Hai nhóm tab nhỏ của mục (CEO chốt 08/12/2026; không thêm mục ở menu trái, chốt 05/12). Tư vấn triển khai, Nguồn dữ liệu, Cài đặt chỉ Ban Giám đốc."""
-    phan_tich = [("tq", "Tổng quan"), ("dt", "Đối thủ & khách hàng"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực")]
-    thuc_dia = [("dk", "Đăng ký buổi đi"), ("td", "Theo dõi"), ("nk", "Nhật ký thị trường"), ("link", "Link cho sale")]
+def _nhom_tab(bgd: bool) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """Menu nhỏ theo đúng trình tự công việc (CEO yêu cầu 08/12/2026; không thêm mục ở menu trái): [(bước, câu hỏi của bước, [(tab, nhãn)])].
+    Đề xuất đi đâu và cả bước Thiết lập chỉ Ban Giám đốc. Bấm một bước thì mở tab đầu của bước đó nên tab hay dùng đứng trước."""
+    xem = [("tq", "Tổng quan"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực"), ("dt", "Đối thủ & khách hàng")]
+    chon = ([("tv", "Đề xuất đi đâu")] if bgd else []) + [("dk", "Đăng ký buổi đi")]
+    di = [("td", "Theo dõi"), ("nk", "Nhật ký thị trường"), ("link", "Link cho sale")]
+    ra = [("Xem thị trường", "Khu nào đáng chú ý?", xem), ("Chọn nơi đi", "Đi đâu, ai đi, ngày nào?", chon), ("Đi thực địa", "Đi tới đâu, thu được gì?", di)]
     if bgd:
-        phan_tich += [("tv", "Tư vấn triển khai"), ("nd", "Nguồn dữ liệu")]
-        thuc_dia.append(("cd", "Cài đặt"))
-    return [("Phân tích thị trường", phan_tich), ("Đi thực địa", thuc_dia)]
+        ra.append(("Thiết lập", "Nạp dữ liệu, công tắc", [("nd", "Nguồn dữ liệu"), ("cd", "Cài đặt")]))
+    return ra
 
 
 def _tab(bgd: bool) -> list[tuple[str, str]]:
-    return [t for _, ds in _nhom_tab(bgd) for t in ds]
+    return [t for _, _, ds in _nhom_tab(bgd) for t in ds]
 
 
-def _thanh_tab(bgd: bool, mo_dau: str) -> dcc.Tabs:
-    """Một `dcc.Tabs` cho cả hai nhóm (một giá trị `dtt-tab`); tên nhóm và chỗ xuống hàng là các mục bị khoá, không bấm được."""
-    con = []
-    for i, (ten, ds) in enumerate(_nhom_tab(bgd)):
-        if i:
-            con.append(dcc.Tab(label="", value=f"ngat{i}", disabled=True, disabled_className="dtt-ngat"))
-        con.append(dcc.Tab(label=ten, value=f"nhom{i}", disabled=True, disabled_className="dtt-nhan-nhom"))
-        con += [dcc.Tab(label=nhan, value=v, className="seg-item", selected_className="seg-item active") for v, nhan in ds]
-    return dcc.Tabs(id="dtt-tab", value=mo_dau, className="seg dtt-tabs", mobile_breakpoint=0, children=con)
+def _thanh_tab(bgd: bool, mo_dau: str) -> html.Div:
+    """Hàng trên là các bước, hàng dưới là tab của bước đang mở. Chỉ một `dcc.Tabs` (một giá trị `dtt-tab`); tab ngoài bước được CSS ẩn theo lớp `nhom-i`,
+    nên nơi nào đổi `dtt-tab` thì bước tự theo (`assets/thi_truong.js`)."""
+    nhom = _nhom_tab(bgd)
+    dang = next(i for i, (_, _, ds) in enumerate(nhom) if mo_dau in dict(ds))
+    nut = [html.Button([html.Span("⚙" if i == 3 else str(i + 1), className="dtt-buoc-so"), html.Span([html.B(ten), html.Small(hoi)], className="dtt-buoc-chu")],
+                       id={"type": "dtt-buoc", "i": i}, n_clicks=0, type="button", className="dtt-buoc" + (" thiet-lap" if i == 3 else "") + (" active" if i == dang else ""))
+           for i, (ten, hoi, _) in enumerate(nhom)]
+    tabs = [dcc.Tab(label=nhan, value=v, className=f"seg-item dtt-n{i}", selected_className=f"seg-item active dtt-n{i}") for i, (_, _, ds) in enumerate(nhom) for v, nhan in ds]
+    return html.Div([html.Div(nut, className="dtt-buoc-hang"), dcc.Tabs(id="dtt-tab", value=mo_dau, className="seg dtt-tabs", mobile_breakpoint=0, children=tabs),
+                     dcc.Store(id="dtt-nhom", data=[[v for v, _ in ds] for _, _, ds in nhom]), dcc.Store(id="dtt-ve4")], id="dtt-nav", className=f"dtt-nav nhom-{dang}")
 
 
 def layout():
@@ -220,7 +224,7 @@ def cb_dang_ky(n, phong, ngay, sale, chien_dich, khus):
         return alert(str(e), "bad"), no_update, no_update
     except (TypeError, ValueError):
         return alert("Thiếu thông tin đăng ký, kiểm tra lại ngày và phòng.", "bad"), no_update, no_update
-    tin = [html.Div("Đã đăng ký buổi đi. Gửi link cho sale ở tab “Link cho sale” (mỗi người một link, dùng lại cho các buổi sau).")]
+    tin = [html.Div("Đã đăng ký buổi đi. Gửi link cho sale ở Đi thực địa → Link cho sale (mỗi người một link, dùng lại cho các buổi sau).")]
     if kq["cho_duyet"]:
         tin.append(html.Div(f"Chờ Ban Giám đốc duyệt: {', '.join(kq['cho_duyet'])}."))
     tin += [html.Div(c, className="dtt-ly-do") for c in kq["canh_bao"][:6]]
@@ -261,6 +265,9 @@ def register(app):
     cb(Output("dtt-ds-buoi", "children"), Input("dtt-ngay", "value"), Input("dtt-moi", "data"))(lambda ngay, _m: ve_ds_buoi(ngay))
     cb(Output("dtt-tb", "children", allow_duplicate=True), Output("dtt-moi", "data", allow_duplicate=True), Input({"type": "dtt-huy", "id": ALL}, "n_clicks"),
        Input({"type": "dtt-duyet", "id": ALL, "ok": ALL}, "n_clicks"), State("dtt-moi", "data"), prevent_initial_call=True)(cb_huy_duyet)
+    clientside_callback(ClientsideFunction(namespace="dtt", function_name="toBuoc"), Output("dtt-ve4", "data"), Input("dtt-tab", "value"), State("dtt-nhom", "data"))
+    clientside_callback(ClientsideFunction(namespace="dtt", function_name="chonBuoc"), Output("dtt-tab", "value", allow_duplicate=True),
+                        Input({"type": "dtt-buoc", "i": ALL}, "n_clicks"), State("dtt-nhom", "data"), State("dtt-tab", "value"), prevent_initial_call=True)
     clientside_callback(ClientsideFunction(namespace="dtt", function_name="veDangKy"), Output("dtt-ve1", "data"),
                         Input("dtt-bd", "data"), Input("dtt-chon", "data"), Input("dtt-loai", "value"), Input("dtt-tab", "value"))
     from app.ui.pages import thitruong_theo_doi as td

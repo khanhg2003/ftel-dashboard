@@ -2315,9 +2315,31 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-ha-tang i:first-child { margin-left: 0; }
 .dtt-m-con { background: #04843F; }
 
-/* Đi thị trường: hai nhóm tab (tên nhóm đứng đầu mỗi hàng) */
-.dtt-tabs .dtt-nhan-nhom { flex: 0 0 168px; align-self: center; padding: 6px 10px; border: 0; background: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted, #5B6B7D) !important; text-align: left; cursor: default; }
-.dtt-tabs .dtt-ngat { flex: 0 0 100%; height: 0; padding: 0; border: 0; margin: 0; overflow: hidden; }
+/* Đi thị trường: menu hai tầng (bước công việc ở trên, tab của bước ở dưới) */
+.dtt-nav { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.dtt-buoc-hang { display: flex; border-bottom: 1px solid var(--border); }
+.dtt-buoc { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 16px; border: 0; border-right: 1px solid var(--border); border-bottom: 3px solid transparent; background: transparent; text-align: left; font-family: inherit; color: var(--text); cursor: pointer; }
+.dtt-buoc:last-child { border-right: 0; }
+.dtt-buoc:hover { background: #F4F7FA; }
+.dtt-buoc.thiet-lap { flex: 0 0 auto; }
+.dtt-buoc-so { flex: 0 0 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.dtt-buoc-chu { display: flex; flex-direction: column; min-width: 0; }
+.dtt-buoc-chu b { font-size: 14px; }
+.dtt-buoc-chu small { font-size: 12px; color: var(--text-muted); }
+.dtt-buoc.active { border-bottom-color: var(--fpt-blue-700); background: #F4F8FC; }
+.dtt-buoc.active .dtt-buoc-so { background: var(--fpt-blue-700); border-color: var(--fpt-blue-700); color: #fff; }
+.dtt-buoc.active .dtt-buoc-chu b { color: var(--fpt-blue-700); }
+.dtt-nav .dtt-tabs.seg, .dtt-nav .dtt-tabs .seg { display: flex !important; flex-wrap: wrap; width: 100% !important; background: transparent; border-radius: 0; padding: 7px 10px; gap: 4px; }
+.dtt-nav .dtt-tabs .seg-item.active { background: #E7F0F9 !important; box-shadow: none; }
+.dtt-nav.nhom-0 .dtt-tabs .seg-item:not(.dtt-n0),
+.dtt-nav.nhom-1 .dtt-tabs .seg-item:not(.dtt-n1),
+.dtt-nav.nhom-2 .dtt-tabs .seg-item:not(.dtt-n2),
+.dtt-nav.nhom-3 .dtt-tabs .seg-item:not(.dtt-n3) { display: none !important; }
+@media (max-width: 760px) {
+  .dtt-buoc-hang { flex-wrap: wrap; }
+  .dtt-buoc, .dtt-buoc.thiet-lap { flex: 1 1 50%; padding: 9px 10px; gap: 8px; border-bottom-width: 3px; }
+  .dtt-buoc-chu small { display: none; }
+}
 /* sáu chỉ số của bản đồ nhiệt xuống dòng ở màn hẹp, không bị cắt */
 #dtt-nhiet-cs.seg, #dtt-nhiet-cs .seg { flex-wrap: wrap; max-width: 100%; }
 /* vòng gộp hộp cáp: màu theo SỐ HỘP như map.fpt.net (không phải đánh giá port) */

@@ -224,9 +224,28 @@
     if ((lan || 0) < 20) setTimeout(function () { khiSanSang(id, lam, (lan || 0) + 1); }, 200);
   }
 
+  // đổi lớp ngay trên trang (đợi Dash vẽ lại thì trễ cả giây); máy chủ không bao giờ gửi lại các lớp này
+  function veBuoc(i) {
+    var nav = document.getElementById("dtt-nav");
+    if (!nav || i < 0) return;
+    nav.className = "dtt-nav nhom-" + i;
+    nav.querySelectorAll(".dtt-buoc").forEach(function (b, j) { b.classList.toggle("active", j === i); });
+  }
+
   if (typeof module !== "undefined" && module.exports) { module.exports = { chonMoi: chonMoi, chuHaTang: chuHaTang }; return; }
   window.dash_clientside = Object.assign(window.dash_clientside || {}, {
     dtt: {
+      // menu nhỏ hai tầng: bước đang mở suy ra từ tab đang mở, bấm bước khác thì mở tab đầu của bước đó
+      toBuoc: function (tab, nhom) {
+        veBuoc(nhom.findIndex(function (ds) { return ds.indexOf(tab) >= 0; }));
+        return window.dash_clientside.no_update;
+      },
+      chonBuoc: function (bam, nhom, tab) {
+        var t = window.dash_clientside.callback_context.triggered_id;
+        if (!t || !bam.some(Boolean) || nhom[t.i].indexOf(tab) >= 0) return window.dash_clientside.no_update;
+        veBuoc(t.i);
+        return nhom[t.i][0];
+      },
       veDangKy: function (du_lieu, chon, loai, tab) {
         if (tab === "dk") khiSanSang("dtt-map-dk", function () { veDangKy_(du_lieu, chon, loai); });
         return window.dash_clientside.no_update;
