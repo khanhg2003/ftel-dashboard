@@ -183,11 +183,17 @@ def _thang_trong_khung(den: date) -> list[str]:
     return [str(m) for m in pd.period_range(db.tu_ngay(den), den, freq="M")]
 
 
+def _dung_khu(khu: str, pop: str) -> bool:
+    """Một POP có hợp đồng do CN bên kia quản lý thì hiện hai dòng; số rời mạng là của cả POP nên chỉ gắn vào dòng đúng khu theo mã POP, tránh đọc thành gấp đôi."""
+    return pop.startswith(khu)
+
+
 def them_roi_pop(rows: list[dict], cac_thang: list[str]) -> str:
     """Gắn số rời mạng và lý do vào dòng POP (chỉ gọi cho Ban Giám đốc); trả câu ghi khoảng tháng của số."""
     kq = roi_pop.theo_pop(cac_thang)
     for r in rows:
-        r["roi_so"], r["roi_ly_do"] = kq["so"].get(r["ten"]), kq["ly_do"].get(r["ten"], "")
+        dung = _dung_khu(r["khu"], r["ten"])
+        r["roi_so"], r["roi_ly_do"] = (kq["so"].get(r["ten"]), kq["ly_do"].get(r["ten"], "")) if dung else (None, "")
     return f"Rời mạng theo POP {kq['ky']}." if kq["ky"] else "Chưa có số rời mạng theo POP cho kỳ này."
 
 
@@ -374,7 +380,7 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
     if cap == "phuong":
         from app.ui.pages.thitruong_doi_thu import khoi_phuong
         than += (khoi_roi_mang(ten) if khu == "DNG" and not bgd else []) + khoi_phuong(ten)
-    if cap == "pop" and bgd:
+    if cap == "pop" and bgd and _dung_khu(khu, ten):
         than += khoi_roi_pop(ten)
     than += khoi_nang_luc(cap, ten, den, bgd)
     if cap == "phuong" and khu == "DNG":

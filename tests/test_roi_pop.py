@@ -104,3 +104,6 @@ def test_so_roi_mang_theo_pop_chi_ban_giam_doc(monkeypatch):
         moc, cot, rows, _ = tab_db.cb_bang("pop", "DNG", "")
         assert {"roi_so", "roi_ly_do"} <= {c["field"] for c in cot} and rows[0]["roi_so"] == 9 and "Rời mạng theo POP tháng 01/2026 đến 02/2026." in moc
         assert "Rời mạng của POP năm 2026: 10 lượt" in repr(tab_db.cb_chi_tiet([{"khoa": "DNG|DNGP001"}], "pop"))
+        hai = [{"khu": "DNG", "ten": "DNGP001"}, {"khu": "QNM", "ten": "DNGP001"}]
+        tab_db.them_roi_pop(hai, ["2026-01", "2026-02"])
+        assert [r["roi_so"] for r in hai] == [9, None] and hai[1]["roi_ly_do"] == "", "POP hiện ở hai khu thì chỉ tính một dòng"
