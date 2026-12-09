@@ -53,7 +53,7 @@ def phan_hoi_cua(lan_id: int) -> dict:
         return {(r.phong, r.ma): (r.y_kien, r.ly_do) for r in s.execute(select(TtDoiAiPhanHoi).where(TtDoiAiPhanHoi.lan_id == lan_id)).scalars()}
 
 
-def _y_kien_gan_day(nay: date) -> list[tuple]:
+def y_kien_gan_day(nay: date) -> list[tuple]:
     """Ý kiến mới nhất cho mỗi (phòng, phường) trong `BAC_NGAY` ngày."""
     dam_bao_bang()
     tu = datetime.combine(nay - timedelta(days=BAC_NGAY), datetime.min.time())
@@ -103,21 +103,21 @@ def _tu_nhat_ky(kho: dict) -> list[dict]:
     for (ngay, phong, ma), g in sorted(gop.items(), reverse=True):
         loai, chu = do_chuyen_di(kho, phong, ma, ngay)
         dau = f"{phong} đi {kho['phuong'][ma]['phuong']} ngày {ngay:%d/%m}: gặp {g['ho_gap']} hộ, ký tại chỗ {g['ky_nong']}, thu {g['data_khtn']} data."
-        ra.append({"ma": ma, "phong": phong, "loai": loai, "chu": f"{dau} {chu}"})
+        ra.append({"ma": ma, "phong": phong, "ngay": ngay, "loai": loai, "chu": f"{dau} {chu}"})
     return ra
 
 
 def hoc(kho: dict, nay: date) -> list[dict]:
     """Rút bài học rồi ÁP DỤNG vào `kho`: thêm vào hồ sơ phường, đặt `kho["bac"]` = {(phòng, mã): lý do}. Trả các bài học."""
     bai = _tu_nhat_ky(kho)
-    for phong, ma, y_kien, ly_do, luc in _y_kien_gan_day(nay):
+    for phong, ma, y_kien, ly_do, luc in y_kien_gan_day(nay):
         if ma not in kho["phuong"]:
             continue
         chu = f"Ban Giám đốc {Y_KIEN[y_kien]} giao {kho['phuong'][ma]['phuong']} cho {phong} ({luc:%d/%m})"
         if y_kien == "bac":
             kho["bac"][(phong, ma)] = LY_DO.get(ly_do, LY_DO["khac"])
             chu += f": {kho['bac'][(phong, ma)]}"
-        bai.append({"ma": ma, "phong": phong, "loai": y_kien, "chu": chu + "."})
+        bai.append({"ma": ma, "phong": phong, "ngay": luc.date(), "loai": y_kien, "chu": chu + "."})
     for b in bai:
         ho_so = kho["phuong"][b["ma"]]["bai_hoc"]
         if len(ho_so) < BAI_MOI_PHUONG:

@@ -149,7 +149,12 @@ def ve_trang_thai(lan: dict | None) -> str:
     kq = lan["ket_qua"]
     ngay = lambda iso: f"{iso[8:10]}/{iso[5:7]}"                                                  # noqa: E731
     tien = f"{lan['chi_phi']:.3f}".replace(".", ",")
-    nguon = f"phương án do AI lập, lượt này tốn khoảng {tien} USD" if lan["nguon"] == "ai" else "phương án lập theo luật, không dùng AI"
+    if lan["nguon"] == "ai":
+        nguon = f"phương án do AI lập, lượt này tốn khoảng {tien} USD"
+    elif lan["chi_phi"]:
+        nguon = f"AI làm chưa đạt nên phương án lập theo luật, lượt này vẫn tốn khoảng {tien} USD"
+    else:
+        nguon = "phương án lập theo luật, không dùng AI"
     return f"{dau} · kế hoạch {ngay(kq['tu'])} đến {ngay(kq['den'])} · {nguon}."
 
 

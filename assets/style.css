@@ -2597,3 +2597,14 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .doi-tin { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .doi-bong { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5; flex: 1 1 320px; max-width: 460px; }
 
+/* Trí nhớ đội AI: bảng lỗi nhỏ và các ô bài học theo phường */
+#dtt-so-than h4 { margin: 18px 0 8px; }
+#dtt-so-than .kpi-row { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+#dtt-so-than ul { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+.doi-so-loi { border-collapse: collapse; font-size: 13.5px; }
+.doi-so-loi th, .doi-so-loi td { border: 1px solid var(--border); padding: 5px 12px; text-align: left; }
+.doi-so-loi td + td, .doi-so-loi th + th { text-align: right; }
+.doi-so-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.doi-so-o { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+@media (max-width: 620px) { .doi-so-luoi { grid-template-columns: 1fr; } }
+

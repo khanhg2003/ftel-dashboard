@@ -427,3 +427,77 @@ def test_dong_y_bac_tu_man_hinh_ghi_vao_database():
         assert "mới nhất" in man.cb_y_kien(1, 0, None, lan + 9, {"type": "dtt-ai-ok", "i": 1})
         assert "Đã ghi: bác" in str(man.ve_phuong_an(doi_ai.moi_nhat()))
     assert hoc.phan_hoi_cua(lan) == {(p["phong"], p["ma"]): ("bac", "vua_di")}
+
+
+# ------------------------------------------------------------------ Sổ của đội: bảng điểm và trí nhớ
+def test_cham_diem_tu_nhat_ky_cua_luot_cu():
+    from app.thi_truong import doi_ai_so as so
+    soat = "Soát luật 7 phương án: mã phòng, phường, ngày, năng lực, con số."
+    tra = lambda phong, ly_do="Có con số không khớp với hồ sơ phường và phòng.": f"Trả lại phương án {phong} - Phường A: {ly_do}"        # noqa: E731
+    gui = "Gửi AI phản biện soát lại, chờ trả lời."
+    dong = [soat, gui, tra("IBB2"), tra("IBB6"), "Trả 2 phương án về cho Lập phương án sửa.", soat, gui, tra("IBB2"), tra("IBB4"), tra("IBB6"), soat, gui, tra("IBB6"),
+            tra("IBB7", "Hồ sơ không ghi IBB7 bán ở phường này."), "Đạt: IBB1 - Phường A"]
+    d = so.cham_ai(dong)
+    assert (d["nop"], d["dat_ngay"], d["bi_bat"]) == (7, 5, 7)
+    assert d["loi"] == {"Sai con số": 6, so.LOI_KHAC: 1}
+    assert so.cham_ai([soat, "Đạt: IBB1"]) is None, "soát phương án theo luật không phải điểm của AI"
+    assert so.cham_ai([soat, gui, soat, "Đạt: IBB1"]) is None, "AI lỗi giữa chừng thì vòng đó không tính"
+    assert so.cham_ai([soat, gui, "Đạt: IBB1 - Phường A"])["dat_ngay"] == 7
+    assert so.loai_loi("Ban Giám đốc đã bác Phường A cho phòng này.; Số 9 ở phần lý do không có trong hồ sơ") == ["Sai con số", "Giao lại chỗ đã bị bác"]
+
+
+def test_so_cua_doi_doc_dung_luot_chay_that_va_y_kien(kho):
+    from app.thi_truong import doi_ai, doi_ai_hoc as hoc, doi_ai_so as so
+    from app.ui.pages import thitruong_doi_so as man
+    rong = so.so_cua_doi(NAY)
+    assert rong["luot"] == [] and rong["cam"] == [] and "Chưa chạy lượt nào" in str(man.ve(rong))
+    p0 = list(kho["phong"])[0]
+    m0 = kho["phong"][p0]["phuong_ban_nhieu"][0]["ma"]
+    bgd = _tk("admin")
+    lan = doi_ai.tao_lan(bgd, NAY)
+    doi_ai.chay(lan, NAY, "kiemthu.admin", _ai_gia(lap=[_json([_pa(kho, p0, m0, vi_sao="Có 98765 hộ.")]), _json([_pa(kho, p0, m0)])]))
+    hoc.ghi_phan_hoi(bgd, lan, p0, m0, "bac", "vua_di", luc=NAY)
+    d = so.so_cua_doi(NAY)
+    r = d["luot"][0]
+    assert (r["ai"]["nop"], r["ai"]["dat_ngay"], r["ai"]["bi_bat"]) == (1, 0, 1) and r["ai"]["loi"] == {"Sai con số": 1}, "đổi câu nhật ký của Phản biện thì sửa doi_ai_so"
+    assert r["bu_luat"] == r["so_pa"] - 1 > 0 and (r["dong_y"], r["bac"]) == (0, 1) and r["da_di"] == 0 and d["chuyen"] == {}
+    (c,) = d["cam"]
+    assert c["phong"] == p0 and c["ly_do"] == hoc.LY_DO["vua_di"] and c["het"] == NAY.date() + timedelta(days=hoc.BAC_NGAY)
+    assert d["bai_hoc"][0]["loai"] == "bac" and d["bai_hoc"][0]["phuong"] == c["phuong"]
+    doi_ai.chay(doi_ai.tao_lan(bgd, NAY), NAY, "kiemthu.admin", _ai_gia(lap=[_json([_pa(kho, p0, m0)])] * 3))     # AI giao lại chỗ vừa bị bác
+    d = so.so_cua_doi(NAY)
+    assert d["doi"] and "đã bác" in d["doi"][0][1] and d["luot"][1]["id"] == lan
+    hong = d["luot"][0]
+    assert hong["nguon"] == "luat" and hong["ai"]["dat_ngay"] == 0 and hong["bu_luat"] == hong["so_pa"], "AI hỏng hết thì vẫn phải hiện điểm của AI"
+    chu = str(man.ve(d))
+    assert "Lượt trước: 0/1" in chu and "Đang không giao lại" in chu and "BGĐ bác" in chu and "dtt-so-luot" in chu
+
+
+def test_chuyen_da_di_chi_tinh_khi_co_nhat_ky_dung_tuan():
+    import pandas as pd
+
+    from app.thi_truong import doi_ai_so as so
+    tuan = date(2026, 9, 14)
+    kho = {"den": date(2026, 9, 16), "hop_dong": pd.DataFrame(columns=["khu", "phuong", "phong", "ngay_tao"]),
+           "ds_nk": [{"phong_code": "IBB1", "ma": "DNG|A", "ngay": tuan + timedelta(days=1)}, {"phong_code": "IBB2", "ma": "DNG|B", "ngay": tuan - timedelta(days=1)}]}
+    lan = {"tuan": tuan, "kq": {"phuong_an": [{"phong": "IBB1", "ma": "DNG|A"}, {"phong": "IBB2", "ma": "DNG|B"}, {"phong": "IBB3", "ma": "DNG|A"}]}}
+    assert so._chuyen_da_di(kho, lan) == {(tuan, "IBB1", "DNG|A"): "cho"}
+    assert so._chuyen_da_di(None, lan) == {}
+
+
+def test_tab_tri_nho_chi_ban_giam_doc():
+    from dash import no_update
+    from dash.exceptions import PreventUpdate
+    from flask_login import login_user
+
+    from app.ui.app import app
+    from app.ui.pages import thitruong_doi_so as man
+    with app.server.test_request_context():
+        _bat()
+        login_user(_tk("phong", [_phong(0)]))
+        assert "dtt-so-than" not in repr(man.vung()) and man.cb_nap("tq") is no_update
+        with pytest.raises(PreventUpdate):
+            man.cb_nap("so")
+    with app.server.test_request_context():
+        login_user(_tk("admin"))
+        assert "dtt-so-than" in repr(man.vung()) and "Sổ trí nhớ của đội" in str(man.cb_nap("so"))
