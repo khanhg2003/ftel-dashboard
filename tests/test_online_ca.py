@@ -50,7 +50,8 @@ def _don():
 
     def don():
         with session_scope() as s:
-            ngay_don = [NGAY + timedelta(days=i) for i in range(4)]            # ca dời sang +2 / +3 ngày cũng phải sạch
+            # ca dời sang +2 / +3 ngày cũng phải sạch; ngày xa nhất tính theo lịch thật, lượt chạy bị đứt để sót ở đó thì hôm ấy lượt nào cũng đỏ (09/12/2026)
+            ngay_don = [NGAY + timedelta(days=i) for i in range(4)] + [bc.ngay_xa_nhat()]
             s.execute(delete(OnlineCa).where(OnlineCa.ngay.in_(ngay_don)))
             s.execute(delete(BaoCaoNgay).where(BaoCaoNgay.ngay.in_(ngay_don)))
     bc.dam_bao_bang()
@@ -440,18 +441,9 @@ def test_doi_sang_ngay_tuy_chon_trong_gioi_han_nhap_truoc(hai_nguoi):
         oc.doi_ngay(i, PHONG, "k", (xa + timedelta(days=1)).isoformat())          # quá giới hạn nhập trước
     moi = oc.doi_ngay(i, PHONG, "k", xa.isoformat())                              # dời tới ngày xa nhất (chuỗi YYYY-MM-DD)
     assert moi == xa and oc.ds_ca(PHONG, NGAY) == []
-    try:
-        c = oc.ds_ca(PHONG, xa)[0]
-        assert c["ma"] == "DAAAP6001" and c["khung"] == "chua" and f"Dời sang ngày {xa:%d/%m}" in c["ls"][-1]["viec"]
-        assert oc.du_lieu(PHONG, NGAY)["xa_nhat"] == xa.isoformat()
-    finally:
-        from sqlalchemy import delete
-
-        from app.db import session_scope
-        from app.models import BaoCaoNgay, OnlineCa
-        with session_scope() as s:
-            s.execute(delete(OnlineCa).where(OnlineCa.ngay == xa))
-            s.execute(delete(BaoCaoNgay).where(BaoCaoNgay.ngay == xa))
+    c = oc.ds_ca(PHONG, xa)[0]
+    assert c["ma"] == "DAAAP6001" and c["khung"] == "chua" and f"Dời sang ngày {xa:%d/%m}" in c["ls"][-1]["viec"]
+    assert oc.du_lieu(PHONG, NGAY)["xa_nhat"] == xa.isoformat()
 
 
 # ------------------------------------------------------------------ liên kết với Nhập tồn và với bảng Báo cáo ngày (12/10/2026)
