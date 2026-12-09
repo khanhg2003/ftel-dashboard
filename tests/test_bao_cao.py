@@ -126,26 +126,29 @@ def test_ibb2_dong_tong_hop():
     assert (int(r.ngay_ban_moi), int(r.ngay_online), int(r.ngay_vvip)) == (16, 9, 13)
 
 
-def test_pttb_cnql_cu_chi_tinh_phong_da_nang():
-    """Chủ app 08/12/2026: cột CŨ để trống ở phòng Quảng Nam, dòng tổng chỉ cộng phòng Đà Nẵng,
-    chỉ đếm CN Quản lý DNG_01 / DNG_02."""
+def test_pttb_cnql_cu_moi_phong_theo_tinh_cu_cua_minh():
+    """Chủ app 08-09/12/2026: phòng Đà Nẵng đếm CN Quản lý DNG_01/DNG_02, phòng Quảng Nam đếm QNM; dòng tổng cộng cả hai."""
     import pandas as pd
+    from sqlalchemy import text
 
+    from app.db import engine
     from app.org import phong_order
 
-    df, _ = bang_tong_quan(THANG)
+    df, ngay = bang_tong_quan(THANG)
     cn = {p["code"]: p.get("chi_nhanh") for p in phong_order(THANG)}
     phong = df[df.loai_dong == "data"]
-    qnm = phong[phong.phong_code.map(cn) == "QNM"]
-    dng = phong[phong.phong_code.map(cn) != "QNM"]
-    assert len(qnm) and qnm.cnql_cu.isna().all() and qnm.cnql_cu_ty_le.isna().all()
-    assert (dng.cnql_cu <= dng.cnql).all()
+    dem = pd.read_sql_query(text("""SELECT phong_code, cn_quan_ly, COUNT(*) AS n FROM fact_internet
+        WHERE ngay_online >= :tu AND ngay_online <= :den GROUP BY phong_code, cn_quan_ly"""), engine,
+        params={"tu": f"{THANG}-01", "den": f"{THANG}-{ngay:02d}"})
+    for _, r in phong.iterrows():
+        tinh = ["QNM"] if cn.get(r.phong_code) == "QNM" else ["DNG_01", "DNG_02"]
+        that = dem[(dem.phong_code == r.phong_code) & dem.cn_quan_ly.isin(tinh)].n.sum()
+        assert r.cnql_cu == that, (r.phong, r.cnql_cu, that)
     tong = df[df.loai_dong == "total"].iloc[0]
-    assert tong.cnql_cu == dng.cnql_cu.sum() < tong.cnql
-    assert tong.cnql_cu_ty_le == round(dng.cnql_cu.sum() / dng.online.sum() * 100)
     tong_dng, tong_qnm = (df[df.phong_code == m].iloc[0] for m in ("CN_DNG", "CN_QNM"))
-    assert tong_dng.cnql_cu == tong.cnql_cu and pd.isna(tong_qnm.cnql_cu)
-    assert "online_cu" not in df.columns and "phong_cu" not in df.columns
+    assert tong_qnm.cnql_cu > 0 and tong.cnql_cu == tong_dng.cnql_cu + tong_qnm.cnql_cu == phong.cnql_cu.sum()
+    assert tong.cnql_cu_ty_le == round(tong.cnql_cu / tong.online * 100)
+    assert (phong.cnql_cu <= phong.cnql).all()
 
 
 def test_mttn_hien_canh_cnql_chi_o_ibb7_va_bay_cua_ibb7():
@@ -274,7 +277,7 @@ def test_ket_luan_van_ghi_dat_khi_ca_chi_nhanh_du_chi_tieu():
     def bang(mt_internet, mt_ngay, ngay_online):
         return pd.DataFrame([{"loai_dong": "data", "mt_internet": mt_internet, "mt_ngay": mt_ngay,
                               "ngay_online": ngay_online, "online": 600, "ck_online": 500,
-                              "fpl_combo": 0, "cnql": 0, "cnql_cu": 0, "online_cu": 0, "phong_cu": 1, "mttn": 0, "vvip": 0, "camera": 0, "mt_camera": 0}])
+                              "fpl_combo": 0, "cnql": 0, "cnql_cu": 0, "mttn": 0, "vvip": 0, "camera": 0, "mt_camera": 0}])
 
     # đã đủ mục tiêu tháng -> mục tiêu ngày 0 -> vẫn phải là "Đạt"
     assert _them_ty_le(bang(600, 0, 0)).ket_luan.iloc[0] == "Đạt"

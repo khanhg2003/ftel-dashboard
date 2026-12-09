@@ -8,9 +8,9 @@ Cột: PKD | Nhân sự | INTERNET (Mục tiêu, Số tồn, Số online, Tỷ l
 
 PTTB CNQL MỚI = hợp đồng có CN Quản lý thuộc chi nhánh (DNG_01/DNG_02/QNM),
 đã đối chiếu khớp 20/20 phòng với file hiện tại.
-PTTB CNQL CŨ (chủ app thêm 08/12/2026) = như trên nhưng KHÔNG tính CN Quản lý QNM, chỉ DNG_01/DNG_02;
-CHỈ tính phòng Đà Nẵng: phòng Quảng Nam để trống, dòng tổng (bầy, toàn chi nhánh) chỉ cộng phòng Đà Nẵng
-và tỷ lệ chia cho online của đúng các phòng Đà Nẵng đó; dòng không có phòng Đà Nẵng nào thì để trống.
+PTTB CNQL CŨ (chủ app thêm 08/12/2026, bổ sung Quảng Nam 09/12/2026) = mỗi phòng chỉ đếm hợp đồng do TỈNH CŨ
+của mình quản lý: phòng Đà Nẵng đếm CN Quản lý DNG_01/DNG_02, phòng Quảng Nam đếm QNM. Dòng tổng cộng số của
+các phòng (cả hai tỉnh), tỷ lệ chia cho tổng online của dòng.
 
 MTTN (chốt với chủ app 01/10/2026): hiện thêm trong ngoặc cạnh "Số online" và "Tỷ lệ" của PTTB
 CNQL, ví dụ "210 (65)" và "31% (62%)" - CHỈ ở đúng phòng có bật MTTN (`app.mttn`, hiện là IBB7) và
@@ -32,7 +32,7 @@ from app.metrics import month_range, ngay_co_du_lieu
 from app.org import bay_info, phong_order
 
 CN_NOI_BO = ("DNG_01", "DNG_02", "QNM")
-CN_NOI_BO_CU = ("DNG_01", "DNG_02")      # PTTB CNQL cũ: không tính QNM
+CN_TINH_CU = {"DNG": ("DNG_01", "DNG_02"), "QNM": ("QNM",)}      # PTTB CNQL cũ: theo tỉnh cũ của phòng
 
 TEN_PHAM_VI = {"all": "Toàn chi nhánh", "DNG": "Đà Nẵng", "QNM": "Quảng Nam"}
 TEN_DONG_TONG = {"all": "TỔNG TOÀN CHI NHÁNH", "DNG": "TỔNG ĐÀ NẴNG", "QNM": "TỔNG QUẢNG NAM"}
@@ -81,12 +81,12 @@ def _so_lieu_phong(d_tu: date, d_den: date) -> pd.DataFrame:
               "ck_den": ck_den.isoformat(), "d": d_den.isoformat(), "thang_tu": dau_thang.isoformat(),
               "lo": min(d_tu, ck_tu, dau_thang).isoformat(),
               "hi": max(d_den, ck_den).isoformat(), **{f"cnql_{i}": c for i, c in enumerate(CN_NOI_BO)},
-              **{f"cnqlcu_{i}": c for i, c in enumerate(CN_NOI_BO_CU)},
+              **{f"cu{t}_{i}": c for t, ds in CN_TINH_CU.items() for i, c in enumerate(ds)},
               **{f"mttnph_{i}": c for i, c in enumerate(mttn_phong)},
               **{f"mttncn_{i}": c for i, c in enumerate(mttn_cn)}})
     trong_ky = "ngay_online >= :tu AND ngay_online <= :den"
     cnql = ", ".join(f":cnql_{i}" for i in range(len(CN_NOI_BO)))
-    cnql_cu = ", ".join(f":cnqlcu_{i}" for i in range(len(CN_NOI_BO_CU)))
+    cu = {t: ", ".join(f":cu{t}_{i}" for i in range(len(ds))) for t, ds in CN_TINH_CU.items()}
     # PTTB CNQL = CN Quản lý thuộc chi nhánh nội bộ; MTTN = CN Quản lý thuộc tỉnh Miền Trung - Tây
     # Nguyên, VÀ chỉ tính cho phòng có bật MTTN (config/rules.yml -> mttn.phong, hiện chỉ IBB7) -
     # chốt với chủ app 01/10/2026: hiện cạnh PTTB CNQL để so trực tiếp, không tính cho phòng khác.
@@ -98,7 +98,8 @@ def _so_lieu_phong(d_tu: date, d_den: date) -> pd.DataFrame:
                {_dem("ngay_online >= :ck_tu AND ngay_online <= :ck_den")} AS ck_online,
                {_dem("ngay_online >= :thang_tu AND ngay_online <= :den")} AS luy_ke_thang,
                {_dem(f"{trong_ky} AND cn_quan_ly IN ({cnql})")} AS cnql,
-               {_dem(f"{trong_ky} AND cn_quan_ly IN ({cnql_cu})")} AS cnql_cu,
+               {_dem(f"{trong_ky} AND cn_quan_ly IN ({cu['DNG']})")} AS cu_dng,
+               {_dem(f"{trong_ky} AND cn_quan_ly IN ({cu['QNM']})")} AS cu_qnm,
                {_dem(dk_mttn)} AS mttn,
                {_dem(dk_ton)} AS so_ton,
                {_dem("ngay_online = :d")} AS ngay_online,
@@ -220,7 +221,7 @@ def bang_tong_quan(thang: str, ngay: int | None = None,
         "ck_online": cot("ck_online"),
         "fpl_combo": cot("fpl_combo"),
         "cnql": cot("cnql"),
-        "cnql_cu": cot("cnql_cu"),
+        "cnql_cu": cot("cu_qnm").where([meta[c].get("chi_nhanh") == "QNM" for c in codes], cot("cu_dng")),
         "mttn": cot("mttn"),
         "vvip": cot("vvip"),
         "mt_camera": target("camera"),
@@ -232,20 +233,13 @@ def bang_tong_quan(thang: str, ngay: int | None = None,
         "ngay_vvip": cot("ngay_vvip"),
     }, index=codes)
 
-    # PTTB CNQL cũ chỉ tính phòng Đà Nẵng; hai cột phụ này cộng theo dòng tổng rồi bỏ ở `_them_ty_le`
-    la_dng = pd.Series([meta[c].get("chi_nhanh") != "QNM" for c in codes], index=codes)
-    df["phong_cu"] = la_dng.astype(int)
-    df["online_cu"] = df.online.where(la_dng, 0)
-    df["cnql_cu"] = df.cnql_cu.where(la_dng, 0)
-
     # MTTN chỉ hiện (số) cạnh PTTB CNQL ở đúng phòng có bật MTTN và dòng tổng bầy chứa phòng đó -
     # chốt với chủ app 01/10/2026, không hiện ở bầy khác (dù cộng ra 0) hay dòng tổng chi nhánh/toàn phòng.
     mttn_phong_bat = set(mttn.cau_hinh()["phong"])
     mttn_bay_bat = {meta[c]["bay"] for c in mttn_phong_bat if c in meta}
 
     # "Chưa gán phòng" chỉ hiện khi còn số (HĐ của sale chi nhánh khác đã loại khỏi báo cáo, xem org.yml)
-    cot_dem = [c for c in df.columns
-               if c not in ("phong", "bay", *COT_KHONG_CONG, "mt_camera", "phong_cu", "online_cu")]
+    cot_dem = [c for c in df.columns if c not in ("phong", "bay", *COT_KHONG_CONG, "mt_camera")]
     if "CHUA_GAN" in df.index and not df.loc["CHUA_GAN", cot_dem].any():
         df = df.drop("CHUA_GAN")
     rows = []
@@ -309,8 +303,7 @@ def _them_ty_le(out: pd.DataFrame, tam_tinh: bool = False) -> pd.DataFrame:
                           out.ck_online.replace(0, np.nan) * 100).round(0)
     out["fpl_ty_le"] = _ty_le(out.fpl_combo, out.online)
     out["cnql_ty_le"] = _ty_le(out.cnql, out.online)
-    out["cnql_cu"] = out.cnql_cu.where(out.phong_cu > 0)
-    out["cnql_cu_ty_le"] = _ty_le(out.cnql_cu, out.online_cu)
+    out["cnql_cu_ty_le"] = _ty_le(out.cnql_cu, out.online)
     out["mttn_ty_le"] = _ty_le(out.mttn, out.online)
     out["vvip_ty_le"] = _ty_le(out.vvip, out.online)
     out["htkh_camera"] = _ty_le(out.camera, out.mt_camera)
@@ -322,7 +315,7 @@ def _them_ty_le(out: pd.DataFrame, tam_tinh: bool = False) -> pd.DataFrame:
                                "Chưa đạt" if tam_tinh else "Không đạt")
     if not (out[out.loai_dong == "data"].mt_internet > 0).any():
         out["ket_luan"] = "—"
-    return out.drop(columns=["phong_cu", "online_cu"]).replace({np.nan: None})
+    return out.replace({np.nan: None})
 
 
 def lan_nap_so_cuoi() -> datetime | None:
