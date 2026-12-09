@@ -27,7 +27,8 @@ def _json(ds) -> dict:
 
 
 def _pa(kho, phong: str, ma: str, **them) -> dict:
-    return {"phong": phong, "ma": ma, "ngay": kho["ngay"][1].isoformat(), "loai": "ban_moi", "cach_lam": ["go_cua"], "vi_sao": "Phòng đang bán ở phường này.",
+    pop = (kho["phuong"].get(ma) or {}).get("pop") or []
+    return {"phong": phong, "ma": ma, "pop": pop[0]["ma_pop"] if pop else "", "ngay": kho["ngay"][1].isoformat(), "loai": "ban_moi", "cach_lam": ["go_cua"], "vi_sao": "Phòng đang bán ở phường này.",
             "viec": "Gõ cửa theo cụm tổ.", "rui_ro": "", **them}
 
 
@@ -70,6 +71,25 @@ def test_phan_bien_bang_luat_chan_dung_loi(kho):
     het = {**kho, "phuong": {**kho["phuong"], m1: {**kho["phuong"][m1], "tt_nang_luc": "het_port", "nang_luc": "Hết port"}}}
     assert "không được đẩy bán" in " ".join(nao.kiem(het, [nao.chuan(_pa(kho, p1, m1))])[0])
     assert nao.kiem(het, [nao.chuan(_pa(kho, p1, m1, loai="khao_sat"))])[0] == []
+
+
+def test_phuong_an_phai_chon_pop_trong_phuong_va_khong_ban_vao_pop_het_port(kho):
+    from app.thi_truong import doi_ai_nao as nao
+    p1 = list(kho["phong"])[1]
+    m1 = next(m for m, x in kho["phuong"].items() if len(x["pop"]) >= 2)
+    pops = kho["phuong"][m1]["pop"]
+    ma_pop = [d["ma_pop"] for d in pops]
+    kiem = lambda kho_, **them: " ".join(nao.kiem(kho_, [nao.chuan(_pa(kho, p1, m1, **them))])[0])                       # noqa: E731
+    assert kiem(kho) == "" and kiem(kho, pop=ma_pop[1].lower()) == "", "chọn POP khác trong phường, gõ thường cũng nhận"
+    assert "Chưa chọn POP" in kiem(kho, pop="") and ma_pop[0] in kiem(kho, pop="")
+    assert "không nằm trong hồ sơ" in kiem(kho, pop="DNGP999")
+    assert kiem(kho, pop="", loai="khao_sat") == "", "khảo sát thì không bắt buộc POP"
+    het = {**kho, "phuong": {**kho["phuong"], m1: {**kho["phuong"][m1], "pop": [{**pops[0], "tt_nang_luc": "het_port", "nang_luc": "Hết port"}, *pops[1:]]}}}
+    assert "POP " + ma_pop[0] in kiem(het, pop=ma_pop[0]) and "không được đẩy bán" in kiem(het, pop=ma_pop[0])
+    assert kiem(het, pop=ma_pop[0], loai="giu_khach") == "", "giữ khách vẫn được vào POP hết port"
+    assert nao.mo_ta(kho, nao.chuan(_pa(kho, p1, m1))).count("POP " + ma_pop[0]) == 1
+    luat = {x["phong"]: x for x in nao.theo_luat(kho)}
+    assert luat and all(not x["pop"] or x["pop"] in [d["ma_pop"] for d in kho["phuong"][x["ma"]]["pop"]] for x in luat.values())
 
 
 def test_ca_doi_chay_ai_tra_so_bi_tra_lai_roi_sua(kho):

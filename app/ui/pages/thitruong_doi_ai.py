@@ -98,7 +98,7 @@ def _mot_phuong_an(i: int, p: dict, y: tuple | None = None) -> html.Details:
         nhan.append(html.Span("Lập theo luật", className="badge muted"))
     truoc = p.get("rui_ro_ds") or []
     return html.Details([
-        html.Summary([html.Div([html.B(f"{i}. {p['phong']} · {p['phuong']}"), html.Span(p["ngay_chu"], className="doi-ngay"), *nhan], className="doi-pa-dau"),
+        html.Summary([html.Div([html.B(f"{i}. {p['phong']} · {p['phuong']}" + (f" · {p['pop']}" if p.get("pop") else "")), html.Span(p["ngay_chu"], className="doi-ngay"), *nhan], className="doi-pa-dau"),
                       html.Div(f"{p['loai_ten']} · {', '.join(p['cach_ten'])}", className="doi-pa-cach"),
                       html.Div(p["vi_sao"])]),
         html.Div([html.Div([html.B(f"{ten}: "), chu]) for ten, chu in chi_tiet if chu], className="doi-pa-them"),

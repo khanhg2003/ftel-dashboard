@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from app.phan_tich import ten_xa
-from app.thi_truong import buoi, de_xuat, nang_luc, nhat_ky, quyen
+from app.thi_truong import buoi, de_xuat, diem_den, nang_luc, nhat_ky, quyen
 from app.thi_truong import dia_ban as db
 from app.thi_truong import diem_phuong as dp
 from app.thi_truong import nguon_dvkh as dv
@@ -60,7 +60,7 @@ def _ho_so(kd: dict, can: dict | None, dvkh: dict | None, nl: dict | None) -> di
                                                                      "khieu_nai_tren_1000": _lam_tron(d["kn_1000"], 2), "so_khach": d["kh"]},
             "port": None if not port else {"trong": port["trong"], "tong": port["tong"], "trong_pct": round(port["ty"])},
             "nang_luc": (nl or {}).get("nhan") or "Chưa có số Kỹ thuật và port", "tt_nang_luc": (nl or {}).get("tt") or "chua_du",
-            "phong_ban_90_ngay": [], "da_dang_ky": [], "nhat_ky": None, "bgd_da_quyet": [], "bai_hoc": [], "canh_bao_du_lieu": []}
+            "pop": [], "phong_ban_90_ngay": [], "da_dang_ky": [], "nhat_ky": None, "bgd_da_quyet": [], "bai_hoc": [], "canh_bao_du_lieu": []}
 
 
 def _ban_theo_phong(df, den: date, ho_so: dict) -> dict:
@@ -135,6 +135,10 @@ def thu(now: datetime) -> dict | None:
     for kd in db.bang(df, "phuong", "", "", den):
         x = _ho_so(kd, can.get(kd["ten"]) if kd["khu"] == "DNG" else None, dvkh, nang_luc.cua(nl, "phuong", kd["ten"]))
         ho_so[x["ma"]] = x
+    ctx = de_xuat.ctx_diem_den(df, den, now)
+    for x in ho_so.values():
+        khu, ten = x["ma"].split("|", 1)
+        x["pop"] = diem_den.cho_ho_so(ctx, khu, ten)
     ban = _ban_theo_phong(df, den, ho_so)
     ten = db.ten_phong()
     phong = {p: {"phong": p, "ten": ten.get(p, p), "hd_90_ngay": sum(ban[p].values()),
@@ -176,7 +180,8 @@ TEN_MUC = {
     "gio_de_gap": "giờ dễ gặp", "doi_thu_lam": "đối thủ đang làm", "co_hoi": "cơ hội", "vuong": "vướng mắc", "cach_lam": "cách làm", "cach": "cách",
     "so_buoi": "số buổi", "ky_tren_100_ho_gap": "ký trên 100 hộ gặp", "data_tren_100_ho_gap": "data trên 100 hộ gặp", "bgd_da_quyet": "Ban Giám đốc đã quyết",
     "bai_hoc": "bài học", "canh_bao_du_lieu": "số liệu bị nghi sai", "ten": "tên phòng", "hd_90_ngay": "hợp đồng 90 ngày", "phuong_ban_nhieu": "phường bán nhiều",
-    "so_nhat_ky_90_ngay": "số nhật ký 90 ngày",
+    "so_nhat_ky_90_ngay": "số nhật ký 90 ngày", "pop": "các POP trong phường", "ma_pop": "mã POP", "roi_mang_luot": "lượt rời mạng của cả POP",
+    "cum_hop": "cụm hộp cáp còn port", "hop": "hộp cáp", "so_hop": "số hộp",
 }
 
 
@@ -212,7 +217,8 @@ CONG_CU = [
     _cc("danh_sach_phuong", "Danh sách phường / xã xếp theo một góc nhìn, kèm vài số chính. Dùng để chọn phường đáng xem kỹ.",
         {"sap_theo": {"type": "string", "enum": list(SAP)}, "khu": {"type": "string", "enum": ["", "Đà Nẵng", "Quảng Nam"]}, "so": {"type": "integer", "minimum": 5, "maximum": 20}},
         ["sap_theo"]),
-    _cc("ho_so_phuong", "Hồ sơ đầy đủ của tối đa 5 phường: bán, rời mạng, port, lịch đi, đăng ký, nhật ký (đối thủ, khách), phòng bán nhiều, quyết định cũ.",
+    _cc("ho_so_phuong", "Hồ sơ đầy đủ của tối đa 5 phường: bán, rời mạng, port, lịch đi, đăng ký, nhật ký (đối thủ, khách), phòng bán nhiều, quyết định cũ, "
+                        "các POP trong phường kèm cụm hộp cáp còn port.",
         {"ma": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 5}}, ["ma"]),
     _cc("thong_tin_phong", "Các phòng bán hàng: hợp đồng 90 ngày, phường bán nhiều, buổi đã đăng ký, số nhật ký đã ghi.", {}, []),
 ]

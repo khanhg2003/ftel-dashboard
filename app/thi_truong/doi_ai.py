@@ -295,7 +295,7 @@ def tin_zalo(kq: dict) -> list:
         cuoi.them(f"\nXem đủ: {goc}/dithitruong", bt.CO_NHO, "c_0072bc")
     khoi = []
     for i, p in enumerate(ds, 1):
-        s = bt._Soan().them(f"\n\n{i}. {p['phong']} · {p['phuong']} · {p['ngay_chu']}", "b")
+        s = bt._Soan().them(f"\n\n{i}. {p['phong']} · {p['phuong']}{' · ' + p['pop'] if p.get('pop') else ''} · {p['ngay_chu']}", "b")
         s.them(f"\n{p['loai_ten']}: {', '.join(p['cach_ten']).lower()}.")
         s.them(f"\nVì: {_ngan(p['vi_sao'], 170)}")
         if p.get("rui_ro_muc") in ("cao", "vua"):

@@ -11,7 +11,7 @@ from flask_login import current_user
 from app.thi_truong import cai_dat, de_xuat, quyen
 from app.thi_truong import dia_ban as db
 from app.thoi_gian import gio_viet_nam
-from app.ui.components import alert, callback_can_quyen, card, chu_giai, field
+from app.ui.components import alert, callback_can_quyen, card, chu_giai, field, pct_vn, so_vn
 from app.ui.icons import icon
 from app.ui.luoi import LOP, bang
 
@@ -21,6 +21,8 @@ VIEC_NGOAI = {"chat_luong": "Chuyến này của Kỹ thuật và Dịch vụ kh
               "ha_tang": "Việc cần làm là gửi đề xuất đầu tư hạ tầng (mục Soạn email có sẵn mẫu), không phải đi bán."}
 COT = [{"field": "loai_ten", "headerName": "Loại chuyến", "minWidth": 225, "flex": 1, "cellClass": "o-bam", "pinned": "left", "tooltipField": "loai_ten"},
        {"field": "phuong_nhan", "headerName": "Phường / xã", "minWidth": 165, "flex": 1},
+       {"field": "diem_den_chu", "headerName": "POP nên đi trước ⓘ", "minWidth": 300, "flex": 1, "tooltipField": "diem_den_chu", "headerClass": "co-chu-thich",
+        "headerTooltip": "Các POP của phường, xếp theo loại chuyến.\nSố trong ngoặc: hợp đồng tạo của chính phường đó trong 6 tháng.\nBấm dòng để xem cụm hộp cáp còn port."},
        {"field": "quyet", "headerName": "Quyết định", "width": 120,
         "cellStyle": {"styleConditions": [{"condition": "params.value == 'Đồng ý'", "style": {"color": "#047857", "fontWeight": 600}},
                                           {"condition": "params.value == 'Chờ quyết'", "style": {"color": "#b45309"}}]}},
@@ -44,6 +46,8 @@ def _chu_giai():
         ("Giữ khách", "Phường có điểm Cần giữ cao: Dịch vụ khách hàng đi cùng Sale."),
         ("Bán mới, hạ tầng", f"Tiềm năng từ {c['tiem_nang']} điểm: còn port thì đẩy bán mới, hết port thì đề xuất nâng cấp."),
         ("Thương hiệu", f"Phường Đà Nẵng từ {c['lau_ngay']} ngày chưa ai đi và số online không tăng."),
+        ("Đi cụ thể ở đâu", "Trong mỗi phường, máy chỉ POP nên đi trước (bán: POP nhiều hợp đồng còn port; giữ khách: POP rời mạng nhiều; hạ tầng: POP hết port) "
+                            "và cụm hộp cáp còn port. Chưa có tên đường trong dữ liệu."),
         ("Số lượng", f"Mỗi loại nhiều nhất {c['so_moi_loai']} phường một tuần."),
         ("Đo hiệu quả", f"Chuyến bán và thương hiệu: hợp đồng tạo {c['do_sau_ngay']} ngày sau ngày quyết so {c['do_sau_ngay']} ngày trước, đối chiếu cả tỉnh. "
                         "Lệch dưới " + str(c["chenh_dang_ke"]) + " điểm phần trăm coi như mức chung. Chuyến khác chờ file mới của khối liên quan."),
@@ -75,10 +79,32 @@ def vung() -> html.Div:
     ], id="dtt-vung-dx", style=an)
 
 
+def _lien_ket_ban_do(c: dict):
+    return html.A(f"{c['lat']:.5f}, {c['lon']:.5f}", href=f"https://www.google.com/maps?q={c['lat']},{c['lon']}", target="_blank", rel="noopener noreferrer")
+
+
+def ve_diem_den(r: dict):
+    """Khối "Đi cụ thể ở đâu": từng POP của phường kèm cụm hộp cáp còn nhiều port. Dữ liệu không có tên đường nên chỉ chỉ tới hộp cáp."""
+    ds = r.get("diem_den") or []
+    if not ds:
+        return html.Div("Chưa đủ căn cứ để chỉ POP cụ thể trong phường này (POP nào cũng ít hợp đồng, hoặc đều hết port / quá tải). Đi theo cả phường.", className="desc")
+    khoi = []
+    for d in ds:
+        port = d.get("port")
+        dong = [f"{d['tao']} hợp đồng tạo trong phường", f"tỷ lệ online {pct_vn(d['ty_le'])}" if d.get("ty_le") is not None else None,
+                None if d.get("da_tang") is None else f"online 2 tháng gần nhất {'tăng' if d['da_tang'] >= 0 else 'giảm'} {pct_vn(abs(d['da_tang']))}",
+                None if d.get("roi_so") is None else f"{so_vn(d['roi_so'])} lượt rời mạng (cả POP)",
+                f"port còn {so_vn(port['trong'])} / {so_vn(port['tong'])} (cả POP)" if port else "chưa có số port", d.get("nang_luc")]
+        cum = [html.Li(["Quanh hộp ", html.B(c["hop"]), f": {c['so_hop']} hộp, còn {so_vn(c['trong'])} / {so_vn(c['tong'])} port. ", _lien_ket_ban_do(c)]) for c in d.get("cum") or []]
+        khoi.append(html.Div([html.B(d["pop"]), html.Span(" · " + "; ".join(x for x in dong if x)), html.Div(d["luu_y"], className="desc") if d.get("luu_y") else None,
+                              html.Ul(cum) if cum else html.Div("Chưa có hộp cáp còn port nằm trong ranh phường này.", className="desc")], className="dtt-diem-den"))
+    return html.Div([html.H5("Đi cụ thể ở đâu"), html.Div("Dữ liệu chưa có tên đường. Nơi cụ thể nhất là cụm hộp cáp (ô khoảng 200 m); khách thật nằm quanh các hộp này.", className="desc"), *khoi])
+
+
 def ve_ly_do(r: dict | None):
     if not r:
         return []
-    return html.Div([html.H4(f"{r['loai_ten']}: {r['phuong_nhan']} ({r['khu_ten']})"), html.Ul([html.Li(x) for x in r["ly_do"]]),
+    return html.Div([html.H4(f"{r['loai_ten']}: {r['phuong_nhan']} ({r['khu_ten']})"), html.Ul([html.Li(x) for x in r["ly_do"]]), ve_diem_den(r),
                      html.Div(f"Mục tiêu và cách đo: {r['muc_tieu']}"), html.Div(f"Người đi: {r['ai_di']}. Phòng bán nhiều nhất ở đây: {r['phong_ten']}.", className="desc"),
                      html.Div(VIEC_NGOAI[r["loai"]], className="desc") if r["loai"] in VIEC_NGOAI else None], className="dtt-ly")
 
@@ -88,8 +114,9 @@ def goi_mang(r: dict, ch: dict) -> tuple[dict | None, str]:
     from app.ui.pages import thitruong_tu_van
     nay = gio_viet_nam().date()
     ngay: date = nay + timedelta(days=min(1, ch["dang_ky_truoc_ngay"]))
-    return thitruong_tu_van.mang_sang({"phong": r["phong"], "khu": db.TEN_KHU[r["khu"]], "ngay": ngay.isoformat(), "ngay_hien": f"{ngay:%d/%m}", "pop": "",
-                                       "phuong": r["phuong"], "ten": f"{r['loai_ten']} - {r['phuong_nhan']}"[:120]}, ch)
+    pop = (r.get("diem_den") or [{}])[0].get("pop", "")
+    return thitruong_tu_van.mang_sang({"phong": r["phong"], "khu": db.TEN_KHU[r["khu"]], "ngay": ngay.isoformat(), "ngay_hien": f"{ngay:%d/%m}", "pop": pop,
+                                       "phuong": r["phuong"], "ten": f"{r['loai_ten']} - {r['phuong_nhan']}" + (f" - POP {pop}" if pop else "")}, ch)
 
 
 # ------------------------------------------------------------------ callback (chỉ Ban Giám đốc)

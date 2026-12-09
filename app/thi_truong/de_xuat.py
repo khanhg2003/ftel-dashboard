@@ -20,7 +20,7 @@ from app.config import rules_config
 from app.db import session_scope
 from app.models import AuditLog
 from app.phan_tich import ten_xa
-from app.thi_truong import buoi, models, nang_luc, tu_van
+from app.thi_truong import buoi, diem_den, models, nang_luc, tu_van
 from app.thi_truong import dia_ban as db
 from app.thi_truong import diem_phuong as dp
 from app.thi_truong import nguon_dvkh as dv
@@ -131,8 +131,9 @@ def phong_phu_trach(df: pd.DataFrame, den: date) -> dict:
     return {(r.khu, r.phuong): r.phong for r in dem.drop_duplicates(["khu", "phuong"]).itertuples()}
 
 
-def xep(rows: list[dict], dvkh: dict | None, nl_kq: dict | None, can: dict, phong: dict, den: date, c: dict) -> list[dict]:
-    """Hàm thuần: ghép bốn nguồn theo phường rồi chọn tối đa `so_moi_loai` phường cho mỗi loại chuyến."""
+def xep(rows: list[dict], dvkh: dict | None, nl_kq: dict | None, can: dict, phong: dict, den: date, c: dict, ctx: dict | None = None) -> list[dict]:
+    """Hàm thuần: ghép bốn nguồn theo phường rồi chọn tối đa `so_moi_loai` phường cho mỗi loại chuyến. Có `ctx` (`diem_den.chuan_bi`) thì mỗi đề xuất kèm
+    các POP nên đi trước trong phường đó (`diem_den`)."""
     ung: dict[str, list] = {k: [] for k in LOAI}
     for kd in rows:
         dnang = kd["khu"] == "DNG"
@@ -149,6 +150,7 @@ def xep(rows: list[dict], dvkh: dict | None, nl_kq: dict | None, can: dict, phon
             ma = phong.get((kd["khu"], kd["ten"]), "")
             ra.append({"khoa": f"{loai}|{kd['khu']}|{kd['ten']}", "loai": loai, "loai_ten": LOAI[loai][0], "ai_di": LOAI[loai][1], "khu": kd["khu"], "khu_ten": kd["khu_ten"],
                        "phuong": kd["ten"], "phuong_nhan": kd["nhan"], "phong": ma, "phong_ten": ten_phong.get(ma, ma) or "–", "tin_cay": _tin_cay(loai, x, *cu),
+                       "diem_den": diem_den.chon(ctx, kd["khu"], kd["ten"], loai) if ctx else [],
                        "ly_do": ly_do(x, (dvkh or {}).get("tb")), "muc_tieu": MUC_TIEU[loai].format(n=c["do_sau_ngay"]), "moc": _moc_so(x, den, dvkh, nl_kq)})
     return ra
 
@@ -162,13 +164,22 @@ def _nguon(now: datetime):
     return den, db.doc(den), dv.bang(now.date()), nang_luc.bang(den, now.date(), "phuong"), can
 
 
+def ctx_diem_den(df: pd.DataFrame, den: date, now: datetime) -> dict:
+    """Năng lực POP, rời mạng POP và hộp cáp có khoá phường, đọc một lần cho cả tuần."""
+    from app.thi_truong import ban_do_nhiet, roi_pop
+    thang = [str(m) for m in pd.period_range(db.tu_ngay(den), den, freq="M")]
+    return diem_den.chuan_bi(df, den, nang_luc.bang(den, now.date(), "pop"), roi_pop.theo_pop(thang), ban_do_nhiet.hop_theo_phuong())
+
+
 def tuan_nay(now: datetime) -> dict:
     """{"tuan", "moc": câu ghi ngày số, "dong": đề xuất kèm quyết định đã ghi trong tuần}."""
     tuan = dau_tuan(now.date())
     den, df, dvkh, nl_kq, can = _nguon(now)
     if den is None:
         return {"tuan": tuan, "moc": "Chưa có hợp đồng nào để đề xuất.", "dong": []}
-    dong = xep(db.bang(df, "phuong", "", "", den), dvkh, nl_kq, can, phong_phu_trach(df, den), den, cai())
+    dong = xep(db.bang(df, "phuong", "", "", den), dvkh, nl_kq, can, phong_phu_trach(df, den), den, cai(), ctx_diem_den(df, den, now))
+    for r in dong:
+        r["diem_den_chu"] = diem_den.chu_tom_tat(r["diem_den"])
     da = {(q["loai"], q["khu"], q["phuong"]): q for q in ds_quyet() if q["tuan"] == tuan}
     for r in dong:
         q = da.get((r["loai"], r["khu"], r["phuong"]))
@@ -203,7 +214,7 @@ def quyet(khoa: str, chon: str, ghi_chu: str, nguoi: str, now: datetime) -> str:
             q = T(tuan=kq["tuan"], loai=r["loai"], khu=r["khu"], phuong=r["phuong"])
             s.add(q)
         q.quyet, q.ghi_chu, q.nguoi, q.luc = chon, (ghi_chu or "").strip()[:300], nguoi, now
-        q.du_lieu = json.dumps({k: r[k] for k in ("phuong_nhan", "khu_ten", "phong", "phong_ten", "ly_do", "muc_tieu", "moc")}, ensure_ascii=False)
+        q.du_lieu = json.dumps({k: r[k] for k in ("phuong_nhan", "khu_ten", "phong", "phong_ten", "ly_do", "muc_tieu", "moc", "diem_den")}, ensure_ascii=False)
         s.add(AuditLog(username=nguoi, action="di_thi_truong_quyet", detail=f"{QUYET[chon]}: {r['loai_ten']} - {r['phuong_nhan']}"))
     return f"Đã ghi “{QUYET[chon]}” cho {r['loai_ten'].lower()} tại {r['phuong_nhan']}."
 

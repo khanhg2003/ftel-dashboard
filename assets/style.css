@@ -2608,3 +2608,8 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .doi-so-o { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
 @media (max-width: 620px) { .doi-so-luoi { grid-template-columns: 1fr; } }
 
+
+/* Đề xuất tuần: điểm đến cụ thể trong phường (POP + cụm hộp cáp) */
+.dtt-ly h5 { margin: 12px 0 2px; font-size: 14px; }
+.dtt-diem-den { border-left: 3px solid var(--border); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 14px; line-height: 1.55; }
+.dtt-diem-den ul { margin: 2px 0 0 18px; }

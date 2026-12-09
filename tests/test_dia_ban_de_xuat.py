@@ -127,3 +127,60 @@ def test_de_xuat_chi_ban_giam_doc(monkeypatch):
         tin, moi = tab.cb_quyet("dong_y", dong[0], "ok", 0)
         assert moi == 1 and "Đã ghi" in repr(tin)
         assert len(tab.cb_bang("tv", moi)[2]) == 1
+
+def _hd(phuong, pop, so, thang="2026-10"):
+    return [{"khu": "DNG", "phuong": phuong, "pop": pop, "ngay_tao": pd.Timestamp("2026-10-05"), "online": True, "huy": False, "thang_tao": thang, "thang_online": thang, "phong": "IBB1"}
+            for _ in range(so)]
+
+
+def _ctx(nl=None, roi=None, hop=None):
+    from app.thi_truong import diem_den
+    df = pd.DataFrame(_hd("Phường A", "DNGP001", 40) + _hd("Phường A", "DNGP002", 30) + _hd("Phường A", "DNGP003", 20) + _hd("Phường A", "DNGP004", 5) + _hd("Phường B", "DNGP009", 50))
+    return diem_den.chuan_bi(df, date(2026, 12, 8), nl, {"so": roi or {}}, hop)
+
+
+def _nl(**tt):
+    return {"o": {p: {"tt": t, "nhan": t, "kt": None, "port": {"tong": 100, "trong": 5, "ty": 5.0, "muc": "het"} if t == "het_port" else None} for p, t in tt.items()}}
+
+
+def test_diem_den_ban_bo_pop_het_port_va_pop_it_hop_dong():
+    from app.thi_truong import diem_den
+    ctx = _ctx(_nl(DNGP001="het_port", DNGP002="du", DNGP003="qua_tai", DNGP004="du"))
+    ds = diem_den.chon(ctx, "DNG", "Phường A", "ban_moi")
+    assert [d["pop"] for d in ds] == ["DNGP002"], "hết port, quá tải và POP dưới 15 hợp đồng không được chỉ"
+    assert [d["pop"] for d in diem_den.chon(ctx, "DNG", "Phường A", "ha_tang")] == ["DNGP001"]
+    assert diem_den.chon(ctx, "DNG", "Phường A", "ha_tang")[0]["luu_y"] == "hết port"
+    assert diem_den.chon(ctx, "DNG", "Phường Không Có", "ban_moi") == [] and diem_den.chu_tom_tat([]).startswith("Chưa đủ căn cứ")
+    assert diem_den.chu_tom_tat(ds) == "DNGP002 (30)"
+
+
+def test_diem_den_giu_khach_theo_roi_mang_va_chat_luong_theo_qua_tai():
+    from app.thi_truong import diem_den
+    ctx = _ctx(_nl(DNGP001="du", DNGP002="qua_tai", DNGP003="du"), roi={"DNGP003": 12, "DNGP001": 3})
+    assert [d["pop"] for d in diem_den.chon(ctx, "DNG", "Phường A", "giu_khach")] == ["DNGP003", "DNGP001", "DNGP002"]
+    assert diem_den.chon(ctx, "DNG", "Phường A", "giu_khach")[0]["luu_y"] == "12 lượt rời mạng"
+    assert diem_den.chon(ctx, "DNG", "Phường A", "chat_luong")[0]["pop"] == "DNGP002"
+    assert len(diem_den.chon(ctx, "DNG", "Phường A", "giu_khach", toi_da=2)) == 2
+    assert diem_den.chon(_ctx(), "DNG", "Phường A", "ban_moi")[0]["nang_luc"] == "Khảo sát trước"
+
+
+def test_cum_hop_gom_o_200m_va_chi_lay_hop_con_port_trong_ranh_phuong():
+    import math
+    from app.thi_truong import diem_den, o_luoi
+    la, lo = (math.floor(16.06 / o_luoi.BUOC_VI) + 0.5) * o_luoi.BUOC_VI, (math.floor(108.21 / o_luoi.BUOC_KINH) + 0.5) * o_luoi.BUOC_KINH      # giữa một ô, hai hộp sát nhau chắc chắn cùng ô
+    k = dv.khoa("Phường A")
+    hop = pd.DataFrame([{"ph": k, "pop": "DNGP001", "tong": 8, "trong": t, "lat": a, "lon": b, "ten": ten}
+                        for t, a, b, ten in [(3, la, lo, "H1"), (4, la + 0.0003, lo + 0.0003, "H2"), (6, la + 0.05, lo + 0.05, "H3"), (0, la + 0.1, lo + 0.1, "H4")]]
+                       + [{"ph": dv.khoa("Phường B"), "pop": "DNGP001", "tong": 8, "trong": 8, "lat": la + 0.2, "lon": lo + 0.2, "ten": "NGOAI"}])
+    cum = diem_den.cum_hop(hop, k, "DNGP001")
+    assert [(c["hop"], c["so_hop"], c["trong"]) for c in cum] == [("H2", 2, 7), ("H3", 1, 6)], "H1 và H2 cùng ô nên gộp; H4 hết port và hộp phường khác bị bỏ"
+    assert diem_den.cum_hop(hop, k, "DNGP999") == [] and diem_den.cum_hop(pd.DataFrame(), "x", "y") == []
+
+
+def test_xep_kem_diem_den_khi_co_ngu_canh():
+    rows = [_x("Phường A", diem=80)["kd"]]
+    ra = de_xuat.xep(rows, None, None, {}, {}, date(2026, 12, 8), C, _ctx(_nl(DNGP001="du", DNGP002="du")))
+    assert [d["pop"] for d in ra[0]["diem_den"]] == ["DNGP001", "DNGP002", "DNGP003"]
+    assert de_xuat.xep(rows, None, None, {}, {}, date(2026, 12, 8), C)[0]["diem_den"] == []
+
+

@@ -36,6 +36,9 @@ LOI_DAN_LAP = (
     "Quy tắc:\n"
     "- Mỗi phòng đúng một phương án, hai phòng không cùng một phường. Ưu tiên phường phòng đó đang bán; đi sang phường mới phải nêu lý do.\n"
     "- Phường hết port hoặc kỹ thuật quá tải: không chọn đẩy bán mới hay phủ thương hiệu. Phường chưa rõ năng lực: được chọn nhưng ghi rủi ro.\n"
+    "- Phường rất rộng nên phải chỉ rõ nơi đi: trong hồ sơ phường có mục 'các POP trong phường'. Mỗi phương án (trừ khảo sát) PHẢI chọn đúng MỘT POP trong mục đó "
+    "và chép đúng mã vào trường pop (ví dụ DNGP133). Đẩy bán, phủ thương hiệu: chọn POP có nhiều hợp đồng và còn port, không chọn POP hết port hay kỹ thuật quá tải. "
+    "Giữ khách: chọn POP có nhiều lượt rời mạng. Có 'cụm hộp cáp còn port' thì nhắc tên hộp trong việc cần làm. Hồ sơ không có tên đường: không tự nghĩ ra tên đường.\n"
     "- Mục 'bài học' là kết quả đo từ các buổi đi trước và ý kiến Ban Giám đốc: phải tính tới. Phường Ban Giám đốc đã bác cho phòng nào thì không giao lại cho phòng đó. "
     "Phường có 'số liệu bị nghi sai' thì không dựa vào đó để đẩy bán.\n"
     "- Trong vi_sao và rui_ro: chỉ dùng số có trong dữ liệu tra được, chép đúng, không tự cộng trừ chia, không ước đoán, không nêu nguyên nhân ngoài số liệu. "
@@ -45,7 +48,7 @@ LOI_DAN_LAP = (
     "- Chữ 'online' CHỈ dùng để chỉ hợp đồng đã lắp xong và đang dùng (ví dụ 'đã online 40 hợp đồng'). Không ghép vào việc khác: không viết 'dịch vụ online', "
     "'khách online'. Không dùng chữ nào khác thay cho 'online'.\n"
     "Khi đã đủ, trả về CHỈ một JSON, không kèm chữ nào khác:\n"
-    '{"phuong_an": [{"phong": "mã phòng", "ma": "mã phường dạng P01", "ngay": "yyyy-mm-dd", "loai": "ban_moi|thuong_hieu|giu_khach|khao_sat", '
+    '{"phuong_an": [{"phong": "mã phòng", "ma": "mã phường dạng P01", "pop": "mã POP trong phường, để trống nếu khảo sát", "ngay": "yyyy-mm-dd", "loai": "ban_moi|thuong_hieu|giu_khach|khao_sat", '
     '"cach_lam": ["mã cách làm"], "vi_sao": "tối đa 250 ký tự, 1-2 con số làm bằng chứng", "viec": "việc cụ thể cần làm tại chỗ, tối đa 200 ký tự", '
     '"rui_ro": "điều có thể làm phương án không hiệu quả, tối đa 150 ký tự"}]}')
 
@@ -97,7 +100,7 @@ def chuan(p: dict, kho: dict | None = None) -> dict:
     cach = p.get("cach_lam")
     chu = lambda k, n: " ".join(str(p.get(k) or "").split())[:n]                                       # noqa: E731
     ma = str(p.get("ma") or "").strip()
-    return {"phong": str(p.get("phong") or "").strip(), "ma": sl.ma_that(kho, ma) if kho else ma, "ngay": str(p.get("ngay") or "")[:10], "loai": str(p.get("loai") or "").strip(),
+    return {"phong": str(p.get("phong") or "").strip(), "ma": sl.ma_that(kho, ma) if kho else ma, "pop": str(p.get("pop") or "").strip().upper(), "ngay": str(p.get("ngay") or "")[:10], "loai": str(p.get("loai") or "").strip(),
             "cach_lam": [c for c in (cach if isinstance(cach, list) else []) if c in CACH][:3], "vi_sao": chu("vi_sao", 400), "viec": chu("viec", 300), "rui_ro": chu("rui_ro", 220)}
 
 
@@ -127,6 +130,20 @@ def _loi_cau_chu(kho: dict, p: dict) -> list[str]:
     return ra
 
 
+def _loi_pop(p: dict, x: dict | None) -> list[str]:
+    """POP phải là một POP có trong hồ sơ phường; bán thì POP không hết port / quá tải. Phường không có POP nào đủ căn cứ thì không bắt buộc."""
+    pops = {d["ma_pop"]: d for d in (x or {}).get("pop") or []}
+    if not pops:
+        return []
+    if p["pop"] and p["pop"] not in pops:
+        return [f"POP “{p['pop']}” không nằm trong hồ sơ {x['phuong']}. Chọn một trong: {', '.join(pops)}."]
+    if not p["pop"]:
+        return [] if p["loai"] == "khao_sat" else [f"Chưa chọn POP trong {x['phuong']}. Chọn một trong: {', '.join(pops)}."]
+    if p["loai"] in CHAN_BAN and pops[p["pop"]]["tt_nang_luc"] in ("het_port", "qua_tai"):
+        return [f"POP {p['pop']}: {pops[p['pop']]['nang_luc'].lower()}, không được đẩy bán. Chọn POP khác."]
+    return []
+
+
 def _loi(kho: dict, p: dict, phong_da: set, ma_da: set) -> list[str]:
     ra = []
     if p["phong"] not in kho["phong"]:
@@ -144,6 +161,7 @@ def _loi(kho: dict, p: dict, phong_da: set, ma_da: set) -> list[str]:
         ra.append(f"{x['phuong']}: {x['nang_luc'].lower()}, không được đẩy bán.")
     elif p["loai"] in CHAN_BAN and p["ma"] in kho["nghi"]:
         ra.append(f"Số liệu {x['phuong']} đang bị nghi sai: chỉ được khảo sát hoặc chăm sóc.")
+    ra += _loi_pop(p, x)
     if p["ngay"] not in {d.isoformat() for d in kho["ngay"]}:
         ra.append("Ngày đi nằm ngoài tuần kế hoạch.")
     if p["loai"] not in LOAI:
@@ -171,7 +189,7 @@ def soat_bang_ai(kho: dict, ds: list[dict], hoi_ai) -> dict[int, str]:
     """{vị trí: lý do không đạt} theo tác nhân Phản biện. Trả lời hỏng thì coi như không có ý kiến."""
     ho_so = [kho["phuong"][p["ma"]] for p in ds if p["ma"] in kho["phuong"]]
     phong = [kho["phong"][p["phong"]] for p in ds if p["phong"] in kho["phong"]]
-    pa = [{"stt": i + 1, "phòng": p["phong"], "phường": (kho["phuong"].get(p["ma"]) or {}).get("phuong", p["ma"]), "ngày": p["ngay"], "loại": LOAI.get(p["loai"], p["loai"]),
+    pa = [{"stt": i + 1, "phòng": p["phong"], "phường": (kho["phuong"].get(p["ma"]) or {}).get("phuong", p["ma"]), "ngày": p["ngay"], "loại": LOAI.get(p["loai"], p["loai"]), "POP": p["pop"],
            "cách làm": [CACH[c] for c in p["cach_lam"]], "vì sao": p["vi_sao"], "việc cần làm": p["viec"], "rủi ro": p["rui_ro"]} for i, p in enumerate(ds)]
     gui = {"phương án": pa, "hồ sơ phường": sl.cho_ai(kho, ho_so), "phòng": sl.cho_ai(kho, phong)}
     msg = hoi_ai([{"role": "system", "content": LOI_DAN_SOAT}, {"role": "user", "content": json.dumps(gui, ensure_ascii=False, default=str)[:60000]}], None, "soat")
@@ -188,14 +206,14 @@ def soat_bang_ai(kho: dict, ds: list[dict], hoi_ai) -> dict[int, str]:
 
 def _ten(kho: dict, p: dict) -> str:
     x = kho["phuong"].get(p["ma"])
-    return f"{p['phong']} - {x['phuong'] if x else p['ma']}"
+    return f"{p['phong']} - {x['phuong'] if x else p['ma']}" + (f" ({p['pop']})" if p.get("pop") else "")
 
 
 def mo_ta(kho: dict, p: dict) -> str:
     """Một phương án thành một dòng nhật ký (chịu được mã, ngày sai do AI trả về)."""
     ngay = next((_ngay_chu(d) for d in kho["ngay"] if d.isoformat() == p["ngay"]), p["ngay"] or "chưa có ngày")
     x = kho["phuong"].get(p["ma"])
-    return f"{p['phong']} → {x['phuong'] if x else p['ma']} · {ngay} · {LOAI.get(p['loai'], p['loai'])}"
+    return f"{p['phong']} → {x['phuong'] if x else p['ma']}" + (f", POP {p['pop']}" if p.get("pop") else "") + f" · {ngay} · {LOAI.get(p['loai'], p['loai'])}"
 
 
 def _ghi_soan(kho: dict, ds: list[dict], ghi, dau: str) -> None:
@@ -256,6 +274,16 @@ def _loai_theo_luat(x: dict) -> str | None:
     return "thuong_hieu" if x["tiem_nang"] is not None else "khao_sat"
 
 
+def _pop_theo_luat(x: dict, loai: str) -> str:
+    """POP nên đi trong phường khi lập theo luật: bán thì POP nhiều hợp đồng còn port; giữ khách thì POP rời mạng nhiều; không có POP đủ căn cứ thì để trống."""
+    ds = x["pop"]
+    if loai in CHAN_BAN:
+        ds = [d for d in ds if d["tt_nang_luc"] not in ("het_port", "qua_tai")]
+    if loai == "giu_khach":
+        ds = sorted(ds, key=lambda d: -(d["roi_mang_luot"] or 0))
+    return ds[0]["ma_pop"] if ds else ""
+
+
 def theo_luat(kho: dict, chi_phong: set | None = None, da: set | None = None) -> list[dict]:
     """Mỗi phòng: trong các phường phòng đang bán, chọn phường điểm Cần đi (không có thì Tiềm năng) cao nhất còn trống, đủ điều kiện và chưa bị bác.
     `chi_phong` + `da` (phường đã giao): chỉ bù cho các phòng còn thiếu."""
@@ -280,7 +308,7 @@ def theo_luat(kho: dict, chi_phong: set | None = None, da: set | None = None) ->
             ly_do += f" Cả chi nhánh bán ở phường: 30 ngày gần nhất {x['cn_ban_30_ngay']}, 30 ngày trước đó {x['cn_ban_30_truoc']}."
         hay = ((x["nhat_ky"] or {}).get("cach_lam") or [{}])[0].get("cach")
         cach = next((k for k, v in CACH.items() if v == hay), "go_cua")
-        ra.append({"phong": ma_phong, "ma": x["ma"], "ngay": kho["ngay"][i % 5].isoformat(), "loai": loai, "cach_lam": [cach], "vi_sao": ly_do,
+        ra.append({"phong": ma_phong, "ma": x["ma"], "ngay": kho["ngay"][i % 5].isoformat(), "pop": _pop_theo_luat(x, loai), "loai": loai, "cach_lam": [cach], "vi_sao": ly_do,
                    "viec": "Làm theo cách nêu trên, ghi nhật ký sau buổi: nhà mạng đang dùng, lý do chưa chọn FPT, tháng hết hạn.", "rui_ro": "", "phan_bien": "", "nguon": "luat"})
     return ra
 
