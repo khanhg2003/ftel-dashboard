@@ -192,24 +192,27 @@
       .catch(function (e) { RANH = null; throw e; });
     return RANH;
   }
-  function doDam(b) { return b.map.getZoom() >= PHONG_HA_TANG ? 0.28 : 0.66; }    // phóng tới mức thấy hộp cáp thì tô nhạt để đọc được tên đường
+  // Xa thì tô đậm viền trắng. Phóng tới mức thấy hộp cáp thì tô nhạt để đọc tên đường, nhưng viền đổi sang CHÍNH màu của phường và dày hơn, nếu không màu nhạt lẫn vào nền bản đồ.
+  function kieu(b, p) {
+    return b.map.getZoom() >= PHONG_HA_TANG ? { color: p.mau, weight: 4, opacity: 0.95, fillColor: p.mau, fillOpacity: 0.38 } : { color: "#fff", weight: 1.2, opacity: 1, fillColor: p.mau, fillOpacity: 0.66 };
+  }
   function veNhiet_(du_lieu) {
     var b = banDo("dtt-map-nhiet");
     if (!b || !du_lieu) return;
     var lan = ++b.lan_ve;
-    if (!b.nghe_phong) { b.nghe_phong = true; b.map.on("zoomend", function () { b.lop.eachLayer(function (l) { if (l.options.fill) l.setStyle({ fillOpacity: doDam(b) }); }); }); }
+    if (!b.nghe_phong) { b.nghe_phong = true; b.map.on("zoomend", function () { b.lop.eachLayer(function (l) { if (l._p) l.setStyle(kieu(b, l._p)); }); }); }
     taiRanh().then(function (ranh) {
       if (lan !== b.lan_ve) return;                          // đã đổi bộ lọc trong lúc chờ
       b.map.invalidateSize(); b.lop.clearLayers();
       var khung = L.latLngBounds([]);
       ranh.phuong.forEach(function (w) {
         var p = du_lieu.phuong[w.ten], nen = { color: "#8795A8", weight: 1, opacity: 0.7, fill: false, interactive: false };
-        var to = p && { color: "#fff", weight: 1.2, opacity: 1, fillColor: p.mau, fillOpacity: doDam(b) };
-        var l = L.polygon(w.vong.map(function (v) { return [v]; }), to || nen).addTo(b.lop);
-        if (!p) return;                                      // phường không có số: chỉ vẽ đường ranh
+        var l = L.polygon(w.vong.map(function (v) { return [v]; }), p ? kieu(b, p) : nen).addTo(b.lop);
+        if (!p) return;
+        l._p = p;                                      // phường không có số: chỉ vẽ đường ranh
         l.bindTooltip(p.chu.map(chuAnToan).join("<br>"), { sticky: true });
         l.on("mouseover", function () { l.setStyle({ color: "#0F2742", weight: 3 }); l.bringToFront(); });
-        l.on("mouseout", function () { l.setStyle({ color: to.color, weight: to.weight, fillOpacity: doDam(b) }); });
+        l.on("mouseout", function () { l.setStyle(kieu(b, p)); });
         l.on("click", function () { window.dash_clientside.set_props("dtt-nhiet-chon", { data: { khoa: p.khoa, lan: Date.now() } }); });
         khung.extend(l.getBounds());
       });

@@ -2280,8 +2280,9 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-ly-do { font-size: 13px; color: var(--text-muted, #5B6B7D); }
 .dtt-map { height: 600px; border: 1px solid var(--border); border-radius: 10px; z-index: 0; position: relative; }
 @media (max-width: 800px) { .dtt-map { height: 420px; } }
-.dtt-chu-giai { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; font-size: 13px; }
-.dtt-chu-giai i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.dtt-chu-giai { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-bottom: 10px; font-size: 13px; }
+.dtt-chu-giai > span { white-space: nowrap; }
+.dtt-chu-giai i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -2px; }
 .dtt-m-do { background: #C8372D; } .dtt-m-vang { background: #E0A100; } .dtt-m-minh { background: #7A6FB0; } .dtt-m-chon { background: #0072BC; } .dtt-m-khu { background: #0F2742; }
 .dtt-m-p0 { background: #0072BC; } .dtt-m-p1 { background: #F37021; } .dtt-m-p2 { background: #04843F; } .dtt-m-p3 { background: #8E44AD; }
 .dtt-m-p4 { background: #00838F; } .dtt-m-p5 { background: #AD1457; } .dtt-m-p6 { background: #6D4C41; } .dtt-m-p7 { background: #455A64; }
