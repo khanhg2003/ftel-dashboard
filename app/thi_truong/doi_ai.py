@@ -20,6 +20,7 @@ from app.models import AiSuDung, AuditLog
 from app.thi_truong import doi_ai_hoc as hoc
 from app.thi_truong import doi_ai_kiem as kiem_du_lieu
 from app.thi_truong import doi_ai_lenh as lenh
+from app.thi_truong import doi_ai_ly_do as ly_do
 from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import doi_ai_rui_ro as rui_ro
 from app.thi_truong import doi_ai_so_lieu as sl
@@ -219,6 +220,8 @@ def _lam(lan_id: int, now: datetime, hoi_ai, ly_do_khong_ai: str) -> tuple[str, 
     ds = nao.hoan_chinh(kho, ds)
     nk(3, f"Giao {len(ds)} phương án cho Quản trị rủi ro.", "chuyen")
     ds = rui_ro.chay_buoc(kho, ds, nk, tt)
+    for p in ds:
+        p["ly_do_ds"] = ly_do.dong(kho, p)                                  # lý do theo từng khối, cho tin Zalo
     tt(4, "dang", "Đang soạn tin")
     con = [p for p in sorted(kho["phong"]) if p not in {x["phong"] for x in ds}]
     kq = {"tu": kho["ngay"][0].isoformat(), "den": kho["ngay"][-1].isoformat(), "moc": kho["moc"], "thieu": kho["thieu"], "phuong_an": ds, "chua_co": con,
@@ -296,11 +299,17 @@ def tin_zalo(kq: dict) -> list:
     khoi = []
     for i, p in enumerate(ds, 1):
         s = bt._Soan().them(f"\n\n{i}. {p['phong']} · {p['phuong']}{' · ' + p['pop'] if p.get('pop') else ''} · {p['ngay_chu']}", "b")
-        s.them(f"\n{p['loai_ten']}: {', '.join(p['cach_ten']).lower()}.")
-        s.them(f"\nVì: {_ngan(p['vi_sao'], 170)}")
-        if p.get("rui_ro_muc") in ("cao", "vua"):
-            s.them(f"\n{rui_ro.MUC[p['rui_ro_muc']]}: {_ngan(p['rui_ro_ds'][0], 140)}", bt.CO_NHO, "c_667789")
-        s.them(f"\nTin cậy: {p['tin_cay'].lower()}" + (f" ({_ngan(', '.join(p['thieu']), 90)})" if p["thieu"] else ""), bt.CO_NHO, "c_667789")
+        s.them(f"\nViệc: {p['loai_ten']} ({', '.join(p['cach_ten']).lower()}).")
+        ld = p.get("ly_do_ds")
+        if ld:                                                  # lượt cũ chưa có lý do theo khối thì dùng câu "Vì" ngắn
+            s.them(f"\nVì sao đi POP này: {ld['mo']}")
+            for m in ld["muc"]:
+                s.them(f"\n• {m['nhan']}: {_ngan(m['chu'], 330)}")
+        else:
+            s.them(f"\nVì: {_ngan(p['vi_sao'], 170)}")
+        if p.get("rui_ro_muc") in ("cao", "vua") and not (ld and "Chưa rõ còn port" in p["rui_ro_ds"][0]):      # dòng Hạ tầng đã nói điều này
+            s.them(f"\nLưu ý: {_ngan(p['rui_ro_ds'][0], 160)}", bt.CO_NHO, "c_667789")
+        s.them(f"\nĐộ tin cậy: {p['tin_cay'].lower()}" + (f" (thiếu: {_ngan(', '.join(p['thieu']), 110)})" if p["thieu"] else ""), bt.CO_NHO, "c_667789")
         khoi.append(s)
     tin, hien = [], list(dau.phan)
     for k in [*khoi, cuoi]:

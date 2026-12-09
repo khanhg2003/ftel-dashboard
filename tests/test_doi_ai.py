@@ -521,3 +521,37 @@ def test_tab_tri_nho_chi_ban_giam_doc():
     with app.server.test_request_context():
         login_user(_tk("admin"))
         assert "dtt-so-than" in repr(man.vung()) and "Sổ trí nhớ của đội" in str(man.cb_nap("so"))
+
+
+# ------------------------------------------------------------------ lý do đi POP cho tin Zalo (09/12/2026)
+def _kho_ly_do(port=True, dvkh=True) -> dict:
+    pop = {"ma_pop": "DNGP110", "hd_6_thang": 265, "ty_le_online_pct": 80.4, "doi_online_2_thang_pct": -22.0, "roi_mang_luot": 147,
+           "port": {"trong": 1695, "tong": 5277, "trong_pct": 32} if port else None, "nang_luc": "Đủ điều kiện", "tt_nang_luc": "du" if port else "chua_du",
+           "cum_hop": [{"hop": "DNGP110.0197/HO", "so_hop": 3, "trong": 109}]}
+    x = {"phuong": "Phường Hòa Khánh", "khu": "Đà Nẵng", "hd_6_thang": 900, "cn_ban_30_ngay": 222, "cn_ban_30_truoc": 230, "so_ngay_chua_di": 45,
+         "dvkh": {"khieu_nai_tren_1000": 4.0, "roi_mang_pct": 0.04, "can_giu": True} if dvkh else None, "pop": [pop]}
+    return {"phuong": {"DNG|Phường Hòa Khánh": x}, "thieu": ["Số Dịch vụ khách hàng đã cũ 63 ngày."]}
+
+
+def test_ly_do_noi_ro_tung_khoi_bang_so_that_va_noi_thang_khi_thieu():
+    from app.thi_truong import doi_ai_ly_do as ld
+    p = {"ma": "DNG|Phường Hòa Khánh", "pop": "DNGP110", "loai": "ban_moi"}
+    ra = ld.dong(_kho_ly_do(), p)
+    chu = {m["nhan"]: m["chu"] for m in ra["muc"]}
+    assert set(chu) == {"Kinh doanh", "Chăm sóc khách", "Hạ tầng", "Kỹ thuật"}
+    assert "265 hợp đồng" in chu["Kinh doanh"] and "giảm 22%" in chu["Kinh doanh"] and "Cả phường Hòa Khánh" in chu["Kinh doanh"]
+    assert "147 lượt" in chu["Chăm sóc khách"] and "0,04%" in chu["Chăm sóc khách"] and "63 ngày" in chu["Chăm sóc khách"]
+    assert "1.695 / 5.277" in chu["Hạ tầng"] and "DNGP110.0197/HO" in chu["Hạ tầng"]
+    thieu = ld.dong(_kho_ly_do(port=False, dvkh=False), p)
+    chu = {m["nhan"]: m["chu"] for m in thieu["muc"]}
+    assert "Kỹ thuật" not in chu and "Chưa có số port" in chu["Hạ tầng"] and "đấu nối" not in str(ra) + str(thieu)
+
+
+def test_tin_zalo_co_ly_do_theo_khoi_va_lan_chay_cu_van_gui_duoc():
+    from app.thi_truong import doi_ai
+    p = {"phong": "IBB1", "phuong": "Phường Hòa Khánh", "pop": "DNGP110", "ngay_chu": "thứ Hai 14/12", "loai_ten": "Đẩy bán mới", "cach_ten": ["Gõ cửa từng nhà"],
+         "vi_sao": "cả chi nhánh bán 222", "rui_ro_muc": "thap", "rui_ro_ds": [], "tin_cay": "Thấp", "thieu": ["chưa có nhật ký"]}
+    moi = {**p, "ly_do_ds": {"mo": "Đi bán mới: POP bán được nhiều hợp đồng.", "muc": [{"nhan": "Kinh doanh", "chu": "POP có 265 hợp đồng."}, {"nhan": "Hạ tầng", "chu": "Còn 32% port."}]}}
+    ra = lambda ds: "".join(str(t) for t in doi_ai.tin_zalo({"tu": "2026-12-14", "den": "2026-12-20", "phuong_an": ds}))          # noqa: E731
+    assert "Vì sao đi POP này" in ra([moi]) and "• Kinh doanh: POP có 265 hợp đồng." in ra([moi]) and "• Hạ tầng" in ra([moi])
+    assert "Vì: cả chi nhánh bán 222" in ra([p])
