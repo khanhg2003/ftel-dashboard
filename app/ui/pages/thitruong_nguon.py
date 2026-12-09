@@ -1,5 +1,5 @@
-"""Tab "Nguồn dữ liệu" của trang "Đi thị trường", chỉ Ban Giám đốc: tình trạng từng nguồn, nạp báo cáo Kỹ thuật và port hạ tầng, lịch sử nạp và gỡ.
-Đọc file ở `app/thi_truong/doc_nguon.py`, lưu và xét năng lực ở `nang_luc.py`. File Dịch vụ khách hàng nạp ở khối DVKH, file Internet ở mục Nạp dữ liệu."""
+"""Tab "Nguồn dữ liệu" của trang "Đi thị trường", chỉ Ban Giám đốc: tình trạng từng nguồn, nạp báo cáo Kỹ thuật, port hạ tầng và rời mạng theo POP, lịch sử nạp và gỡ.
+Đọc file ở `app/thi_truong/doc_nguon.py`, lưu và xét năng lực ở `nang_luc.py`. Rời mạng theo POP ở `roi_pop.py`. File Báo cáo DVKH nạp ở khối DVKH, file Internet ở mục Nạp dữ liệu."""
 from __future__ import annotations
 
 import base64
@@ -9,7 +9,7 @@ from dash import Input, Output, State, dcc, html, no_update
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
-from app.thi_truong import doc_nguon, ha_tang, nang_luc, nguon, quyen
+from app.thi_truong import doc_nguon, ha_tang, nang_luc, nguon, quyen, roi_pop
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, field
 from app.ui.icons import icon
@@ -46,6 +46,9 @@ def vung() -> html.Div:
                            "Bảng port nạp tay: mỗi dòng một POP hoặc tập điểm với tổng port, đã dùng, còn trống.", className="desc"),
                   dcc.Download(id="dtt-nd-tai")], title="Nạp port hạ tầng"),
         ], className="dtt-doi"),
+        card([_nut_tai("dtt-nd-roi", "Chọn file rời mạng theo POP", False, ".xlsx"),
+              html.Div("File Excel tổng hợp của khối Dịch vụ khách hàng, gồm bảng đếm theo POP và tháng và bảng đếm theo POP và lý do. "
+                       "Tên file ghi năm của số liệu. Nạp lại thì thay toàn bộ số của năm đó. Chỉ Ban Giám đốc xem.", className="desc")], title="Nạp rời mạng theo POP"),
         dcc.Loading(html.Div(id="dtt-nd-tb"), type="dot"),
         card([bang("dtt-nd-ls", COT_NAP, cao=300, tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),
               html.Button("Gỡ lần nạp đã chọn", id="dtt-nd-go", n_clicks=0, className="btn"),
@@ -82,8 +85,15 @@ def nap_port(noi_dung: str, ten: str, ngay: str):
         return alert(f"{ten}: {e}", "bad")
 
 
+def nap_roi_pop(noi_dung: str, ten: str):
+    try:
+        return alert(roi_pop.luu(_giai_ma(noi_dung), ten, current_user.username, gio_viet_nam()), "ok")
+    except doc_nguon.LoiNguon as e:
+        return alert(f"{ten}: {e}", "bad")
+
+
 def lich_su() -> list[dict]:
-    ten = {**doc_nguon.TEN_LOAI, "port": "Port hạ tầng", "ha_tang": "Hạ tầng map.fpt.net"}
+    ten = {**doc_nguon.TEN_LOAI, "port": "Port hạ tầng", "ha_tang": "Hạ tầng map.fpt.net", roi_pop.LOAI_NAP: "Rời mạng theo POP"}
     ra = []
     for r in nang_luc.lich_su_nap():
         tu, den = (f"{date.fromisoformat(str(r[k])[:10]):%d/%m/%Y}" for k in ("tu", "den"))
@@ -119,6 +129,13 @@ def cb_nap_port(noi_dung, ten, ngay, moi):
     return nap_port(noi_dung, ten, ngay), (moi or 0) + 1, None
 
 
+def cb_nap_roi(noi_dung, ten, moi):
+    _chan()
+    if not noi_dung:
+        raise PreventUpdate
+    return nap_roi_pop(noi_dung, ten), (moi or 0) + 1, None
+
+
 def cb_mau(n):
     _chan()
     if not n:
@@ -150,6 +167,8 @@ def register(app):
        Input("dtt-nd-kt", "contents"), State("dtt-nd-kt", "filename"), State("dtt-nd-moi", "data"), prevent_initial_call=True, running=dang)(cb_nap_kt)
     cb(Output("dtt-nd-tb", "children", allow_duplicate=True), Output("dtt-nd-moi", "data", allow_duplicate=True), Output("dtt-nd-port", "contents"),
        Input("dtt-nd-port", "contents"), State("dtt-nd-port", "filename"), State("dtt-nd-ngay", "date"), State("dtt-nd-moi", "data"), prevent_initial_call=True, running=dang)(cb_nap_port)
+    cb(Output("dtt-nd-tb", "children", allow_duplicate=True), Output("dtt-nd-moi", "data", allow_duplicate=True), Output("dtt-nd-roi", "contents"),
+       Input("dtt-nd-roi", "contents"), State("dtt-nd-roi", "filename"), State("dtt-nd-moi", "data"), prevent_initial_call=True, running=dang)(cb_nap_roi)
     cb(Output("dtt-nd-tai", "data"), Input("dtt-nd-mau", "n_clicks"), prevent_initial_call=True)(cb_mau)
     cb(Output("dtt-nd-hoi", "displayed"), Output("dtt-nd-tb", "children", allow_duplicate=True), Input("dtt-nd-go", "n_clicks"), State("dtt-nd-ls", "selectedRows"), prevent_initial_call=True)(cb_hoi)
     cb(Output("dtt-nd-tb", "children", allow_duplicate=True), Output("dtt-nd-moi", "data", allow_duplicate=True),

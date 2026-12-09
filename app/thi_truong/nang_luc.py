@@ -123,7 +123,7 @@ def go_lan_nap(nap_id: int, nguoi: str) -> str:
         nap = s.get(models.TtNguonNap, int(nap_id))
         if nap is None:
             return "Không còn lần nạp này."
-        T = {"port": models.TtPort, "ha_tang": models.TtHaTang}.get(nap.loai, models.TtKtViec)
+        T = {"port": models.TtPort, "ha_tang": models.TtHaTang, "roi_pop": models.TtRoiPop}.get(nap.loai, models.TtKtViec)
         s.execute(delete(T).where(T.nap_id == nap.id))
         s.add(AuditLog(username=nguoi, action="di_thi_truong_go", detail=f"{nap.ten_file} ({nap.loai})"))
         s.delete(nap)

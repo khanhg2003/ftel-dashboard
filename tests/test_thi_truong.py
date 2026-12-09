@@ -27,11 +27,11 @@ def _xoa():
     from app.models import CaiDat
     from app.thi_truong import cai_dat, diem
     from app.bo_nho import xoa as xoa_nho
-    from app.thi_truong.models import TtBuoi, TtDiem, TtDoiAi, TtDoiAiLenh, TtDoiAiNk, TtDoiAiPhanHoi, TtHaTang, TtKhu, TtKtViec, TtLink, TtNguonNap, TtNhatKy, TtO, TtPort, TtQuyet, TtThanhVien, dam_bao_bang
+    from app.thi_truong.models import TtBuoi, TtDiem, TtDoiAi, TtDoiAiLenh, TtDoiAiNk, TtDoiAiPhanHoi, TtHaTang, TtKhu, TtKtViec, TtLink, TtNguonNap, TtNhatKy, TtO, TtPort, TtQuyet, TtRoiPop, TtThanhVien, dam_bao_bang
     dam_bao_bang()
     cai_dat.doc()
     with session_scope() as s:
-        for b in (TtDiem, TtThanhVien, TtO, TtKhu, TtBuoi, TtLink, TtKtViec, TtPort, TtHaTang, TtNguonNap, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
+        for b in (TtDiem, TtThanhVien, TtO, TtKhu, TtBuoi, TtLink, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtNguonNap, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
             s.execute(delete(b))
         s.execute(delete(CaiDat).where(CaiDat.khoa == cai_dat.KHOA))
     diem._ngay_da_don = None

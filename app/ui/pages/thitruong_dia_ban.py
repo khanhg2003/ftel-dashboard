@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pandas as pd
 import plotly.graph_objects as go
 from dash import Input, Output, Patch, State, dcc, html
 from dash.exceptions import PreventUpdate
@@ -14,7 +15,7 @@ from app.thi_truong import dia_ban as db
 from app.thi_truong import diem_phuong as dp
 from app.thi_truong import nang_luc as nl
 from app.thi_truong import nguon_dvkh as dv
-from app.thi_truong import quyen
+from app.thi_truong import quyen, roi_pop
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, chu_giai, cua_so, field, kpi, pct_vn, seg_control, so_vn
 from app.ui.icons import icon
@@ -54,6 +55,12 @@ def cot_giu() -> list[dict]:
             {"field": "phong_chinh", "headerName": "Phòng bán nhiều", "width": 145}, {"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 150}]
 
 
+TIP_ROI_POP = "Số lượt khách rời mạng của POP trong các tháng có số của kỳ đang chọn (file Dịch vụ khách hàng).\nTính cả đã chấm dứt hợp đồng và chủ thuê bao đi vắng, như trong file."
+COT_ROI_POP = [_so("roi_so", "Rời mạng", 120, chu_thich=TIP_ROI_POP),
+               {"field": "roi_ly_do", "headerName": "Lý do rời nhiều nhất ⓘ", "width": 300, "tooltipField": "roi_ly_do", "headerClass": "co-chu-thich",
+                "headerTooltip": "Lý do gặp nhiều nhất và tỷ lệ của nó, tính trên CẢ NĂM (file không chia lý do theo tháng)."}]
+
+
 def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
     doi_ung = ([{"field": "doi_ung", "headerName": "Phường chính", "width": 175}] if cap == "pop" else [_so("so_doi_ung", "Số POP", 95)])
     return [{"field": "hang", "headerName": "Hạng", "width": 72, "pinned": "left", "valueFormatter": DIEM},
@@ -65,6 +72,7 @@ def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
             _so("tao", "HĐ tạo", 95), _so("online", "Online", 95), _so("ty_le", "Tỷ lệ online", 120, PHAN_TRAM, "Trong số hợp đồng tạo trong kỳ, bao nhiêu phần trăm đã online."),
             _so("da_tang", "Đà tăng", 100, DOI, "Online của 2 tháng đã khép gần nhất so 2 tháng trước đó."),
             *([_so("roi_pct", "Rời mạng %", 125, MOT_SO, TIP_ROI)] if cap == "phuong" else []),
+            *(COT_ROI_POP if cap == "pop" and bgd else []),
             *doi_ung, {"field": "phong_chinh", "headerName": "Phòng bán nhiều", "width": 145},
             *([{"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 170}] if cap == "phuong" else [])]
 
@@ -170,6 +178,19 @@ def them_nang_luc(rows: list[dict], kq: dict | None, cap: str) -> list[dict]:
     return rows
 
 
+def _thang_trong_khung(den: date) -> list[str]:
+    """Các tháng "YYYY-MM" của kỳ "Cả 6 tháng"."""
+    return [str(m) for m in pd.period_range(db.tu_ngay(den), den, freq="M")]
+
+
+def them_roi_pop(rows: list[dict], cac_thang: list[str]) -> str:
+    """Gắn số rời mạng và lý do vào dòng POP (chỉ gọi cho Ban Giám đốc); trả câu ghi khoảng tháng của số."""
+    kq = roi_pop.theo_pop(cac_thang)
+    for r in rows:
+        r["roi_so"], r["roi_ly_do"] = kq["so"].get(r["ten"]), kq["ly_do"].get(r["ten"], "")
+    return f"Rời mạng theo POP {kq['ky']}." if kq["ky"] else "Chưa có số rời mạng theo POP cho kỳ này."
+
+
 def _du_lieu():
     den = db.ngay_cuoi(gio_viet_nam().date())
     return (den, db.doc(den)) if den else (None, None)
@@ -210,6 +231,8 @@ def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
             moc += " " + (dv.chu_moc(kq) if kq else "Chưa có số Dịch vụ khách hàng.")
         else:
             moc += " " + _chu_roi(kq)
+    elif bgd:
+        moc += " " + them_roi_pop(rows, [thang] if thang else _thang_trong_khung(den))
     chon = [{"label": f"{r['nhan']} · {r['khu_ten']}", "value": r["khoa"]} for r in rows]
     return moc, cot_bang(cap, bgd), rows, chon
 
@@ -293,6 +316,24 @@ def khoi_roi_mang(ten: str) -> list:
     return [html.P(f"Rời mạng của phường: {_so_le(x['roi_pct'], '%')}, mức chung {_so_le(kq['tb'].get('roi_pct'), '%')}. {_chu_roi(kq)}")]
 
 
+def khoi_roi_pop(pop: str) -> list:
+    """Khối rời mạng của cửa sổ một POP (chỉ Ban Giám đốc)."""
+    x = roi_pop.cua_pop(pop)
+    if x is None:
+        return [html.H3("Rời mạng của POP"), html.Div("File rời mạng theo POP không có số của POP này.", className="desc")]
+    ten = [f"T{d['thang']}" for d in x["thang"]]
+    fig = go.Figure([go.Bar(x=ten, y=[d["cham_dut"] for d in x["thang"]], name=roi_pop.CHAM_DUT, marker_color="#B42318"),
+                     go.Bar(x=ten, y=[d["khac"] for d in x["thang"]], name="Đi vắng, khác", marker_color="#F5A9A2")])
+    fig.update_layout(height=220, barmode="stack", margin={"l": 8, "r": 8, "t": 10, "b": 8}, legend={"orientation": "h", "y": 1.15}, plot_bgcolor="white", paper_bgcolor="white")
+    fig.update_yaxes(gridcolor="#F1F5F9")
+    them = f" {so_vn(x['khong_ro_thang'])} lượt không rõ tháng nên không có trên biểu đồ." if x["khong_ro_thang"] else ""
+    return [html.H3(f"Rời mạng của POP năm {x['nam']}: {so_vn(x['tong'])} lượt"),
+            html.P(f"Trong đó {so_vn(x['cham_dut'])} lượt đã chấm dứt hợp đồng, {so_vn(x['tong'] - x['cham_dut'])} lượt đi vắng hoặc tình trạng khác.{them}"),
+            dcc.Graph(figure=fig, config={"displayModeBar": False}),
+            html.Table([html.Thead(html.Tr([html.Th(c) for c in ("Lý do (cả năm)", "Số lượt", "Tỷ lệ")])),
+                        html.Tbody([html.Tr([html.Td(a), html.Td(so_vn(b)), html.Td(pct_vn(c))]) for a, b, c in x["ly_do"]])], className="dtt-ss")]
+
+
 def khoi_nang_luc(cap: str, ten: str, den: date, bgd: bool = False) -> list:
     """Khối "Năng lực triển khai" của cửa sổ một địa bàn. Tỷ lệ trên khách đang dùng (số DVKH) chỉ hiện khi `bgd`."""
     kq = nl.bang(den, gio_viet_nam().date(), cap)
@@ -333,6 +374,8 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
     if cap == "phuong":
         from app.ui.pages.thitruong_doi_thu import khoi_phuong
         than += (khoi_roi_mang(ten) if khu == "DNG" and not bgd else []) + khoi_phuong(ten)
+    if cap == "pop" and bgd:
+        than += khoi_roi_pop(ten)
     than += khoi_nang_luc(cap, ten, den, bgd)
     if cap == "phuong" and khu == "DNG":
         than += can_di(ten) + (khoi_dvkh(ten) if bgd else [])

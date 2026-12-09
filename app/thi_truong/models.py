@@ -149,6 +149,19 @@ class TtHaTang(Base):
     lon: Mapped[float] = mapped_column(Float)
 
 
+class TtRoiPop(Base):
+    """Rời mạng theo POP từ file tổng hợp của DVKH (xem `roi_pop.py`). `kieu` "thang": nhan = tình trạng hợp đồng; "ly_do": nhan = lý do, thang = 0."""
+    __tablename__ = "tt_roi_pop"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nap_id: Mapped[int] = mapped_column(Integer, index=True)
+    nam: Mapped[int] = mapped_column(Integer)
+    kieu: Mapped[str] = mapped_column(String(8))
+    pop: Mapped[str] = mapped_column(String(10), index=True)            # "" = lượt không ghi mã POP
+    thang: Mapped[int] = mapped_column(Integer, default=0)              # 0 = không đọc được tháng, hoặc dòng lý do
+    nhan: Mapped[str] = mapped_column(String(150))
+    so: Mapped[int] = mapped_column(Integer)
+
+
 class TtQuyet(Base):
     """Quyết định của Ban Giám đốc cho một đề xuất trong tuần (giai đoạn 4), kèm ảnh chụp số lúc quyết để đo lại sau."""
     __tablename__ = "tt_quyet"
@@ -252,6 +265,6 @@ def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

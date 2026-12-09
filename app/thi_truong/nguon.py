@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.thi_truong import dia_ban as db
-from app.thi_truong import ha_tang, nang_luc, nguon_dvkh
+from app.thi_truong import ha_tang, nang_luc, nguon_dvkh, roi_pop
 
 
 def _hoi(sql: str):
@@ -81,5 +81,14 @@ def _port(nay: date) -> dict:
                  f"{_so(len(p))} POP, còn trống {_so(p.trong.sum())} / {_so(p.tong.sum())} port." + (f" Từ map.fpt.net: {nhanh}." if nhanh else ""))
 
 
+def _roi_pop(nay: date) -> dict:
+    ten = "Dịch vụ khách hàng: rời mạng theo POP"
+    x = roi_pop.tom_tat()
+    if x is None:
+        return _dong(ten, "Chưa có", "–", "Tải file rời mạng theo POP ở ô nạp bên dưới.")
+    ghi = f"{_so(x['tong'])} lượt của {x['so_pop']} POP, {x['ky']}." + (f" {_so(x['khong_pop'])} lượt không ghi mã POP." if x["khong_pop"] else "")
+    return _dong(ten, _dang_dung(x["den"], nay), _ngay(x["den"]), ghi)
+
+
 def nguon(nay: date) -> list[dict]:
-    return [_kinh_doanh(db.ngay_cuoi(nay)), _di_thi_truong(), _dvkh(nguon_dvkh.bang(nay)), _ky_thuat(nay), _port(nay)]
+    return [_kinh_doanh(db.ngay_cuoi(nay)), _di_thi_truong(), _dvkh(nguon_dvkh.bang(nay)), _ky_thuat(nay), _port(nay), _roi_pop(nay)]

@@ -100,7 +100,7 @@ def test_lich_tren_database_khong_trung_pop_trong_ngay():
         assert len({x["pop"] for x in ds}) == len(ds) == len({x["phong"] for x in ds})
     chi = tu_van.lap_lich(db.doc(den), den, den + timedelta(days=1), 1, "QNM", NAY)
     assert {x["khu"] for x in chi["dong"]} == {"Quảng Nam"}
-    assert len(nguon.nguon(date(2026, 9, 12))) == 5
+    assert len(nguon.nguon(date(2026, 9, 12))) == 6
 
 
 def test_tab_phan_tich_truong_phong_xem_so_ban_hang_con_tu_van_nguon_chi_ban_giam_doc(monkeypatch):
