@@ -1,4 +1,4 @@
-"""Rời mạng theo POP: đọc hai bảng pivot, kiểm tổng, thay theo năm, gỡ được, và chỉ Ban Giám đốc thấy. Dữ liệu trong test là tự bịa."""
+"""Rời mạng theo POP: đọc hai bảng pivot, kiểm tổng, thay theo năm, gỡ được; trưởng phòng xem được nhưng không nạp được. Dữ liệu trong test là tự bịa."""
 from __future__ import annotations
 
 import io
@@ -79,7 +79,7 @@ def test_luu_thay_ca_nam_tong_hop_theo_ky_va_go_duoc():
     assert roi_pop.doc().empty
 
 
-def test_so_roi_mang_theo_pop_chi_ban_giam_doc(monkeypatch):
+def test_truong_phong_xem_duoc_roi_mang_pop_nhung_chi_ban_giam_doc_nap(monkeypatch):
     from flask_login import login_user
 
     from app.ui.app import app
@@ -95,8 +95,9 @@ def test_so_roi_mang_theo_pop_chi_ban_giam_doc(monkeypatch):
         _bat()
         login_user(_tk("phong", [_phong(0)]))
         moc, cot, rows, _ = tab_db.cb_bang("pop", "DNG", "")
-        assert all(not str(c["field"]).startswith("roi") for c in cot) and "roi_so" not in rows[0] and "Rời mạng theo POP" not in moc
-        assert "Rời mạng của POP" not in repr(tab_db.cb_chi_tiet([{"khoa": "DNG|DNGP001"}], "pop"))
+        assert {"roi_so", "roi_ly_do"} <= {c["field"] for c in cot} and rows[0]["roi_so"] == 9 and "Rời mạng theo POP tháng 01/2026 đến 02/2026." in moc
+        assert "Rời mạng của POP năm 2026: 10 lượt" in repr(tab_db.cb_chi_tiet([{"khoa": "DNG|DNGP001"}], "pop"))
+        assert all(c["field"] != "can_giu" for c in tab_db.cb_bang("px", "DNG", "")[1]), "các số DVKH khác vẫn chỉ Ban Giám đốc"
         with pytest.raises(PreventUpdate):
             tab_nd.cb_nap_roi("data:x;base64,AAAA", "a.xlsx", 0)
     with app.server.test_request_context():

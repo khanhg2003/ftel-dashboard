@@ -1,6 +1,6 @@
 """Tab "Phường / xã", "Phân tích POP" và "So sánh khu vực" của trang "Đi thị trường": bảng địa bàn, chi tiết một địa bàn, so hai địa bàn. Tab Tổng quan ở `thitruong_tong_quan.py` (dùng lại các hàm ở đây).
 Số liệu và công thức ở `app/thi_truong/dia_ban.py` (Tiềm năng), `diem_phuong.py` (Cần đi, chỉ phường Đà Nẵng), `nguon_dvkh.py` (Cần giữ khách) và `nang_luc.py` (Kỹ thuật, port).
-Ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ), riêng TỶ LỆ RỜI MẠNG theo phường thì trưởng phòng cũng xem (CEO chốt 08/12/2026)."""
+Ai vào được mục này cũng xem, nhưng số Dịch vụ khách hàng chỉ Ban Giám đốc (kiểm ở máy chủ), riêng TỶ LỆ RỜI MẠNG theo phường (CEO chốt 08/12/2026) và rời mạng theo POP (CEO chốt 09/12/2026) thì trưởng phòng cũng xem."""
 from __future__ import annotations
 
 from datetime import date
@@ -72,7 +72,7 @@ def cot_bang(cap: str, bgd: bool = False) -> list[dict]:
             _so("tao", "HĐ tạo", 95), _so("online", "Online", 95), _so("ty_le", "Tỷ lệ online", 120, PHAN_TRAM, "Trong số hợp đồng tạo trong kỳ, bao nhiêu phần trăm đã online."),
             _so("da_tang", "Đà tăng", 100, DOI, "Online của 2 tháng đã khép gần nhất so 2 tháng trước đó."),
             *([_so("roi_pct", "Rời mạng %", 125, MOT_SO, TIP_ROI)] if cap == "phuong" else []),
-            *(COT_ROI_POP if cap == "pop" and bgd else []),
+            *(COT_ROI_POP if cap == "pop" else []),
             *doi_ung, {"field": "phong_chinh", "headerName": "Phòng bán nhiều", "width": 145},
             *([{"field": "lan_di", "headerName": "Lần đi gần nhất", "width": 170}] if cap == "phuong" else [])]
 
@@ -189,7 +189,7 @@ def _dung_khu(khu: str, pop: str) -> bool:
 
 
 def them_roi_pop(rows: list[dict], cac_thang: list[str]) -> str:
-    """Gắn số rời mạng và lý do vào dòng POP (chỉ gọi cho Ban Giám đốc); trả câu ghi khoảng tháng của số."""
+    """Gắn số rời mạng và lý do vào dòng POP; trả câu ghi khoảng tháng của số."""
     kq = roi_pop.theo_pop(cac_thang)
     for r in rows:
         dung = _dung_khu(r["khu"], r["ten"])
@@ -237,7 +237,7 @@ def bang_dia_ban(khu: str, thang: str, cap: str, bgd: bool = False):
             moc += " " + (dv.chu_moc(kq) if kq else "Chưa có số Dịch vụ khách hàng.")
         else:
             moc += " " + _chu_roi(kq)
-    elif bgd:
+    else:
         moc += " " + them_roi_pop(rows, [thang] if thang else _thang_trong_khung(den))
     chon = [{"label": f"{r['nhan']} · {r['khu_ten']}", "value": r["khoa"]} for r in rows]
     return moc, cot_bang(cap, bgd), rows, chon
@@ -323,7 +323,7 @@ def khoi_roi_mang(ten: str) -> list:
 
 
 def khoi_roi_pop(pop: str) -> list:
-    """Khối rời mạng của cửa sổ một POP (chỉ Ban Giám đốc)."""
+    """Khối rời mạng của cửa sổ một POP."""
     x = roi_pop.cua_pop(pop)
     if x is None:
         return [html.H3("Rời mạng của POP"), html.Div("File rời mạng theo POP không có số của POP này.", className="desc")]
@@ -380,7 +380,7 @@ def chi_tiet(cap: str, khoa: str, bgd: bool = False) -> tuple[str, list]:
     if cap == "phuong":
         from app.ui.pages.thitruong_doi_thu import khoi_phuong
         than += (khoi_roi_mang(ten) if khu == "DNG" and not bgd else []) + khoi_phuong(ten)
-    if cap == "pop" and bgd and _dung_khu(khu, ten):
+    if cap == "pop" and _dung_khu(khu, ten):
         than += khoi_roi_pop(ten)
     than += khoi_nang_luc(cap, ten, den, bgd)
     if cap == "phuong" and khu == "DNG":

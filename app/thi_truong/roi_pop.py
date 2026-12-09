@@ -2,7 +2,7 @@
 
 File là hai bảng pivot "Count of POP" cùng một tập lượt rời mạng: (1) POP x tháng x tình trạng hợp đồng, (2) POP x lý do (cả kỳ, KHÔNG chia tháng).
 Giữ đúng cách đếm của file: mọi tình trạng đều tính là một lượt rời mạng. Số đọc được phải khớp dòng "Grand Total" của từng bảng và hai bảng khớp nhau,
-lệch thì từ chối file. Mỗi lần nạp thay toàn bộ số của năm đó (file luỹ kế). Đây là số của DVKH nên chỉ Ban Giám đốc xem (kiểm ở trang). Không có dữ liệu khách.
+lệch thì từ chối file. Mỗi lần nạp thay toàn bộ số của năm đó (file luỹ kế). Số của DVKH nhưng ai vào được mục Đi thị trường cũng xem (Ban Giám đốc và trưởng phòng, CEO chốt 09/12/2026); chỉ Ban Giám đốc nạp. Không có dữ liệu khách.
 """
 from __future__ import annotations
 
