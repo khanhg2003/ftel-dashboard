@@ -46,18 +46,18 @@ def test_mau_theo_chi_so_va_noi_ro_hop_dong_khong_ve_duoc():
     rows = [_r("Phường Hai Chau", online=10, da_tang=20.0), _r("Phường Hội An", khu="QNM", online=500, tao=300, da_tang=-30.0), _r("Quan Son Tra", tao=100)]
     kq = nhiet.tinh(rows, {}, "online")
     assert set(kq["phuong"]) == {"Phường Hải Châu", "Phường Hội An"} and kq["ngoai"] == 100 and kq["phu"] == 80
-    assert kq["phuong"]["Phường Hải Châu"]["mau"] != kq["phuong"]["Phường Hội An"]["mau"] and all(m in nhiet.XANH for m, _, _ in kq["giai"])
+    assert kq["phuong"]["Phường Hải Châu"]["mau"] != kq["phuong"]["Phường Hội An"]["mau"] and all(m in nhiet.NHIET for m, _, _ in kq["giai"])
     tang = nhiet.tinh(rows, {}, "da_tang")["phuong"]
     assert tang["Phường Hải Châu"]["mau"] == nhiet.TOT and tang["Phường Hội An"]["mau"] == nhiet.XAU
     assert nhiet.tinh([_r("Phường Hải Châu", da_tang=5.0)], {}, "da_tang")["phuong"]["Phường Hải Châu"]["mau"] == nhiet.GIUA
     assert nhiet.tinh([_r("Phường Hải Châu", tao=db.MAU_TOI_THIEU - 1)], {}, "ty_le")["phuong"]["Phường Hải Châu"]["mau"] == nhiet.KHONG
     port = {HC: {"tong": 32, "trong": 16, "phu": 90.0, "du": True}, HA: {"tong": 32, "trong": 0, "phu": 100.0, "du": True}}
     kq = nhiet.tinh(rows, port, "port")
-    assert kq["phuong"]["Phường Hải Châu"]["mau"] in nhiet.XANH and kq["phuong"]["Phường Hội An"]["mau"] == nhiet.XAU
+    assert kq["phuong"]["Phường Hải Châu"]["mau"] in nhiet.PORT_CON and kq["phuong"]["Phường Hội An"]["mau"] == nhiet.XAU
     assert kq["giai"][0][1:] == (50.0, 50.0) and kq["giai"][-1] == (nhiet.XAU, "Hết port")
     thieu = nhiet.tinh(rows, {HC: {**port[HC], "du": False}}, "port")["phuong"]
     assert thieu["Phường Hải Châu"]["mau"] == nhiet.KHONG and thieu["Phường Hội An"]["mau"] == nhiet.KHONG
-    assert nhiet.tinh(rows, {}, "bay")["phuong"]["Phường Hải Châu"]["mau"] in nhiet.XANH, "chỉ số lạ gửi từ trình duyệt thì quay về mặc định"
+    assert nhiet.tinh(rows, {}, "bay")["phuong"]["Phường Hải Châu"]["mau"] in nhiet.NHIET, "chỉ số lạ gửi từ trình duyệt thì quay về mặc định"
 
 
 def test_trang_tong_quan_to_theo_phuong_va_bam_mo_chi_tiet_theo_quyen():

@@ -74,7 +74,7 @@
       mau.innerHTML = '<i class="dtt-m-con"></i>còn port <i class="dtt-m-vang"></i>còn ít <i class="dtt-m-do"></i>hết';
       b.chu_ht = document.createElement("div");
       var cum = document.createElement("div");
-      cum.innerHTML = 'Vòng số hộp: <i class="dtt-cum-nho"></i>dưới 10 <i class="dtt-cum-vua"></i>10 đến 99 <i class="dtt-cum-to"></i>từ 100';
+      cum.innerHTML = 'Vòng số hộp (càng to càng nhiều): <i class="dtt-cum-nho"></i>dưới 10 <i class="dtt-cum-vua"></i>10 đến 99 <i class="dtt-cum-to"></i>từ 100';
       o.appendChild(nhan); o.appendChild(mau); o.appendChild(cum); o.appendChild(b.chu_ht);
       L.DomEvent.disableClickPropagation(o);
       L.DomEvent.on(tich, "change", function () {

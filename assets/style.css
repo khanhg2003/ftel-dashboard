@@ -2342,12 +2342,12 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 }
 /* sáu chỉ số của bản đồ nhiệt xuống dòng ở màn hẹp, không bị cắt */
 #dtt-nhiet-cs.seg, #dtt-nhiet-cs .seg { flex-wrap: wrap; max-width: 100%; }
-/* vòng gộp hộp cáp: màu theo SỐ HỘP như map.fpt.net (không phải đánh giá port) */
-.dtt-cum { border-radius: 50%; display: flex !important; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #000; cursor: pointer; }
-.dtt-cum-nho { background: #1E90FF; box-shadow: 0 0 0 4px rgba(30, 144, 255, .35); }
-.dtt-cum-vua { background: #F21CE0; box-shadow: 0 0 0 4px rgba(242, 28, 224, .35); }
-.dtt-cum-to { background: #FF1A1A; box-shadow: 0 0 0 4px rgba(255, 26, 26, .35); }
-.dtt-ha-tang i.dtt-cum-nho, .dtt-ha-tang i.dtt-cum-vua, .dtt-ha-tang i.dtt-cum-to { box-shadow: none; }
+/* vòng gộp hộp cáp: màu trung tính (nền ghi xanh đen, chữ trắng), chỉ KÍCH CỠ nói số hộp nhiều hay ít, để không lẫn với thang màu tím - xanh - vàng - cam - đỏ của bản đồ */
+.dtt-cum { border-radius: 50%; display: flex !important; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; cursor: pointer; background: #1E293B; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(15, 23, 42, .45); }
+.dtt-ha-tang i.dtt-cum-nho, .dtt-ha-tang i.dtt-cum-vua, .dtt-ha-tang i.dtt-cum-to { display: inline-block; vertical-align: middle; border-radius: 50%; background: #1E293B; margin: 0 3px 0 6px; }
+.dtt-ha-tang i.dtt-cum-nho { width: 10px; height: 10px; }
+.dtt-ha-tang i.dtt-cum-vua { width: 14px; height: 14px; }
+.dtt-ha-tang i.dtt-cum-to { width: 18px; height: 18px; }
 
 /* ---- Nhật ký thị trường (form 4 bước, thẻ khu, tổng hợp đối thủ) ---- */
 .nk-nhac { text-align: left; background: #FFF4E5; border: 1px solid #F5C98A; color: #8A4B08; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -2613,3 +2613,7 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .dtt-ly h5 { margin: 12px 0 2px; font-size: 14px; }
 .dtt-diem-den { border-left: 3px solid var(--border); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 14px; line-height: 1.55; }
 .dtt-diem-den ul { margin: 2px 0 0 18px; }
+/* POP nên đi trước: dòng đếm theo mục đích */
+.dtt-pp-dem { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.dtt-pp-the { border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px; font-size: 13px; }
+.dtt-pp-the.chon { border-color: var(--primary, #0072bc); background: #eef6fc; }

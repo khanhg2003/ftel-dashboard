@@ -38,9 +38,11 @@ def chuan_bi(df: pd.DataFrame, den: date, nl_pop: dict | None, roi: dict | None,
 
 def cum_hop(hop: pd.DataFrame, khoa_phuong: str, pop: str, toi_da: int = SO_CUM) -> list[dict]:
     """Các ô ~200 m có nhiều port trống nhất của POP, trong ranh phường: {lat, lon, so_hop, trong, tong, hop (tên hộp trống nhiều nhất)}."""
-    if hop is None or hop.empty or "ph" not in hop.columns:
+    if hop is None or hop.empty or (khoa_phuong and "ph" not in hop.columns):
         return []
-    h = hop[(hop.ph == khoa_phuong) & (hop["pop"] == pop) & (hop.trong > 0)]
+    h = hop[(hop["pop"] == pop) & (hop.trong > 0)]
+    if khoa_phuong:
+        h = h[h.ph == khoa_phuong]
     if h.empty:
         return []
     o = [o_luoi.o_cua(a, b) for a, b in zip(h.lat, h.lon)]

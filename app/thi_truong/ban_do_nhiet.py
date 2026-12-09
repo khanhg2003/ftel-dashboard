@@ -24,7 +24,9 @@ from app.thi_truong import nguon_dvkh as dv
 
 FILE_RANH = BASE_DIR / "assets" / "ranh_phuong.json"
 CHI_SO = (("online", "Online"), ("tao", "Hợp đồng tạo"), ("ty_le", "Tỷ lệ online"), ("da_tang", "Đà tăng"), ("diem", "Tiềm năng"), ("port", "% port trống"))
-XANH = ("#C6DBEF", "#9ECAE1", "#6BAED6", "#3182BD", "#08519C")
+# Một quy tắc màu cho cả bản đồ (CEO 09/12/2026, như bản đồ nhiệt chứng khoán): thấp -> cao là tím, xanh, vàng, cam, đỏ. Vòng số hộp cáp để màu trung tính, không dùng thang này.
+NHIET = ("#7C5CFC", "#16A34A", "#FACC15", "#F97316", "#DC2626")
+PORT_CON = ("#16A34A", "#7C5CFC")                # chỉ số port: chỗ còn nhiều chỉ có hai mức (xanh, tím), vàng và đỏ dành cho còn ít / hết
 TOT, GIUA, XAU, KHONG = "#04843F", "#E0A100", "#C8372D", "#9AA7B6"
 DI_NGANG = 7
 MUC_DA_TANG = ((TOT, f"Tăng trên {DI_NGANG}%"), (GIUA, "Đi ngang"), (XAU, f"Giảm trên {DI_NGANG}%"))
@@ -86,17 +88,18 @@ def port_phuong(df: pd.DataFrame, pop: str = "") -> dict[str, dict]:
     return ra
 
 
-def _mau_so(gia_tri: dict[str, float | None]) -> tuple[dict[str, str], list[tuple]]:
-    """Năm nhóm gần đều nhau. Trả ({khoá: màu}, [(màu, thấp nhất, cao nhất)] của các nhóm có phường)."""
+def _mau_so(gia_tri: dict[str, float | None], bang: tuple = NHIET) -> tuple[dict[str, str], list[tuple]]:
+    """Các nhóm gần đều nhau, thấp -> cao theo `bang`. Trả ({khoá: màu}, [(màu, thấp nhất, cao nhất)] của các nhóm có phường)."""
+    n = len(bang)
     co = sorted(v for v in gia_tri.values() if v is not None)
-    moc = [co[len(co) * k // 5] for k in range(1, 5)] if co else []
+    moc = [co[len(co) * k // n] for k in range(1, n)] if co else []
     nhom = {p: None if v is None else bisect_right(moc, v) for p, v in gia_tri.items()}
     giai = []
-    for i, mau in enumerate(XANH):
+    for i, mau in enumerate(bang):
         trong = [gia_tri[p] for p, n in nhom.items() if n == i]
         if trong:
             giai.append((mau, min(trong), max(trong)))
-    return {p: KHONG if n is None else XANH[n] for p, n in nhom.items()}, giai
+    return {p: KHONG if n is None else bang[n] for p, n in nhom.items()}, giai
 
 
 def _mau(chi_so: str, ds: list[str], dong: dict, port: dict) -> tuple[dict[str, str], list[tuple]]:
@@ -108,7 +111,7 @@ def _mau(chi_so: str, ds: list[str], dong: dict, port: dict) -> tuple[dict[str, 
         c = nang_luc.cai()
         xet = {p: nang_luc.xet_port(port[p]["tong"], port[p]["trong"], c) for p in ds if p in port and port[p]["du"]}
         du = {p: round(x["ty"], 1) for p, x in xet.items() if x and x["muc"] == "con"}
-        mau, giai = _mau_so({p: du.get(p) for p in ds})
+        mau, giai = _mau_so({p: du.get(p) for p in ds}, PORT_CON)
         mau.update({p: MUC_PORT[x["muc"]][0] for p, x in xet.items() if x and x["muc"] in MUC_PORT})
         return mau, [*giai, *MUC_PORT.values()]
     it_mau = chi_so == "ty_le"

@@ -101,7 +101,7 @@ def _thanh_tab(bgd: bool, mo_dau: str) -> html.Div:
 
 def layout():
     from app.thi_truong import dia_ban
-    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nguon, thitruong_nhat_ky, thitruong_tong_quan, thitruong_tu_van
+    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nguon, thitruong_nhat_ky, thitruong_pop, thitruong_tong_quan, thitruong_tu_van
     from app.ui.pages import thitruong_theo_doi as td
     ch = cai_dat.doc()
     bgd = quyen.la_bgd(current_user)
@@ -114,7 +114,7 @@ def layout():
         thitruong_nhat_ky.nhac_cho_truong_phong(),
         _thanh_tab(bgd, "tq"),
         *thitruong_tong_quan.vung(thang), *thitruong_dia_ban.vung(thang), *thitruong_doi_thu.vung(), *thitruong_nhat_ky.vung(),
-        thitruong_doi_ai.vung(), thitruong_doi_so.vung(), thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
+        thitruong_doi_ai.vung(), thitruong_doi_so.vung(), thitruong_pop.vung(), thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
         html.Div([card(_form_dang_ky(ch), title="Đăng ký"),
                   card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH), "data-ban-kinh-cc": str(ch["ban_kinh_chung_cu"])})], title="Bản đồ chọn khu")],
                  id="dtt-vung-dk", className="dtt-hai-cot", style=an),
@@ -272,8 +272,9 @@ def register(app):
                         Input("dtt-bd", "data"), Input("dtt-chon", "data"), Input("dtt-loai", "value"), Input("dtt-tab", "value"))
     from app.ui.pages import thitruong_theo_doi as td
     td.register(app)
-    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_nguon, thitruong_tong_quan, thitruong_tu_van
+    from app.ui.pages import thitruong_de_xuat, thitruong_dia_ban, thitruong_nguon, thitruong_pop, thitruong_tong_quan, thitruong_tu_van
     thitruong_de_xuat.register(app)
+    thitruong_pop.register(app)
     thitruong_tong_quan.register(app)
     thitruong_dia_ban.register(app)
     thitruong_tu_van.register(app)
