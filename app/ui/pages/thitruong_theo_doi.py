@@ -9,7 +9,7 @@ from dash.exceptions import PreventUpdate
 from flask import has_request_context, request
 from flask_login import current_user
 
-from app.thi_truong import cai_dat, link, quyen, theo_doi
+from app.thi_truong import cai_dat, link, nhac_nhat_ky, quyen, theo_doi
 from app.thoi_gian import gio_viet_nam
 from app.ui import ngan_nhan_su as nn
 from app.ui.components import alert, callback_can_quyen, card, field, kpi, pct_vn
@@ -54,12 +54,14 @@ def vung(ch: dict) -> list:
 
 
 def _cai_dat(ch: dict) -> html.Div:
-    cong_tac = dcc.Checklist(id="dtt-cd-bat", value=[k for k in ("mo", "chan") if ch[k]], className="dtt-radio",
+    cong_tac = dcc.Checklist(id="dtt-cd-bat", value=[k for k in ("mo", "chan", "nhac") if ch[k]], className="dtt-radio",
                              options=[{"label": " Mở cho trưởng phòng và sale (tắt: chỉ Ban Giám đốc thấy, link sale không ghi được)", "value": "mo"},
-                                      {"label": " Bật chặn ô đỏ (tắt: giai đoạn ghi nhận, chỉ cảnh báo)", "value": "chan"}])
+                                      {"label": " Bật chặn ô đỏ (tắt: giai đoạn ghi nhận, chỉ cảnh báo)", "value": "chan"},
+                                      {"label": " Nhắc ghi nhật ký qua Zalo (18:00 ngày đi, 08:00 hôm sau; quá 2 ngày thì báo Ban Giám đốc)", "value": "nhac"}])
     o_so = html.Div([field(nhan, dcc.Input(id={"type": "dtt-cd-so", "k": k}, type="number", value=ch[k], min=cai_dat.GIOI_HAN[k][0], max=cai_dat.GIOI_HAN[k][1], step=1, className="inp"))
                      for k, nhan in O_SO], className="dtt-luoi-so")
-    return card([cong_tac, o_so, html.Button("Lưu cài đặt", id="dtt-cd-luu", n_clicks=0, className="btn primary"), html.Div(id="dtt-cd-tb")], title="Cài đặt",
+    nhac = html.Div([html.Div(c) for c in nhac_nhat_ky.tinh_trang()], className="desc")
+    return card([cong_tac, nhac, o_so, html.Button("Lưu cài đặt", id="dtt-cd-luu", n_clicks=0, className="btn primary"), html.Div(id="dtt-cd-tb")], title="Cài đặt",
                 desc="Chỉ Ban Giám đốc chỉnh được. Mốc đã duyệt: đỏ 14 ngày, vàng tới 30 ngày, ô tính đã đi khi đủ 3 điểm.")
 
 
@@ -154,7 +156,7 @@ def cb_luu_cai_dat(n, bat, gia_tri, ids):
         raise PreventUpdate
     if not quyen.la_bgd(current_user):
         raise PreventUpdate
-    moi = {"mo": "mo" in (bat or []), "chan": "chan" in (bat or []), **{i["k"]: v for i, v in zip(ids, gia_tri)}}
+    moi = {**{k: k in (bat or []) for k in ("mo", "chan", "nhac")}, **{i["k"]: v for i, v in zip(ids, gia_tri)}}
     try:
         ch = cai_dat.luu(moi, current_user.username)
     except ValueError as e:

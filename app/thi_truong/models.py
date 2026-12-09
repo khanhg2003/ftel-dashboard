@@ -261,10 +261,25 @@ class TtDoiAiPhanHoi(Base):
 _da_tao = False
 
 
+class TtNhac(Base):
+    """Tin nhắc ghi nhật ký đã gửi (hoặc đang gửi): mỗi (khu, mốc, người nhận) một dòng nên không gửi trùng; quy tắc ở `nhac_nhat_ky.py`."""
+    __tablename__ = "tt_nhac"
+    __table_args__ = (UniqueConstraint("khu_id", "moc", "nguoi_nhan_id", name="uq_tt_nhac"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    khu_id: Mapped[int] = mapped_column(Integer, index=True)
+    moc: Mapped[str] = mapped_column(String(8))                          # chieu | sang | bgd
+    nguoi_nhan_id: Mapped[int] = mapped_column(Integer)
+    ten_nguoi: Mapped[str] = mapped_column(String(120))
+    luc: Mapped[datetime] = mapped_column(DateTime, index=True)          # UTC, lần thử gần nhất
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    so_lan: Mapped[int] = mapped_column(Integer, default=1)
+    ly_do: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
 def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi, TtNhac):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

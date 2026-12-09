@@ -160,12 +160,16 @@ def duoc_sua(user, phong: str) -> bool:
 
 
 def can_ghi(user, now: datetime) -> list[dict]:
-    """Khu đã đăng ký (tới hôm nay, trong `SO_NGAY_CHO` ngày) của phòng mình mà chưa có nhật ký hoàn tất. Khu bị từ chối không tính."""
-    cua_toi = set(quyen.phong_cua(user))
-    if not cua_toi:
+    """Khu cần ghi của phòng mình."""
+    return chua_ghi(set(quyen.phong_cua(user)), now)
+
+
+def chua_ghi(cac_phong: set[str], now: datetime) -> list[dict]:
+    """Khu đã đăng ký (tới hôm nay, trong `SO_NGAY_CHO` ngày) của các phòng mà chưa có nhật ký hoàn tất. Khu bị từ chối không tính."""
+    if not cac_phong:
         return []
     nay = now.date()
-    buoi = [b for b in bm.ds_buoi(nay - timedelta(days=SO_NGAY_CHO), nay, now) if b["phong"] in cua_toi]
+    buoi = [b for b in bm.ds_buoi(nay - timedelta(days=SO_NGAY_CHO), nay, now) if b["phong"] in cac_phong]
     co = {x["khu_id"]: x for x in ds(nay - timedelta(days=SO_NGAY_CHO), ("nhap", "xong", "khong_di")) if x["khu_id"]}
     ra = []
     for b in sorted(buoi, key=lambda b: (b["ngay"], b["id"]), reverse=True):

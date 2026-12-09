@@ -27,6 +27,11 @@ cai_thu_vien() {
   sudo -u ftel "$GOC/venv/bin/pip" install -q -r "$GOC/requirements.txt"
 }
 
+hen_gio() {
+  # Nhắc ghi Nhật ký thị trường: app tự quyết có gửi hay không (công tắc ở Đi thị trường → Cài đặt), đồng hồ chỉ gọi mỗi 15 phút.
+  echo '*/15 * * * * ftel cd /opt/ftel && ./venv/bin/python scripts/nhac_nhat_ky.py >> logs/nhac_nhat_ky.log 2>&1' > /etc/cron.d/ftel-nhac-nhat-ky
+}
+
 doi_khoi_dong() {
   systemctl restart ftel
   for _ in $(seq 1 20); do
@@ -111,6 +116,7 @@ ls -1t ftel_*.sql.gz | tail -n +15 | xargs -r rm --
 EOF
   chmod +x "$GOC/sao_luu.sh"
   echo '0 19 * * * root /opt/ftel/sao_luu.sh >> /opt/ftel/logs/sao_luu.log 2>&1' > /etc/cron.d/ftel-sao-luu   # 19:00 UTC = 02:00 giờ VN
+  hen_gio
 
   # Nhà cung cấp có thể đổi cổng SSH khỏi 22 (máy này dùng 24700): lấy cổng THẬT đang chạy, mở tường lửa đúng cổng đó, kẻo tự khoá mình ngoài.
   local cong_ssh; cong_ssh="$(sshd -T | awk '/^port /{p=$2} END{print p}')"; cong_ssh="${cong_ssh:-22}"
@@ -160,6 +166,6 @@ case "${1:-}" in
   cai_dat) cai_dat "${2:-}" ;;
   dat_bien) dat_bien ;;
   chuyen_du_lieu) chuyen_du_lieu ;;
-  cap_nhat) dong_bo_code; cai_thu_vien; doi_khoi_dong ;;
+  cap_nhat) dong_bo_code; cai_thu_vien; hen_gio; doi_khoi_dong ;;
   *) echo "Dùng: bash may_chu.sh cai_dat <ten-mien> | dat_bien | chuyen_du_lieu | cap_nhat"; exit 1 ;;
 esac

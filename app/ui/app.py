@@ -265,6 +265,11 @@ def _sidebar(path: str, khoi_dang_xem: str = kh.KD):
                 so_ph = dem_phan_hoi_moi()
                 if so_ph > 0:
                     nhan_con.append(html.Span(f"{so_ph}", className="ph-badge-menu", title=f"{so_ph} phản hồi mới chờ xử lý"))
+            if href == "/dithitruong":
+                from app.thi_truong import nhac_nhat_ky
+                so_nk = nhac_nhat_ky.dem_menu(current_user)
+                if so_nk:
+                    nhan_con.append(html.Span(f"{so_nk}", className="ph-badge-menu", title=f"{so_nk} khu chưa ghi nhật ký thị trường"))
             muc_hien.append(dcc.Link(nhan_con, href=href, className=cls))
         if muc_hien:
             items.append(html.Div(nhom, className="nav-group"))
