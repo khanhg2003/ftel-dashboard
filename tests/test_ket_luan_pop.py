@@ -95,6 +95,17 @@ def test_goi_y_tach_rieng_da_nang_va_quang_nam():
             assert all(o["pop"].startswith(khu) for o in gy.lua_chon("", NAY, khu=khu))
 
 
+def test_pop_co_hop_dong_lech_khu_khong_hien_hai_lan(monkeypatch):
+    dong = [{"pop": "QNMP999", "khu": khu, "loai": loai, "xep": 1} for khu, loai in (("QNM", "ban_moi"), ("DNG", "giu_khach"))]
+    monkeypatch.setattr(gy, "_bang_pop", lambda _ngay: dong)
+    from app.ui.app import app
+
+    with app.server.test_request_context():
+        _bat()
+        ds = gy.lua_chon("", NAY, khu="QNM")
+    assert [o["pop"] for o in ds].count("QNMP999") == 1 and next(o for o in ds if o["pop"] == "QNMP999")["loai"] == "ban_moi"
+
+
 def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
     with session_scope() as s:
         tro_ly._dam_bao_bang()

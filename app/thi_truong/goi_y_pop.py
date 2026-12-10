@@ -99,7 +99,8 @@ def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON, khu: str = "") ->
     gan, truoc = (hs.ban_that(d) for d in hs.khung(x, den))
     ban, ban_truoc = gan.groupby("pop").size(), truoc.groupby("pop").size()
     cua_phong = gan[gan.phong_code == phong].groupby("pop").size() if phong else None
-    rows = [r for r in _bang_pop(now.date().isoformat()) if r["pop"].startswith(khu)]
+    # bảng tách theo CN quản lý: vài hợp đồng Đà Nẵng nằm ở POP Quảng Nam (hoặc ngược lại) sinh thêm một dòng cùng mã POP, bỏ dòng lệch khu đó
+    rows = [r for r in _bang_pop(now.date().isoformat()) if r["pop"].startswith(khu) and r["pop"].startswith(r["khu"])]
     if phong:
         quen = pd.concat([gan, truoc]).query("phong_code == @phong").groupby("pop").size()       # 180 ngày gần nhất
         rows = _uu_tien_quen([r for r in rows if quen.get(r["pop"], 0) >= PHONG_TOI_THIEU], quen)
