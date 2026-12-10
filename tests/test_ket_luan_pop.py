@@ -11,7 +11,7 @@ from tests.test_thi_truong import NAY, _bat, _phong, _tk, pytestmark, sach  # no
 from app import tro_ly
 from app.db import session_scope
 from app.models import AiNhanXet
-from app.thi_truong import ai_pop as ai, goi_y_pop as gy, ho_so_pop as hs, ket_luan_pop as klp, vi_tri_pop as vt
+from app.thi_truong import ai_pop as ai, doi_di as dd, goi_y_pop as gy, ho_so_pop as hs, ket_luan_pop as klp, vi_tri_pop as vt
 
 MOC = [500, 300, 200, 150, 120, 90, 60, 40]
 
@@ -67,6 +67,34 @@ def test_bai_ai_chi_giu_cau_co_so_dung():
     assert chon["thu_tu"] == [{"pop": "DNGP001", "vi_sao": "110 hợp đồng."}]
 
 
+def test_ai_tra_mot_cau_lien_thi_khong_bi_tach_thanh_tung_chu():
+    ra = ai.kiem_pop({"tom_tat": "Khu này nên ghé.", "co_hoi": "Bán thêm cho khách mới.", "rui_ro": "", "ke_hoach": []}, ai._bang({}))
+    assert ra["co_hoi"] == ["Bán thêm cho khách mới."] and ra["rui_ro"] == []
+
+
+def test_doi_di_la_ca_phong_chia_nhom_theo_khu_va_chi_nhan_viec_cua_phong():
+    assert dd.chia_nhom(5, ["A", "B"]) == [{"khu": "A", "nhom": [1, 3, 5]}, {"khu": "B", "nhom": [2, 4]}]
+    assert dd.chia_nhom(1, ["A", "B"]) == [{"khu": "A", "nhom": [1]}] and dd.chia_nhom(3, []) == []
+    from app.ui.app import app
+
+    with app.server.test_request_context():
+        _bat()
+        pop = gy.lua_chon(_phong(), NAY)[0]["pop"]
+        h = hs.ho_so(pop, NAY)
+        cua, goi_y = dd.doi_di(h, _phong()), dd.doi_di(h, "")
+    assert cua["phong"] == _phong() and not cua["goi_y"] and cua["so_nguoi"] > 0 and cua["so_nhom"] == -(-cua["so_nguoi"] // dd.NGUOI_MOT_NHOM)
+    assert cua["cho_lap_cua_phong"] <= h["lap"]["cho"] and cua["sap_het_cua_phong"] <= h["het_han"]["so"] and goi_y["goi_y"]
+
+
+def test_goi_y_tach_rieng_da_nang_va_quang_nam():
+    from app.ui.app import app
+
+    with app.server.test_request_context():
+        _bat()
+        for khu in ("DNG", "QNM"):
+            assert all(o["pop"].startswith(khu) for o in gy.lua_chon("", NAY, khu=khu))
+
+
 def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
     with session_scope() as s:
         tro_ly._dam_bao_bang()
@@ -89,7 +117,7 @@ def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
         kl = klp.ket_luan(h, klp.moc_ban(h["den"]))
         login_user(_tk("admin"))
         a, b = ai.phan_tich_pop(h, kl, current_user), ai.phan_tich_pop(h, kl, current_user)
-    assert a["kq"]["tom_tat"] == "Khu này nên ghé." and b == a and len(gui) == 1, "lần sau lấy bài đã nhớ, không tốn tiền"
+    assert a["kq"]["tom_tat"] == "Khu này nên ghé." and b["kq"] == a["kq"] and b["cu"] and len(gui) == 1, "lần sau lấy bài đã nhớ, không tốn tiền"
     chu = json.dumps(gui[0], ensure_ascii=False)
     assert "ten_kh" not in chu and "acc_norm" not in chu and "hop_dong\"" not in chu
 

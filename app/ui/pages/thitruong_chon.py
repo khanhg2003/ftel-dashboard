@@ -1,6 +1,7 @@
 """Tab "Chọn POP", màn đầu của trang "Đi thị trường" (CEO 10/12/2026: đơn giản, dễ dùng): chọn phòng -> vài POP để so -> bấm một POP xem hồ sơ và việc cần chuẩn bị.
 Số liệu ở `app/thi_truong/ho_so_pop.py`, cách chọn và việc cần làm ở `goi_y_pop.py`, nên đi hay không ở `ket_luan_pop.py`, AI ở `ai_pop.py`, vị trí trên bản đồ ở
-`vi_tri_pop.py` (vẽ bằng `assets/thi_truong.js` → `vePop`); phần vẽ ở `thitruong_ho_so.py` và `thitruong_ai_pop.py`."""
+`vi_tri_pop.py` (vẽ bằng `assets/thi_truong.js` → `vePop`), đội đi là cả phòng ở `doi_di.py`; phần vẽ ở `thitruong_ho_so.py` và `thitruong_ai_pop.py`
+(khung AI Agent: bấm mới chạy, `assets/ai_pop.js`). Đà Nẵng và Quảng Nam đề xuất riêng."""
 from __future__ import annotations
 
 from dash import ALL, ClientsideFunction, Input, Output, State, ctx, dcc, html, no_update
@@ -10,6 +11,7 @@ from flask_login import current_user
 from app.thi_truong import ai_pop as ai
 from app.thi_truong import ha_tang
 from app.thi_truong import dia_ban as db
+from app.thi_truong import doi_di as dd
 from app.thi_truong import goi_y_pop as gy
 from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import ket_luan_pop as klp
@@ -22,6 +24,7 @@ from app.ui.pages import thitruong_ho_so as ve
 
 MAU_LOAI = {"ban_moi": "ban", "giu_khach": "giu", "thuong_hieu": "phu", "ha_tang": "chan", "chat_luong": "chan", "": ""}
 THU_TU_MUC = {klp.NEN: 0, klp.CAN_NHAC: 1, klp.CHUA: 2}
+KHU = {"DNG": "Đà Nẵng", "QNM": "Quảng Nam"}
 
 
 def _phong() -> tuple[list[dict], str]:
@@ -40,18 +43,18 @@ def vung() -> html.Div:
         dcc.Store(id="dtt-cp-xem"),
         html.Div([
             html.Div([html.Label("Phòng của bạn"), dcc.RadioItems(id="dtt-cp-phong", options=ds, value=mac_dinh, className="cp-phong", inline=True)], className="cp-loc-o"),
+            html.Div([html.Label("Khu vực"), dcc.RadioItems(id="dtt-cp-khu", options=[{"label": v, "value": k} for k, v in KHU.items()], value=_khu_cua(mac_dinh),
+                                                           className="cp-phong", inline=True)], className="cp-loc-o"),
             html.Div([html.Label("Hoặc tra một POP bất kỳ"), dcc.Dropdown(id="dtt-cp-tra", options=pop, placeholder="Gõ mã POP, vd DNGP131")], className="cp-loc-o cp-tra"),
         ], className="cp-loc"),
         dcc.Store(id="dtt-cp-bd"),
         dcc.Store(id="dtt-cp-pin"),
-        va.o_cho("dtt-cp-cho-chon", "AI đang so các POP", va.QUET_CHON),
-        html.Div(id="dtt-cp-chon-ai"),
-        dcc.Loading(html.Div(id="dtt-cp-ds"), type="dot"),
-        dcc.Loading(html.Div(id="dtt-cp-dau"), type="dot"),
+        va.khoi_agent("chon"),
+        html.Div(id="dtt-cp-ds"),
+        html.Div(id="dtt-cp-dau"),
         html.Div([html.Div(id="dtt-map-pop-ghi", className="desc"), html.Div(id="dtt-map-pop", className="dtt-map dtt-map-pop")], id="dtt-cp-map-o", style={"display": "none"}),
-        va.o_cho("dtt-cp-cho-pop", "AI đang quét khu này", va.QUET_POP),
-        html.Div(id="dtt-cp-pop-ai"),
-        dcc.Loading(html.Div(id="dtt-cp-ho-so"), type="dot"),
+        va.khoi_agent("pop"),
+        html.Div(id="dtt-cp-ho-so"),
     ], id="dtt-vung-cp", style={"display": "none"})
 
 
@@ -76,17 +79,30 @@ def _the(o: dict, i: int, kl: dict) -> html.Div:
     ], className="cp-the")
 
 
-def _ho_so(pop: str) -> tuple[dict, dict] | None:
-    """(hồ sơ, kết luận) theo quyền của người đang xem."""
+def _khu_cua(phong: str) -> str:
+    """Khu chọn sẵn: nơi phòng bán nhiều nhất trong 90 ngày; cả chi nhánh thì Đà Nẵng."""
+    den = db.ngay_cuoi(gio_viet_nam().date())
+    if not phong or den is None:
+        return "DNG"
+    df = hs.hop_dong(den.isoformat())
+    pop = hs.ban_that(hs.khung(df[(df.phong_code == phong) & (df["pop"] != "")], den)[0])["pop"]
+    return "QNM" if pop.str.startswith("QNM").sum() > pop.str.startswith("DNG").sum() else "DNG"
+
+
+def _ho_so(pop: str, phong: str = "") -> tuple[dict, dict] | None:
+    """(hồ sơ, kết luận) theo quyền của người đang xem, kèm đội đi của `phong`."""
     h = hs.ho_so(pop, gio_viet_nam(), xem_dvkh=quyen.la_bgd(current_user))
-    return (h, klp.ket_luan(h, klp.moc_ban(h["den"]))) if h else None
+    if not h:
+        return None
+    h["doi"] = dd.doi_di(h, phong)
+    return h, klp.ket_luan(h, klp.moc_ban(h["den"], pop[:3]))
 
 
-def _goi_y(phong: str) -> list[tuple[dict, dict, dict]]:
+def _goi_y(phong: str, khu: str) -> list[tuple[dict, dict, dict]]:
     """[(thẻ, hồ sơ, kết luận)] của các POP gợi ý, POP nên đi đứng trước."""
     ra = []
-    for o in gy.lua_chon(phong, gio_viet_nam()):
-        x = _ho_so(o["pop"])
+    for o in gy.lua_chon(phong, gio_viet_nam(), khu=khu):
+        x = _ho_so(o["pop"], phong)
         if x:
             ra.append((o, *x))
     return sorted(ra, key=lambda x: (THU_TU_MUC[x[2]["muc"]], -x[2]["diem"]))
@@ -116,12 +132,11 @@ def _ghi_ban_do(du_lieu: dict | None) -> str:
     return "POP này chưa nạp toạ độ hộp cáp: chấm chỉ ước theo phường có nhiều hợp đồng nhất. Vùng tô là các phường có hợp đồng của POP."
 
 
-def ve_lua_chon(phong: str, ds: list | None = None) -> list:
-    ds = _goi_y(phong) if ds is None else ds
-    if not ds:
-        return [html.Div("Chưa có POP nào để gợi ý. Chọn “Cả chi nhánh” hoặc tra một POP ở ô bên trên.", className="desc")]
+def ve_lua_chon(phong: str, khu: str, ds: list) -> list:
     ten = db.ten_phong().get(phong, phong) if phong else "cả chi nhánh"
-    return [html.H3(f"{len(ds)} POP để {ten} chọn", className="cp-tieu"),
+    if not ds:
+        return [html.Div(f"Chưa có POP nào ở {KHU[khu]} để gợi ý cho {ten}. Đổi khu vực, chọn “Cả chi nhánh” hoặc tra một POP.", className="desc")]
+    return [html.H3(f"{len(ds)} POP ở {KHU[khu]} để {ten} chọn", className="cp-tieu"),
             html.Div("Mỗi POP một lý do khác nhau, so số rồi chọn. Máy tính từ số liệu đã nạp, phòng quyết đi đâu.", className="desc"),
             html.Div([_the(o, i, kl) for i, (o, _, kl) in enumerate(ds, 1)], className="cp-luoi")]
 
@@ -143,37 +158,46 @@ def cb_xem(_mo, tra, _ve, pin, _goi, tab):
     return (None, None) if t["type"] == "dtt-cp-ve" else (t["pop"], no_update)
 
 
-def cb_ve(tab, phong, pop):
-    """(danh sách lựa chọn, đầu hồ sơ + kết luận, hồ sơ, dữ liệu bản đồ, ghi chú bản đồ, ẩn hiện bản đồ). Đang xem một POP thì ẩn danh sách."""
+def cb_khu(phong):
+    return _khu_cua(phong or "")
+
+
+def cb_ve(tab, phong, pop, khu):
+    """(danh sách, đầu hồ sơ + kết luận, hồ sơ, bản đồ, ghi chú bản đồ, ẩn hiện bản đồ, kịch bản AI so POP, kịch bản AI quét POP, ẩn hiện hai khung AI).
+    Đang xem một POP thì ẩn danh sách."""
     if tab != "cp":
         raise PreventUpdate
     an, hien = {"display": "none"}, {"display": "block"}
     if pop:
-        x = _ho_so(pop)
+        x = _ho_so(pop, phong or "")
         if not x:
-            return [], [ve.nut_ve(), html.Div(f"Không có hợp đồng nào của {pop} trong 13 tháng đã nạp.", className="desc")], [], None, "", an
+            return [], [ve.nut_ve(), html.Div(f"Không có hợp đồng nào của {pop} trong 13 tháng đã nạp.", className="desc")], [], None, "", an, None, None, an, an
         h, kl = x
         bd = _ban_do([(pop, kl, None)], h["den"], True)
-        return [], [*ve.ve_dau(h), va.hop_ket_luan(h, kl)], ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien if bd else an
-    ds = _goi_y(phong or "")
+        return [], [*ve.ve_dau(h), va.hop_ket_luan(h, kl)], ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien if bd else an, None, va.kich_ban_pop(h, kl), an, hien
+    ds = _goi_y(phong or "", khu)
     bd = _ban_do([(o["pop"], kl, i) for i, (o, _, kl) in enumerate(ds, 1)], ds[0][1]["den"], False) if ds else None
-    return ve_lua_chon(phong or "", ds), [], [], bd, _ghi_ban_do(bd), hien if bd else an
+    kb = va.kich_ban_chon([(h, kl) for _, h, kl in ds], khu)
+    return ve_lua_chon(phong or "", khu, ds), [], [], bd, _ghi_ban_do(bd), hien if bd else an, kb, None, hien if kb else an, an
 
 
-def cb_ai_pop(tab, pop, _lai):
-    if tab != "cp":
-        raise PreventUpdate
-    x = _ho_so(pop) if pop else None
-    return va.hop_ai_pop(ai.phan_tich_pop(*x, current_user)) if x else []
+def cb_ai_pop(n, pop, phong, tab):
+    """Chỉ chạy khi bấm nút; đổi POP hay phòng thì xoá bài cũ."""
+    if ctx.triggered_id != "dtt-ag-pop-chay" or not n or tab != "cp" or not pop:
+        return [], None
+    x = _ho_so(pop, phong or "")
+    if not x:
+        return [], None
+    kq = ai.phan_tich_pop(*x, current_user)
+    return va.hop_ai_pop(kq), va.ket_thuc("pop", kq, n)
 
 
-def cb_ai_chon(tab, phong, pop, _lai):
-    if tab != "cp":
-        raise PreventUpdate
-    if pop:
-        return []
-    ds = _goi_y(phong or "")
-    return va.hop_ai_chon(ai.so_va_chon(phong or "", [(h, kl) for _, h, kl in ds], current_user))
+def cb_ai_chon(n, phong, khu, pop, tab):
+    if ctx.triggered_id != "dtt-ag-chon-chay" or not n or tab != "cp" or pop:
+        return [], None
+    ds = _goi_y(phong or "", khu)
+    kq = ai.so_va_chon(phong or "", [(h, kl) for _, h, kl in ds], current_user)
+    return va.hop_ai_chon(kq), va.ket_thuc("chon", kq, n)
 
 
 def cb_dang_ky(_n, _loai):
@@ -188,22 +212,24 @@ def cb_dang_ky(_n, _loai):
     return "dk", f"POP {t['pop']}", phuong
 
 
-def _cho(ten: str) -> list:
-    """Trong lúc AI đang làm thì hiện khung "đang quét" và giấu bài cũ."""
-    return [(Output(f"dtt-cp-cho-{ten}", "style"), {}, {"display": "none"}),
-            (Output(f"dtt-cp-{'pop-ai' if ten == 'pop' else 'chon-ai'}", "style"), {"display": "none"}, {})]
-
-
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
     cb(Output("dtt-cp-xem", "data"), Output("dtt-cp-tra", "value"), Input({"type": "dtt-cp-mo", "pop": ALL}, "n_clicks"), Input("dtt-cp-tra", "value"),
        Input({"type": "dtt-cp-ve", "i": ALL}, "n_clicks"), Input("dtt-cp-pin", "data"), Input({"type": "dtt-cp-goi", "pop": ALL}, "n_clicks"),
        State("dtt-tab", "value"), prevent_initial_call=True)(cb_xem)
+    cb(Output("dtt-cp-khu", "value"), Input("dtt-cp-phong", "value"), prevent_initial_call=True)(cb_khu)
     cb(Output("dtt-cp-ds", "children"), Output("dtt-cp-dau", "children"), Output("dtt-cp-ho-so", "children"), Output("dtt-cp-bd", "data"),
-       Output("dtt-map-pop-ghi", "children"), Output("dtt-cp-map-o", "style"), Input("dtt-tab", "value"), Input("dtt-cp-phong", "value"), Input("dtt-cp-xem", "data"))(cb_ve)
-    quet = Input({"type": "dtt-cp-quet", "i": ALL}, "n_clicks")
-    cb(Output("dtt-cp-pop-ai", "children"), Input("dtt-tab", "value"), Input("dtt-cp-xem", "data"), quet, running=_cho("pop"))(cb_ai_pop)
-    cb(Output("dtt-cp-chon-ai", "children"), Input("dtt-tab", "value"), Input("dtt-cp-phong", "value"), Input("dtt-cp-xem", "data"), quet, running=_cho("chon"))(cb_ai_chon)
+       Output("dtt-map-pop-ghi", "children"), Output("dtt-cp-map-o", "style"), Output("dtt-ag-chon-kb", "data"), Output("dtt-ag-pop-kb", "data"),
+       Output("dtt-ag-chon", "style"), Output("dtt-ag-pop", "style"),
+       Input("dtt-tab", "value"), Input("dtt-cp-phong", "value"), Input("dtt-cp-xem", "data"), Input("dtt-cp-khu", "value"))(cb_ve)
+    cb(Output("dtt-ag-pop-kq", "children"), Output("dtt-ag-pop-xong", "data"), Input("dtt-ag-pop-chay", "n_clicks"), Input("dtt-cp-xem", "data"),
+       Input("dtt-cp-phong", "value"), State("dtt-tab", "value"), prevent_initial_call=True)(cb_ai_pop)
+    cb(Output("dtt-ag-chon-kq", "children"), Output("dtt-ag-chon-xong", "data"), Input("dtt-ag-chon-chay", "n_clicks"), Input("dtt-cp-phong", "value"),
+       Input("dtt-cp-khu", "value"), Input("dtt-cp-xem", "data"), State("dtt-tab", "value"), prevent_initial_call=True)(cb_ai_chon)
     app.clientside_callback(ClientsideFunction("dtt", "vePop"), Output("dtt-map-pop", "title"), Input("dtt-cp-bd", "data"), State("dtt-tab", "value"))
+    for ma, ten in (("chon", "Chon"), ("pop", "Pop")):
+        app.clientside_callback(ClientsideFunction("dtt_ag", f"dat{ten}"), Output(f"dtt-ag-{ma}-man", "title"), Input(f"dtt-ag-{ma}-kb", "data"))
+        app.clientside_callback(ClientsideFunction("dtt_ag", f"chay{ten}"), Output(f"dtt-ag-{ma}-kq", "title"), Input(f"dtt-ag-{ma}-chay", "n_clicks"), prevent_initial_call=True)
+        app.clientside_callback(ClientsideFunction("dtt_ag", "xong"), Output(f"dtt-ag-{ma}", "title"), Input(f"dtt-ag-{ma}-xong", "data"), prevent_initial_call=True)
     cb(Output("dtt-tab", "value", allow_duplicate=True), Output("dtt-ten", "value", allow_duplicate=True), Output("dtt-phuong", "value", allow_duplicate=True),
        Input({"type": "dtt-cp-dk", "pop": ALL}, "n_clicks"), State("dtt-tab", "value"), prevent_initial_call=True)(cb_dang_ky)

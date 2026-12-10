@@ -36,10 +36,10 @@ def _le(v) -> str:
 
 
 @nho("so_lieu", 300)
-def moc_ban(den: date) -> list[int]:
-    """Số bán 90 ngày của từng POP có bán, nhiều trước: để biết một POP đứng ở đâu."""
+def moc_ban(den: date, khu: str = "") -> list[int]:
+    """Số bán 90 ngày của từng POP có bán trong khu (`khu` = "DNG" | "QNM"), nhiều trước: để biết một POP đứng ở đâu."""
     df = hs.hop_dong(den.isoformat())
-    gan = hs.ban_that(hs.khung(df[df["pop"] != ""], den)[0])
+    gan = hs.ban_that(hs.khung(df[(df["pop"] != "") & df["pop"].str.startswith(khu)], den)[0])
     return sorted((int(n) for n in gan.groupby("pop").size() if n >= POP_CO_BAN), reverse=True)
 
 
@@ -47,7 +47,8 @@ def _nhu_cau(h: dict, moc: list[int], pro: list, con: list) -> bool:
     """Lý do về nhu cầu; trả True nếu đáng đẩy bán."""
     ban, doi = h["kd"]["ban_90"], h["kd"]["doi_pct"]
     hang = 1 + sum(1 for n in moc if n > ban)
-    vi_tri = f"{_so(ban)} hợp đồng trong 90 ngày, đứng {hang}/{max(hang, len(moc))} POP" if moc else f"{_so(ban)} hợp đồng trong 90 ngày"
+    o_khu = f" ở {h['khu']}" if h.get("khu") else ""
+    vi_tri = f"{_so(ban)} hợp đồng trong 90 ngày, đứng {hang}/{max(hang, len(moc))} POP{o_khu}" if moc else f"{_so(ban)} hợp đồng trong 90 ngày"
     tot = False
     if moc and ban >= POP_CO_BAN and hang <= len(moc) / 4:
         pro.append((3, f"Nhu cầu cao: {vi_tri}."))
@@ -85,7 +86,7 @@ def _giu_khach(h: dict, pro: list) -> bool:
     co = False
     het, roi, cb = h["het_han"], h["roi"], h.get("canh_bao")
     if het["so"] >= GIA_HAN_NHIEU:
-        pro.append((2, f"{_so(het['so'])} khách sắp hết trả trước trong {hs.GIA_HAN_NGAY} ngày: ghé để gia hạn."))
+        pro.append((2, f"Cả POP có {_so(het['so'])} khách sắp hết trả trước trong {hs.GIA_HAN_NGAY} ngày."))
         co = True
     if roi and roi.get("tren_100") is not None and roi.get("tren_100_giua") and roi["tren_100"] >= roi["tren_100_giua"] * ROI_HON_THUONG:
         pro.append((2, f"Mất khách nhiều hơn mức thường: {_le(roi['tren_100'])} lượt rời trên 100 port (mức giữa {_le(roi['tren_100_giua'])})."))
@@ -100,7 +101,7 @@ def _van_hanh(h: dict, pro: list, con: list) -> None:
     if kd["ngoai_pct"] is not None and kd["ngoai_pct"] >= NGOAI_CAO:
         pro.append((1, f"Nơi khác đang bán vào {_le(kd['ngoai_pct'])}% hợp đồng: cần phủ lại địa bàn."))
     if cho >= CHO_LAP_NHIEU:
-        con.append((1, f"Còn {_so(cho)} hợp đồng chờ lắp quá {hs.CHO_QUA_NGAY} ngày: giải quyết trước khi bán thêm."))
+        con.append((1, f"Cả POP (mọi phòng) còn {_so(cho)} hợp đồng chờ lắp quá {hs.CHO_QUA_NGAY} ngày."))
     if kd["huy_lap_pct"] is not None and kd["huy_lap_chung"] is not None and kd["huy_lap_pct"] >= kd["huy_lap_chung"] + HUY_LAP_LECH:
         con.append((1, f"Huỷ trước khi lắp cao: {_le(kd['huy_lap_pct'])}% (chung {_le(kd['huy_lap_chung'])}%)."))
     if lan and lan["so_ngay"] is not None and lan["so_ngay"] < MOI_DI_NGAY:

@@ -75,6 +75,10 @@ def test_trien_khai_dem_hop_dong_cho_lap_va_ty_le_lap_cham():
     assert (t["trung_vi"], t["cham_pct"], t["cho"]) == (1.0, 25.0, 2), "mới ký hôm qua và đã huỷ thì không tính là đang chờ"
 
 
+DOI = {"phong": "IBB1", "ten": "IBB1", "goi_y": False, "ban_90_cua_phong": 12, "so_nguoi": 8, "so_nhom": 3, "cho_lap_cua_phong": 2, "sap_het_cua_phong": 5,
+       "phan_cong": [{"khu": "quanh hộp A/HO", "nhom": [1, 2, 3]}]}
+
+
 def _h(**them) -> dict:
     kd = {"play_pct": 20.0, "play_chung": 42.0, "cam_pct": 31.0, "cam_chung": 32.0, "gia": [("110.000 đ/tháng", 42.0)], "ngoai_pct": 18.0, "ngoai_so": 21,
           "huy_lap_pct": 31.0, "huy_lap_chung": 24.0}
@@ -84,13 +88,15 @@ def _h(**them) -> dict:
 
 
 def test_viec_can_lam_di_tu_so_va_moi_viec_deu_co_co_so():
-    ra = gy.viec_can_lam(_h())
-    assert all(v["viec"] and v["co_so"] for v in ra)
+    ra = gy.viec_can_lam(_h(doi=DOI))
+    assert ra[0]["viec"].startswith("IBB1 đi cả phòng, chia 3 nhóm") and all(v["viec"] and v["co_so"] for v in ra)
     chu = " ".join(v["viec"] + v["co_so"] for v in ra)
-    assert "3 hợp đồng" in chu and "A/HO (còn 30)" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
-    assert "32 khách" in chu and "Phường Hải Châu (4)" in chu and "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
+    assert "2 khách của IBB1 còn chờ lắp" in chu and "5 khách của IBB1 sắp hết" in chu and "3 hợp đồng, trong đó của IBB1 là 2" in chu and "A/HO" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
+    assert "32 khách" in chu and "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
     assert "Camera" not in chu, "thấp hơn mức chung chưa tới ngưỡng thì không nêu"
     assert "đấu nối" not in chu and ra[-1]["viec"].startswith("Hỏi mỗi hộ")
+    ca_pop = " ".join(v["viec"] for v in gy.viec_can_lam(_h()))
+    assert "gọi lại" not in ca_pop.lower() and "A/HO (còn 30)" in ca_pop, "chưa rõ phòng đi thì không giao việc của cả POP cho ai"
     thieu = " ".join(v["viec"] for v in gy.viec_can_lam(_h(port=None, roi=None)))
     assert "hỏi Hạ tầng" in thieu.lower() or "Hỏi Hạ tầng" in thieu
 
@@ -114,10 +120,13 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
         h = hs.ho_so(ds[0]["pop"], NAY)
         assert h["kd"]["tao_90"] > 0 and h["het_han"]["so"] >= 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
         login_user(_tk("phong", [_phong()]))
-        the, dau, rong, bd, _, kieu = man.cb_ve("cp", _phong(), None)
+        khu = man._khu_cua(_phong())
+        the, dau, rong, bd, _, kieu, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), None, khu)
+        assert kb["ma"] == "chon" and kb["dong"] and kb_pop is None and all(d["pop"].startswith(khu) for d in bd["diem"]), "mỗi khu đề xuất riêng"
         assert ds[0]["pop"] in repr(the) and any(t in repr(the) for t in ("NÊN ĐI", "CÂN NHẮC")) and dau == [] and rong == []
         assert bd["mot"] is False and kieu == {"display": "block"} and {d["so"] for d in bd["diem"]} <= set(range(1, 6))
-        rong, dau, ve, bd, ghi, _ = man.cb_ve("cp", _phong(), ds[0]["pop"])
+        rong, dau, ve, bd, ghi, _, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), ds[0]["pop"], khu)
+        assert kb is None and kb_pop["ma"] == "pop" and ds[0]["pop"] in kb_pop["lenh"] and "Phòng đi" in repr(dau)
         assert rong == [] and "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve)
         assert "Vì sao nên đi" in repr(dau) and "Điều cản" in repr(dau) and "Đăng ký đi POP này" in repr(dau)
         assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [ds[0]["pop"]] and ghi
@@ -126,4 +135,4 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
         assert an["yeu_cau"] is None and an["canh_bao"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"])[2])
+        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"], "DNG")[2])

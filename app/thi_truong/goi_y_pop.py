@@ -10,6 +10,7 @@ from datetime import datetime
 import pandas as pd
 
 from app.bo_nho import nho
+from app.thi_truong import doi_di as dd
 from app.thi_truong import ha_tang, roi_pop
 from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import dia_ban as db
@@ -88,17 +89,17 @@ def _bang_pop(ngay_iso: str) -> list[dict]:
     return pu.bang(datetime.fromisoformat(f"{ngay_iso}T12:00:00"))["dong"]
 
 
-def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON) -> list[dict]:
-    """Tối đa `so` POP cho phòng (`phong` rỗng = cả chi nhánh), mỗi POP kèm vài số để so với nhau."""
+def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON, khu: str = "") -> list[dict]:
+    """Tối đa `so` POP cho phòng (`phong` rỗng = cả chi nhánh) trong một khu (`khu` = "DNG" | "QNM", rỗng = cả hai), mỗi POP kèm vài số để so với nhau."""
     den = db.ngay_cuoi(now.date())
     if den is None:
         return []
     df = hs.hop_dong(den.isoformat())
-    x = df[df["pop"] != ""]
+    x = df[(df["pop"] != "") & df["pop"].str.startswith(khu)]          # mã POP mở đầu bằng khu: DNGP..., QNMP...
     gan, truoc = (hs.ban_that(d) for d in hs.khung(x, den))
     ban, ban_truoc = gan.groupby("pop").size(), truoc.groupby("pop").size()
     cua_phong = gan[gan.phong_code == phong].groupby("pop").size() if phong else None
-    rows = _bang_pop(now.date().isoformat())
+    rows = [r for r in _bang_pop(now.date().isoformat()) if r["pop"].startswith(khu)]
     if phong:
         quen = pd.concat([gan, truoc]).query("phong_code == @phong").groupby("pop").size()       # 180 ngày gần nhất
         rows = _uu_tien_quen([r for r in rows if quen.get(r["pop"], 0) >= PHONG_TOI_THIEU], quen)
@@ -123,18 +124,31 @@ def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON) -> list[dict]:
     return ra
 
 
+def _viec_cua_phong(h: dict, them) -> None:
+    """Việc của CẢ PHÒNG đi: chia nhóm, và chỉ phần hợp đồng của phòng (số cả POP là của mọi phòng)."""
+    doi = h.get("doi")
+    if not doi:
+        return
+    if doi["so_nhom"] and doi["phan_cong"]:
+        khu = doi["phan_cong"]
+        chia = f" cùng đi {khu[0]['khu']}" if len(khu) == 1 else ": " + "; ".join(f"nhóm {', '.join(map(str, p['nhom']))} {p['khu']}" for p in khu)
+        them(f"{doi['ten']} đi cả phòng, chia {doi['so_nhom']} nhóm{chia}.",
+             f"{doi['so_nguoi']} người của phòng có hợp đồng trong {dd.NGAY_SALE} ngày qua, khoảng {dd.NGUOI_MOT_NHOM} người một nhóm.")
+    if doi["cho_lap_cua_phong"]:
+        them(f"Trước khi đi, ai bán người đó gọi lại {doi['cho_lap_cua_phong']} khách của {doi['ten']} còn chờ lắp.",
+             f"Cả POP chờ lắp quá {hs.CHO_QUA_NGAY} ngày: {h['lap']['cho']} hợp đồng, trong đó của {doi['ten']} là {doi['cho_lap_cua_phong']}.")
+    if doi["sap_het_cua_phong"]:
+        them(f"Chia cho các nhóm ghé {doi['sap_het_cua_phong']} khách của {doi['ten']} sắp hết trả trước để gia hạn.",
+             f"Cả POP có {_so(h['het_han']['so'])} khách hết hạn trong {hs.GIA_HAN_NGAY} ngày tới, trong đó của {doi['ten']} là {doi['sap_het_cua_phong']}.")
+
+
 def viec_can_lam(h: dict) -> list[dict]:
-    """[{"viec": việc làm, "co_so": con số khiến phải làm}] theo thứ tự: chuẩn bị trước khi đi, đi đâu, nói gì, mang gì."""
+    """[{"viec": việc làm, "co_so": con số khiến phải làm}] theo thứ tự: chia đội, chuẩn bị trước khi đi, nói gì, mang gì."""
     ra: list[dict] = []
     them = lambda viec, co_so: ra.append({"viec": viec, "co_so": co_so})                                # noqa: E731
-    lap, kd, port, roi, het = h["lap"], h["kd"], h["port"], h["roi"], h["het_han"]
-    if lap["cho"]:
-        them("Gọi lại các khách đã ký còn chờ lắp, giục Kỹ thuật xử lý trước khi đi bán thêm.", f"{lap['cho']} hợp đồng tạo trong 90 ngày chờ quá {hs.CHO_QUA_NGAY} ngày chưa online.")
-    if het["so"]:
-        noi = ", ".join(f"{k} ({v})" for k, v in het["phuong"][:3])
-        them(f"Ghé khách trả trước sắp hết hạn để gia hạn, nhiều nhất ở {noi}." if noi else "Gọi khách trả trước sắp hết hạn để gia hạn.",
-             f"{_so(het['so'])} khách hết hạn trong {hs.GIA_HAN_NGAY} ngày tới (chưa trừ người đã gia hạn).")
-    if port and port["cum"]:
+    lap, kd, port, roi = h["lap"], h["kd"], h["port"], h["roi"]
+    _viec_cua_phong(h, them)
+    if port and port["cum"] and not (h.get("doi") or {}).get("phan_cong"):
         them("Ưu tiên gõ cửa quanh các hộp còn nhiều port: " + ", ".join(f"{c['hop']} (còn {_so(c['trong'])})" for c in port["cum"][:3]) + ".",
              f"POP còn {_so(port['trong'])} / {_so(port['tong'])} port, {port['het']} hộp đã hết chỗ.")
     elif not port:
