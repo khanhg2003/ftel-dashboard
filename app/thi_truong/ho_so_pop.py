@@ -167,10 +167,16 @@ def _canh_bao(x: pd.DataFrame) -> dict | None:
             "tu": ngay.min().date() if len(ngay) else None, "den": ngay.max().date() if len(ngay) else None}
 
 
+@nho("so_lieu", 300)
+def _diem_phuong(gio_iso: str) -> list[dict]:
+    return (dp.bang_diem(datetime.fromisoformat(gio_iso)) or {}).get("phuong", [])
+
+
 def _lan_di(phuong: str, now: datetime) -> dict | None:
     """Lần gần nhất có đội đi thị trường ở phường chính (None: phường không nằm trong bảng điểm phường)."""
     k = dv.khoa(phuong)
-    return next(({"so_ngay": p["so_ngay"], "phong": p["phong_cuoi"]} for p in (dp.bang_diem(now) or {}).get("phuong", []) if dv.khoa(db.ten_dep(p["phuong"])) == k), None)
+    ds = _diem_phuong(now.replace(minute=0, second=0, microsecond=0).isoformat())
+    return next(({"so_ngay": p["so_ngay"], "phong": p["phong_cuoi"]} for p in ds if dv.khoa(db.ten_dep(p["phuong"])) == k), None)
 
 
 def trien_khai(x: pd.DataFrame, tat: pd.DataFrame, den: date) -> dict:
@@ -298,7 +304,7 @@ def ho_so(pop: str, now: datetime, xem_dvkh: bool = False) -> dict | None:
          "phuong_khac": [db.ten_dep(str(p)) for p, n in phuong.iloc[1:4].items() if n >= 10],
          "kd": kinh_doanh(x, tat, den, db.ten_phong()), "lap": trien_khai(x, tat, den), "roi": _roi(pop, hop), "port": _port(pop, hop),
          "yeu_cau": _yeu_cau(x), "dvkh_phuong": d, "dvkh_cu": dvkh["tuoi"] if dvkh and dvkh["cu"] else None,
-         "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None,
+         "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "nang_luc": nl["tt"] if nl else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None,
          "het_han": sap_het_han(x, den), "trang_thai": tinh_trang_khach(x, tat), "canh_bao": _canh_bao(x), "dvkh_chung": dvkh["tb"] if dvkh else None,
          "lan_di": _lan_di(db.ten_dep(chinh), now) if chinh else None}
     h["thieu"] = _thieu(h)

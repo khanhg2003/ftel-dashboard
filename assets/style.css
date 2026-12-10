@@ -2665,3 +2665,46 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 }
 .nk-them { margin: 12px 0 6px; border-top: 1px solid var(--border); padding-top: 8px; }
 .nk-them summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--fpt-blue-700); padding: 4px 0; }
+
+/* Chọn POP: kết luận nên đi, AI phân tích, bản đồ POP (10/12/2026) */
+.kl-nhan { display: inline-block; font-weight: 800; font-size: 12.5px; letter-spacing: .02em; border-radius: 6px; padding: 3px 10px; color: #fff; }
+.kl-nhan.nen { background: #04843F; }
+.kl-nhan.can { background: #B54708; }
+.kl-nhan.chua { background: #B42318; }
+.kl-hop { margin-bottom: 12px; border-left: 4px solid; }
+.kl-hop.nen { border-left-color: #04843F; }
+.kl-hop.can { border-left-color: #B54708; }
+.kl-hop.chua { border-left-color: #B42318; }
+.kl-dau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.kl-dau .kl-nhan { font-size: 17px; padding: 6px 16px; }
+.kl-chac { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.kl-thay { margin-top: 8px; font-weight: 600; }
+.kl-hai { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.kl-hai h5, .ai-hop h5 { margin: 12px 0 5px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+.kl-hai ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.cp-can { font-size: 12.5px; color: #B54708; }
+.ai-hop { background: var(--card); border: 1px solid var(--fpt-blue-700); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+.ai-tieu { display: flex; align-items: center; gap: 9px; font-size: 15px; }
+.ai-dau { background: var(--fpt-blue-700); color: #fff; font-size: 11.5px; font-weight: 800; border-radius: 5px; padding: 2px 7px; }
+.ai-tom { margin: 9px 0 0; font-size: 14.5px; line-height: 1.55; }
+.ai-viec { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid #EEF1F5; font-size: 13.5px; }
+.ai-khi { font-weight: 700; color: var(--fpt-blue-700); }
+.ai-chao { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--border); font-size: 14px; }
+.ai-thu-tu { margin: 8px 0 0; padding-left: 20px; }
+.ai-thu-tu li { margin-bottom: 6px; font-size: 13.5px; }
+.ai-pop { border: 0; background: none; padding: 0; margin-right: 8px; font-weight: 700; color: var(--fpt-blue-700); text-decoration: underline; cursor: pointer; }
+.ai-quet { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; }
+.ai-quet li { opacity: 0; animation: ai-hien .4s forwards; padding: 3px 0; }
+.ai-quet li::before { content: "› "; color: var(--fpt-blue-700); font-weight: 700; }
+.ai-quet li:last-child::after { content: " …"; animation: ai-nhay 1s steps(2) infinite; }
+@keyframes ai-hien { to { opacity: 1; } }
+.ai-cho { visibility: hidden; height: 0; overflow: hidden; animation: ai-mo 0s .4s forwards; }
+@keyframes ai-mo { to { visibility: visible; height: auto; } }
+@keyframes ai-nhay { 50% { opacity: .2; } }
+.dtt-map.dtt-map-pop { height: 360px; margin: 6px 0 14px; }
+.dtt-pop-cham { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #fff; color: #fff; font-weight: 800; font-size: 12px; box-shadow: 0 1px 6px rgba(15, 39, 66, .45); }
+.dtt-pop-cham.nen { background: #04843F; }
+.dtt-pop-cham.can_nhac { background: #B54708; }
+.dtt-pop-cham.chua { background: #B42318; }
+.dtt-pop-cham.uoc { outline: 2px dashed #0F2742; outline-offset: 2px; }
+@media (max-width: 900px) { .kl-hai { grid-template-columns: 1fr; } .ai-viec { grid-template-columns: 1fr; gap: 2px; } .dtt-map.dtt-map-pop { height: 300px; } .kl-chac { margin-left: 0; } }

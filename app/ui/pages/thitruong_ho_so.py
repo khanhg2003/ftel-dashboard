@@ -153,14 +153,20 @@ def _ha_tang(h: dict) -> html.Div:
     return _khoi("Hạ tầng", *ra)
 
 
-def ve_ho_so(h: dict) -> list:
-    viec = html.Ol([html.Li([html.B(v["viec"]), html.Div(v["co_so"], className="hs-co-so")]) for v in gy.viec_can_lam(h)], className="hs-viec")
+def ve_dau(h: dict) -> list:
+    """Nút về, tên POP và nút đăng ký đi."""
     khac = f" · cả {', '.join(h['phuong_khac'])}" if h["phuong_khac"] else ""
     return [
         nut_ve(),
         html.Div([html.Div([html.H2(h["pop"]), html.Div(f"{h['phuong'] or 'Chưa rõ phường'}{khac} · {h['khu']} · số tới {h['den']:%d/%m/%Y}", className="desc")]),
                   html.Button("Đăng ký đi POP này", id={"type": "dtt-cp-dk", "pop": h["pop"]}, n_clicks=0, className="btn primary")], className="hs-dau"),
-        html.Div([html.H3("Đi thị trường ở đây thì làm gì"), viec], className="hs-khoi hs-viec-khoi"),
+    ]
+
+
+def ve_ho_so(h: dict) -> list:
+    viec = html.Ol([html.Li([html.B(v["viec"]), html.Div(v["co_so"], className="hs-co-so")]) for v in gy.viec_can_lam(h)], className="hs-viec")
+    return [
+        html.Div([html.H3("Việc nên làm, tính từ số liệu"), viec], className="hs-khoi hs-viec-khoi"),
         html.Div([_kinh_doanh(h), _cham_soc(h), _ky_thuat(h), _ha_tang(h)], className="hs-luoi"),
         html.Div([html.H4("Còn thiếu số, xin thêm thì hồ sơ đầy đủ hơn"), html.Ul([html.Li(x) for x in h["thieu"]])], className="hs-khoi hs-thieu"),
     ]

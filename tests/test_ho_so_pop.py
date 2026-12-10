@@ -114,13 +114,16 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
         h = hs.ho_so(ds[0]["pop"], NAY)
         assert h["kd"]["tao_90"] > 0 and h["het_han"]["so"] >= 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
         login_user(_tk("phong", [_phong()]))
-        the, rong = man.cb_ve("cp", _phong(), None)
-        assert ds[0]["pop"] in repr(the) and rong == []
-        rong, ve = man.cb_ve("cp", _phong(), ds[0]["pop"])
-        assert rong == [] and "Đi thị trường ở đây thì làm gì" in repr(ve) and "Còn thiếu số" in repr(ve)
+        the, dau, rong, bd, _, kieu = man.cb_ve("cp", _phong(), None)
+        assert ds[0]["pop"] in repr(the) and any(t in repr(the) for t in ("NÊN ĐI", "CÂN NHẮC")) and dau == [] and rong == []
+        assert bd["mot"] is False and kieu == {"display": "block"} and {d["so"] for d in bd["diem"]} <= set(range(1, 6))
+        rong, dau, ve, bd, ghi, _ = man.cb_ve("cp", _phong(), ds[0]["pop"])
+        assert rong == [] and "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve)
+        assert "Vì sao nên đi" in repr(dau) and "Điều cản" in repr(dau) and "Đăng ký đi POP này" in repr(dau)
+        assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [ds[0]["pop"]] and ghi
         assert "chỉ Ban Giám đốc xem" in repr(ve) and "khiếu nại / 1.000" not in repr(ve), "trưởng phòng không xem số Dịch vụ khách hàng"
         an = hs.ho_so(ds[0]["pop"], NAY)
         assert an["yeu_cau"] is None and an["canh_bao"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"])[1])
+        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"])[2])
