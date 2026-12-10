@@ -118,7 +118,7 @@ def du_lieu_theo_doi(ngay: str, pham_vi: str) -> tuple:
 
 
 # ------------------------------------------------------------------ callback
-VUNG_THEO_TAB = (("tq", ("tq",)), ("pp", ("tv",)), ("dx", ("tv",)), ("db", ("px", "pop")), ("ss", ("ss",)), ("tv", ("tv",)), ("dk", ("dk",)), ("ds", ("dk",)),
+VUNG_THEO_TAB = (("cp", ("cp",)), ("tq", ("tq",)), ("dx", ("tv",)), ("db", ("px", "pop")), ("ss", ("ss",)), ("tv", ("tv",)), ("dk", ("dk",)), ("ds", ("dk",)),
                  ("td", ("td",)), ("link", ("link",)), ("nd", ("nd",)), ("cd", ("cd",)), ("nk", ("nk",)), ("dt", ("dt",)), ("ai", ("tv",)), ("so", ("so",)))                  # vùng "dtt-vung-<mã>" hiện ở những tab nào
 
 

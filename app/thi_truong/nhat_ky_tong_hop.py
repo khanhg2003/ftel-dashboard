@@ -29,8 +29,21 @@ def loc(ds: list[dict], phuong: str = "", phong: str = "") -> list[dict]:
     return [x for x in ds if (not k or dv.khoa(ten_phuong(x["phuong"])) == k) and (not phong or x["phong_code"] == phong)]
 
 
+def cong(ds: list[dict], ma: str) -> int | None:
+    """Tổng một ô kết quả. Ô không bắt buộc: không bản nào ghi thì là None (hiện "–"), không phải 0."""
+    co = [x[ma] for x in ds if x[ma] is not None]
+    return sum(co) if co or not ds else None
+
+
+def ty_le(ds: list[dict], tu: str, tren: str, he_so: int = 100) -> float | None:
+    """`tu` trên `he_so` `tren`, chỉ tính những bản ghi đủ CẢ HAI số."""
+    cap = [x for x in ds if x[tu] is not None and x[tren] is not None]
+    mau_so = sum(x[tren] for x in cap)
+    return sum(x[tu] for x in cap) * he_so / mau_so if mau_so else None
+
+
 def tong(ds: list[dict]) -> dict:
-    so = {k: sum(x[k] or 0 for x in ds) for k in mau.KET_QUA}
+    so = {k: cong(ds, k) for k in mau.KET_QUA}
     tp = {k: sum(x[k] or 0 for x in ds) for k in mau.NHA_MANG}
     return {**so, "so_nhat_ky": len(ds), "thi_phan": tp, "da_hoi": sum(tp.values()), "tiep_can": Counter(x["tiep_can"] for x in ds if x["tiep_can"])}
 
@@ -90,10 +103,9 @@ def theo_cach_lam(ds: list[dict]) -> list[dict]:
     ra = []
     for ma, nhan in mau.CHON["cach_lam"][1].items():
         cac = [x for x in ds if ma in x["them"].get("cach_lam", [])]
-        gap = sum(x["ho_gap"] or 0 for x in cac)
         if cac:
-            ra.append({"cach": nhan, "so": len(cac), "ho_gap": gap, "ky_100": round(sum(x["ky_nong"] or 0 for x in cac) * 100 / gap, 1) if gap else None,
-                       "data_100": round(sum(x["data_khtn"] or 0 for x in cac) * 100 / gap, 1) if gap else None})
+            ky, data = ty_le(cac, "ky_nong", "ho_gap"), ty_le(cac, "data_khtn", "ho_gap")
+            ra.append({"cach": nhan, "so": len(cac), "ho_gap": cong(cac, "ho_gap"), "ky_100": None if ky is None else round(ky, 1), "data_100": None if data is None else round(data, 1)})
     return sorted(ra, key=lambda r: (-(r["ky_100"] or 0), -r["so"]))
 
 

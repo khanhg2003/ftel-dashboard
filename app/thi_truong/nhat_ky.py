@@ -2,7 +2,8 @@
 
 - Ghi: trưởng phòng cho phòng mình, Ban Giám đốc cho mọi phòng. Đọc: mọi người vào được mục này xem nhật ký của MỌI phòng. Kiểm ở đây (máy chủ).
 - Khu đã đăng ký thì phòng, ngày, phường lấy từ database, không tin trình duyệt. Đi không đăng ký vẫn ghi được ("nhật ký ngoài lịch").
-- "Lưu nháp" nhận ô còn trống; "Hoàn tất" bắt buộc 5 số kết quả, độ tiếp cận, và thị phần khi có gặp được hộ nào.
+- "Lưu nháp" nhận ô còn trống; "Hoàn tất" chỉ bắt buộc hộ gặp được, khách quan tâm và thị phần khi có gặp được hộ nào (CEO 10/12/2026: nhập thật ít để người ta chịu nhập;
+  số hợp đồng bán đã có trong file, các ô còn lại ghi thêm được nhưng không bắt buộc).
 - Không lưu tên hay số điện thoại khách: chuỗi số dài trong ô chữ bị che (`diem.sach_ghi_chu`).
 """
 from __future__ import annotations
@@ -88,12 +89,10 @@ def _kiem_logic(cot: dict) -> None:
         raise LoiNhatKy(f"Thị phần đang cộng thành {da_hoi} hộ, nhiều hơn số hộ gặp được ({cot['ho_gap']}).", 2)
 
 
-def _kiem_hoan_tat(cot: dict, tiep_can: str) -> None:
-    thieu = [nhan for k, (nhan, _) in mau.KET_QUA.items() if cot[k] is None]
+def _kiem_hoan_tat(cot: dict) -> None:
+    thieu = [mau.KET_QUA[k][0] for k in mau.BAT_BUOC if cot[k] is None]
     if thieu:
         raise LoiNhatKy(f"Còn thiếu: {', '.join(thieu)}. Không có thì ghi số 0.", 1)
-    if not tiep_can:
-        raise LoiNhatKy("Chưa chọn độ tiếp cận (dễ, bình thường hay khó).", 1)
     if cot["ho_gap"] and not sum(cot[k] or 0 for k in mau.NHA_MANG):
         raise LoiNhatKy("Chưa ghi hộ nào đang dùng mạng gì (phần Thị phần).", 2)
 
@@ -106,7 +105,7 @@ def chuan(tho: dict, ngay: date, hoan_tat: bool) -> tuple[dict, dict]:
     tiep_can = chon.get("tiep_can") if chon.get("tiep_can") in mau.TIEP_CAN else ""
     _kiem_logic(cot)
     if hoan_tat:
-        _kiem_hoan_tat(cot, tiep_can)
+        _kiem_hoan_tat(cot)
     them: dict = _chon(chon)
     for khoa, (_, _, dai) in mau.CHU.items():
         v = sach_ghi_chu((tho.get("chu") or {}).get(khoa), dai)

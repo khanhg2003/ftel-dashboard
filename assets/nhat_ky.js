@@ -1,4 +1,4 @@
-// Form Nhật ký thị trường: chuyển bước, thanh thị phần, dấu "đã điền", thêm dòng giá, hỏi lại trước khi đóng khi đang nhập dở.
+// Form Nhật ký thị trường: thanh thị phần, thêm dòng giá, mở mục "Ghi thêm" khi có lỗi, hỏi lại trước khi đóng khi đang nhập dở.
 // Chỉ đổi lớp CSS và vẽ vào #nk-thanh (ô trống của Dash); giá trị các ô vẫn do Dash giữ.
 (function () {
   "use strict";
@@ -12,24 +12,7 @@
     return /^\d+$/.test(v) ? parseInt(v, 10) : null;
   }
 
-  function moBuoc(n) {
-    var goc = than();
-    if (!goc) return;
-    n = Math.max(1, Math.min(4, n));
-    goc.querySelectorAll(".nk-buoc, .nk-buoc-nut").forEach(function (e) { e.classList.toggle("mo", e.getAttribute("data-buoc") === String(n)); });
-    var truoc = goc.querySelector('[data-di="-1"]'), sau = goc.querySelector('[data-di="1"]');
-    if (truoc) truoc.disabled = n === 1;
-    if (sau) sau.disabled = n === 4;
-    var hop = goc.closest(".modal-than");
-    if (hop) hop.scrollTop = 0;
-  }
-
-  function buocDangMo() {
-    var e = than() && than().querySelector(".nk-buoc.mo");
-    return e ? parseInt(e.getAttribute("data-buoc"), 10) : 1;
-  }
-
-  // Thanh thị phần + câu "đã ghi X trên Y hộ gặp" + dấu ✓ ở nút bước 1, 2
+  // Thanh thị phần + câu "đã ghi X trên Y hộ gặp"
   function tinh() {
     var goc = than();
     if (!goc) return;
@@ -43,12 +26,6 @@
         '<div class="nk-giai">' + phan.map(function (p) { return '<span><i style="background:' + MAU[p[0]][1] + '"></i>' + MAU[p[0]][0] + " " + Math.round(p[1] * 100 / tong) + "%</span>"; }).join("") + "</div>" : "") +
         '<div class="nk-goi-y' + (thua ? " nk-sai" : "") + '">' + chu + "</div>";
     }
-    var du1 = ["ho_ghe", "ho_gap", "ho_tu_van", "ky_nong", "data_khtn"].every(function (k) { return so(k) !== null; }) && !!goc.querySelector('.nk-buoc[data-buoc="1"] input[type="radio"]:checked');
-    var du2 = (tong > 0 && !(gap !== null && tong > gap)) || (gap === 0 && !tong);
-    [du1, du2].forEach(function (du, i) {
-      var nut = goc.querySelector('.nk-buoc-nut[data-buoc="' + (i + 1) + '"]');
-      if (nut) nut.classList.toggle("du", du);
-    });
   }
 
   document.addEventListener("click", function (e) {
@@ -61,10 +38,6 @@
       return;
     }
     if (!goc.contains(e.target)) return;
-    var buoc = e.target.closest(".nk-buoc-nut");
-    if (buoc) { moBuoc(parseInt(buoc.getAttribute("data-buoc"), 10)); return; }
-    var di = e.target.closest("[data-di]");
-    if (di) { moBuoc(buocDangMo() + parseInt(di.getAttribute("data-di"), 10)); return; }
     var them = e.target.closest("[data-them-gia]");
     if (them) {
       var an = goc.querySelector(".nk-gia.an");
@@ -84,11 +57,12 @@
   window.dash_clientside.nk = {
     moi: function () {
       dirty = false;
-      setTimeout(function () { moBuoc(1); tinh(); }, 60);
+      setTimeout(tinh, 60);
       return window.dash_clientside.no_update;
     },
     buoc: function (d) {
-      if (d && d.buoc) moBuoc(d.buoc);
+      var them = d && d.buoc && than() && than().querySelector(".nk-them");
+      if (them) them.open = true;                          // ô bị báo lỗi có thể đang nằm trong mục đóng
       return window.dash_clientside.no_update;
     }
   };

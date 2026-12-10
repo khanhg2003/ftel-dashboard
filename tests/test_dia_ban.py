@@ -118,17 +118,17 @@ def test_tab_phan_tich_truong_phong_xem_so_ban_hang_con_tu_van_nguon_chi_ban_gia
             with pytest.raises(PreventUpdate):
                 ham(*tham)
         assert "dtt-tq-kpi" in repr(thitruong.layout()) and "dtt-map-nhiet" in repr(thitruong.layout()) and "dtt-tv-bang" not in repr(thitruong.layout())
-        assert [k for k, _ in thitruong._tab(False)] == ["tq", "px", "pop", "ss", "dt", "dk", "td", "nk", "link"]
+        assert [k for k, _ in thitruong._tab(False)] == ["cp", "dk", "nk", "td", "link", "tq", "px", "pop", "ss", "dt"]
         moc, the, _, tiem, _, moc_dv, giu = tab_tq.cb_tong_quan("tq", "", "", None, None)
         assert "Hợp đồng Internet" in moc and the and tiem and moc_dv is None and giu == [], "trưởng phòng xem được Tổng quan nhưng không có số Dịch vụ khách hàng"
     with app.server.test_request_context():
         login_user(_tk("admin"))
         ve = repr(thitruong.layout())
         assert all(i in ve for i in ("dtt-tq-kpi", "dtt-db-bang", "dtt-db-ss", "dtt-dx-bang", "dtt-tv-bang", "dtt-nd-bang", "Tư vấn triển khai"))
-        assert [k for k, _ in thitruong._tab(True)] == ["tq", "px", "pop", "ss", "dt", "tv", "so", "dk", "td", "nk", "link", "nd", "cd"]
+        assert [k for k, _ in thitruong._tab(True)] == ["cp", "dk", "nk", "td", "link", "tq", "px", "pop", "ss", "dt", "nd", "cd", "tv", "so"]
         from app.ui.pages import thitruong_theo_doi as td
         hien = lambda tab: {v for (v, _), s in zip(td.VUNG_THEO_TAB, td.cb_tab(tab)) if s == {}}          # noqa: E731
-        assert hien("tv") == {"ai", "dx", "pp", "tv"} and hien("px") == hien("pop") == {"db"} and hien("dk") == {"dk", "ds"} and hien("tq") == {"tq"}
+        assert hien("cp") == {"cp"} and hien("tv") == {"ai", "dx", "tv"} and hien("px") == hien("pop") == {"db"} and hien("dk") == {"dk", "ds"} and hien("tq") == {"tq"}
         assert tab_db.cb_bang("pop", "DNG", "")[3] == "pop" and tab_db.cb_bang("px", "DNG", "")[3] == "phuong"
         a, b = tab_db.cb_chon_so_sanh("ss", "DNG", "", "pop")
         assert a == b and a and "A hơn B" in repr(tab_db.cb_so_sanh(a[0]["value"], a[1]["value"], "DNG", "", "pop"))

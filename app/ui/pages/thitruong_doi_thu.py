@@ -33,9 +33,8 @@ def _doc(ky: str) -> list[dict]:
     return nk.ds(gio_viet_nam().date() - timedelta(days=ngay - 1) if ngay else None)
 
 
-def _the_so(t: dict) -> list:
-    ty = t["ky_nong"] * 100 / t["ho_tu_van"] if t["ho_tu_van"] else None
-    gap = t["ho_gap"] * 100 / t["ho_ghe"] if t["ho_ghe"] else None
+def _the_so(t: dict, ds: list[dict]) -> list:
+    ty, gap = th.ty_le(ds, "ky_nong", "ho_tu_van"), th.ty_le(ds, "ho_gap", "ho_ghe")
     return [kpi("Nhật ký", so_vn(t["so_nhat_ky"]), "đã hoàn tất"), kpi("Hộ gặp được", so_vn(t["ho_gap"]), f"{pct_vn(gap)} số hộ đã ghé"),
             kpi("Hợp đồng ký nóng", so_vn(t["ky_nong"]), f"{pct_vn(ty)} số hộ được tư vấn"), kpi("Data khách tiềm năng", so_vn(t["data_khtn"]), "để chăm tiếp"),
             kpi("Hộ đã hỏi mạng", so_vn(t["da_hoi"]), "cơ sở tính thị phần")]
@@ -162,7 +161,7 @@ def cb_xem(tab, ky, phuong, phong, _lam=None):
     tat = _doc(ky)
     ten = sorted({th.ten_phuong(x["phuong"]): x["phuong"] for x in tat}.items())
     ds = th.loc(tat, phuong or "", phong or "")
-    return (_the_so(th.tong(ds)) if ds else []), noi_dung(ds, phuong or ""), [{"label": a, "value": b} for a, b in ten], sorted({x["phong_code"] for x in tat})
+    return (_the_so(th.tong(ds), ds) if ds else []), noi_dung(ds, phuong or ""), [{"label": a, "value": b} for a, b in ten], sorted({x["phong_code"] for x in tat})
 
 
 def cb_gia(n, phuong):

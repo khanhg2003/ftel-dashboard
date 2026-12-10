@@ -7,7 +7,8 @@ from __future__ import annotations
 
 # khoá cột -> (nhãn, gợi ý dưới ô)
 KET_QUA = {"ho_ghe": ("Hộ đã ghé", "Gõ cửa, đứng trước nhà"), "ho_gap": ("Hộ gặp được", "Có người tiếp chuyện"), "ho_tu_van": ("Hộ tư vấn được", "Nghe giới thiệu gói"),
-           "ky_nong": ("Hợp đồng ký nóng", "Ký và lên ngay tại nhà"), "data_khtn": ("Data khách tiềm năng", "Xin được để chăm tiếp")}
+           "ky_nong": ("Hợp đồng ký nóng", "Ký và lên ngay tại nhà"), "data_khtn": ("Khách quan tâm", "Xin được số để chăm tiếp")}
+BAT_BUOC = ("ho_gap", "data_khtn")          # hai số phải có để hoàn tất; các số khác ghi thêm được
 NHA_MANG = {"tp_fpt": "FPT", "tp_viettel": "Viettel", "tp_vnpt": "VNPT", "tp_khac": "Mạng khác", "tp_chua": "Chưa có mạng"}
 MAU_NHA_MANG = {"tp_fpt": "#F37021", "tp_viettel": "#C8102E", "tp_vnpt": "#0066B3", "tp_khac": "#7A6FB0", "tp_chua": "#9AA7B6"}
 TIEP_CAN = {"de": "Dễ", "thuong": "Bình thường", "kho": "Khó"}
