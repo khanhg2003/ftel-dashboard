@@ -29,6 +29,7 @@ CHO_QUA_NGAY = 7             # chưa online sau ngần này ngày là đang ch�
 CHAM_NGAY = 3                # lắp quá ngần này ngày tính là chậm
 NHAT_KY_NGAY = 180
 SR_DU_NGAY = 300             # yêu cầu của khách ngắn hơn ngần này ngày thì ghi là còn thiếu
+GIA_NGAY = 30                # giá và phí hòa mạng chỉ lấy hợp đồng gần nhất: gộp 90 ngày là trộn giá cũ với giá mới (đổi từ 11/2026)
 GIA_HAN_NGAY = 60            # trả trước hết hạn trong ngần này ngày tới thì nên ghé gia hạn
 GIA_HAN_TU_THANG = 3         # trả trước ngắn hơn ngần này tháng coi như trả theo tháng
 TRANG_THAI = (("Đã chấm dứt hợp đồng", "Đã chấm dứt"), ("Ngưng vì lý do thanh toán", "Ngưng vì chưa thanh toán"), ("Chủ thuê bao đi vắng", "Chủ đi vắng"))
@@ -93,7 +94,7 @@ def kinh_doanh(x: pd.DataFrame, tat: pd.DataFrame, den: date, ten_phong: dict) -
             "tao_90": len(tao), "online_90": int(tao.online.notna().sum()), "huy_lap": int(tao.huy_lap.sum()),
             "huy_lap_pct": _pct(int(tao.huy_lap.sum()), len(tao)), "huy_lap_chung": _pct(int(tao_chung.huy_lap.sum()), len(tao_chung)),
             "sale": sale, "vvip_pct": _pct(int(gan.vvip.sum()), len(gan)), "vvip_chung": _pct(int(chung.vvip.sum()), len(chung)),
-            **gia_dang_mua(gan),
+            **gia_dang_mua(gan[gan.tao > pd.Timestamp(den) - pd.Timedelta(days=GIA_NGAY)]),
             "phong": [(ten_phong.get(p, p), int(n)) for p, n in trong_cn.phong_code.value_counts().head(5).items()],
             "ngoai_pct": _pct(len(ngoai), len(gan)), "ngoai_so": len(ngoai), "ecom_so": int(ngoai.cn_ban.fillna("").str.endswith("ECOM").sum()),
             "kenh": _phan(gan.nguon_ban, 4), "goi": _phan(gan.goi_dich_vu, 3),
@@ -106,16 +107,17 @@ def kinh_doanh(x: pd.DataFrame, tat: pd.DataFrame, den: date, ten_phong: dict) -
 def gia_dang_mua(gan: pd.DataFrame) -> dict:
     """Giá khách thật sự mua, đọc từ TÊN chính sách bán ("... 1170k/6T ..., 300k PHM"): cột cước trong file đang lẫn hai cỡ số nên không dùng."""
     ten = gan.chinh_sach_ban.fillna("").astype(str)
-    goi = ten.str.extract(r"(?i)(\d+)\s*k\s*/\s*(\d+)\s*T\b")
-    theo_thang = ten.str.extract(r"(?i)(\d+)\s*k\s*/\s*T\b")[0]
+    so = r"(\d+(?:\.\d{1,2})?)\s*k"                                       # số có thể lẻ: "92.4k/1T"
+    goi = ten.str.extract(rf"(?i){so}\s*/\s*(\d+)\s*T\b")
+    theo_thang = ten.str.extract(rf"(?i){so}\s*/\s*T\b")[0]
     gia = pd.to_numeric(goi[0], errors="coerce") / pd.to_numeric(goi[1], errors="coerce").where(lambda s: s > 0)
-    gia = gia.fillna(pd.to_numeric(theo_thang, errors="coerce")).dropna().round().astype(int)
-    phi = pd.to_numeric(ten.str.extract(r"(?i)(\d+)\s*k\s*PHM")[0], errors="coerce").dropna().astype(int)
+    gia = (gia.fillna(pd.to_numeric(theo_thang, errors="coerce")).dropna() * 10).round().astype(int) * 100        # đồng, làm tròn tới 100 đ
+    phi = (pd.to_numeric(ten.str.extract(rf"(?i){so}\s*PHM")[0], errors="coerce").dropna() * 1000).round().astype(int)
 
     def top(s: pd.Series, n: int, duoi: str) -> list[tuple[str, float]]:
         return [(f"{k:,}".replace(",", ".") + duoi, _pct(v, len(s))) for k, v in s.value_counts().head(n).items()]
 
-    return {"gia": top(gia * 1000, 5, " đ/tháng"), "phi": top(phi * 1000, 3, " đ")}
+    return {"gia": top(gia, 5, " đ/tháng"), "phi": top(phi, 3, " đ")}
 
 
 def sap_het_han(x: pd.DataFrame, den: date) -> dict:

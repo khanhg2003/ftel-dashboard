@@ -54,8 +54,8 @@ def _kinh_doanh(h: dict) -> html.Div:
                  _dong("Bán kèm V.VIP", _pct(k["vvip_pct"]),
                        f"toàn chi nhánh {_pct(k['vvip_chung'])}" + (" · FPT Play bán kèm ở đây đều là V.VIP" if k["vvip_pct"] and k["vvip_pct"] == k["play_pct"] else "")),
                  _dong("Trả trước từ 6 tháng", _pct(k["tra_truoc_pct"])),
-                 html.H5("Mức giá khách đang mua (90 ngày)"), _thanh([(g, p, _pct(p)) for g, p in k["gia"]]),
-                 html.H5("Phí hòa mạng đã áp"), _thanh([(g, p, _pct(p)) for g, p in k["phi"]]),
+                 html.H5(f"Mức giá khách đang mua ({hs.GIA_NGAY} ngày gần nhất)"), _thanh([(g, p, _pct(p)) for g, p in k["gia"]]),
+                 html.H5(f"Phí hòa mạng đã áp ({hs.GIA_NGAY} ngày gần nhất)"), _thanh([(g, p, _pct(p)) for g, p in k["phi"]]),
                  html.H5("Gói khách hay chọn (90 ngày)"), _thanh([(g, p, _pct(p)) for g, p in k["goi"]]),
                  html.H5("Phòng đang bán ở đây (90 ngày)"), _thanh([(p, n * 100 / max(1, k["ban_90"]), so_vn(n)) for p, n in k["phong"]]),
                  html.H5("Kênh bán (90 ngày)"), _thanh([(n, p, _pct(p)) for n, p in k["kenh"]]))

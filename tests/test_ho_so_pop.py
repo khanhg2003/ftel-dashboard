@@ -43,6 +43,19 @@ def test_hop_dong_huy_truoc_lap_khong_tinh_la_ban_va_gia_doc_tu_ten_chinh_sach()
     assert k["gia"] == [("110.000 đ/tháng", 75.0), ("195.000 đ/tháng", 25.0)] and k["phi"] == [("300.000 đ", 100.0)]
 
 
+def test_gia_dang_mua_chi_lay_hop_dong_30_ngay_gan_nhat():
+    dong = [{"ngay_tao_hd": "2026-09-20", "chinh_sach_ban": "Basic Net 1T 132k/1T, 300k PHM"}]
+    dong += [{"ngay_tao_hd": "2026-08-01", "chinh_sach_ban": "Basic Net 1T 120k/1T, 500k PHM"}] * 5      # giá cũ, quá 30 ngày
+    df = _df(dong)
+    k = hs.kinh_doanh(df, df, DEN, {})
+    assert k["ban_90"] == 6 and k["gia"] == [("132.000 đ/tháng", 100.0)] and k["phi"] == [("300.000 đ", 100.0)]
+
+
+def test_gia_co_so_le_trong_ten_chinh_sach_phai_doc_du():
+    df = _df([{"ngay_tao_hd": "2026-09-20", "chinh_sach_ban": "Basic Net 1T 92.4k/1T, 300k PHM"}, {"ngay_tao_hd": "2026-09-20", "chinh_sach_ban": "Tra truoc 6T 673.2k/6T"}])
+    assert sorted(g for g, _ in hs.gia_dang_mua(df)["gia"]) == ["112.200 đ/tháng", "92.400 đ/tháng"], "từng đọc nhầm thành 4.000 đ"
+
+
 def test_khach_sap_het_tra_truoc_va_tinh_trang_khach_da_lap():
     dong = [{"ngay_tao_hd": "2026-04-10", "ngay_online": "2026-04-15", "so_thang_tra_truoc": 6, "phuong": "Hải Châu"}] * 2      # hết 15/10
     dong += [{"ngay_tao_hd": "2026-04-10", "ngay_online": "2026-04-15", "so_thang_tra_truoc": 13}]                                      # còn lâu

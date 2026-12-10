@@ -154,7 +154,7 @@ def viec_can_lam(h: dict) -> list[dict]:
     if kem:
         them(f"Mang combo kèm {' và '.join(t for t, _, _ in kem)} để chào.", " · ".join(f"{t} bán kèm {_le(v)}% (toàn chi nhánh {_le(c)}%)" for t, v, c in kem) + ".")
     if kd["gia"]:
-        them("Chuẩn bị chào đúng mức giá khách ở đây đang mua (giá niêm yết xem ở mục Tra cứu giá).", "Mua nhiều nhất: " + ", ".join(f"{g} ({_le(round(p))}%)" for g, p in kd["gia"][:3]) + ".")
+        them("Chuẩn bị chào đúng mức giá khách ở đây đang mua (giá niêm yết xem ở mục Tra cứu giá).", f"Mua nhiều nhất {hs.GIA_NGAY} ngày qua: " + ", ".join(f"{g} ({_le(round(p))}%)" for g, p in kd["gia"][:3]) + ".")
     if kd["ngoai_pct"] is not None and kd["ngoai_pct"] >= NGOAI_CAO:
         them("Phủ lại khu này: phát tờ rơi có số điện thoại sale phụ trách, ghé hộ mới.", f"{_le(kd['ngoai_pct'])}% hợp đồng 90 ngày ({kd['ngoai_so']}) do nơi khác bán vào.")
     dt = h["doi_thu"]
