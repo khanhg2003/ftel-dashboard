@@ -3,6 +3,9 @@
 Gom số CÓ THẬT theo POP: Kinh doanh (hợp đồng Internet của Đà Nẵng + Quảng Nam), Chăm sóc khách (rời mạng theo POP kèm lý do, yêu cầu / khiếu nại ghép qua số hợp đồng),
 Kỹ thuật (thời gian từ tạo hợp đồng tới online; phiếu Kỹ thuật nếu đã nạp), Hạ tầng (port theo hộp cáp), Đối thủ (nhật ký thị trường của phường chính).
 Khối nào chưa có số thì ghi vào `thieu`, không đoán. Không đọc tên khách hàng. Việc cần làm rút từ hồ sơ nằm ở `goi_y_pop.py`.
+
+"Bán" ở đây là hợp đồng tạo mới KHÔNG tính hợp đồng huỷ trước khi lắp: file chỉ giữ hợp đồng huỷ từ tháng 7/2026 (đủ từ tháng 9), nếu đếm cả thì 90 ngày gần đây
+luôn "tăng" so với 90 ngày trước. Hợp đồng huỷ trước khi lắp được nêu thành một chỉ số riêng.
 """
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ from app.bo_nho import nho
 from app.db import engine
 from app.phan_tich import ten_xa
 from app.thi_truong import diem_den, ha_tang, nang_luc, nhat_ky, roi_pop
+from app.thi_truong import diem_phuong as dp
 from app.thi_truong import dia_ban as db
 from app.thi_truong import nguon_dvkh as dv
 from app.thi_truong.nhat_ky_mau import NHA_MANG
@@ -25,26 +29,30 @@ CHO_QUA_NGAY = 7             # chưa online sau ngần này ngày là đang ch�
 CHAM_NGAY = 3                # lắp quá ngần này ngày tính là chậm
 NHAT_KY_NGAY = 180
 SR_DU_NGAY = 300             # yêu cầu của khách ngắn hơn ngần này ngày thì ghi là còn thiếu
-DAI_NAP = ("DNG", "QNM")
+GIA_HAN_NGAY = 60            # trả trước hết hạn trong ngần này ngày tới thì nên ghé gia hạn
+GIA_HAN_TU_THANG = 3         # trả trước ngắn hơn ngần này tháng coi như trả theo tháng
+TRANG_THAI = (("Đã chấm dứt hợp đồng", "Đã chấm dứt"), ("Ngưng vì lý do thanh toán", "Ngưng vì chưa thanh toán"), ("Chủ thuê bao đi vắng", "Chủ đi vắng"))
 
 
 @nho("so_lieu", 300)
 def hop_dong(den_iso: str) -> pd.DataFrame:
-    """Hợp đồng Internet quản lý ở Đà Nẵng + Quảng Nam, 13 tháng tới `den`; thêm cột pop, phuong, khu, tao, online, play, cam."""
+    """Hợp đồng Internet quản lý ở Đà Nẵng + Quảng Nam, 13 tháng tới `den`; thêm cột pop, phuong, khu, tao, online, play, cam, vvip, huy_lap."""
     den = date.fromisoformat(den_iso)
     sql = text("""SELECT hop_dong, cn_quan_ly, cn_ban, tap_diem, quan_huyen, phong_code, nguon_ban, goi_dich_vu, ngay_tao_hd, ngay_online, ngay_huy,
-                         so_thang_tra_truoc
+                         so_thang_tra_truoc, tinh_trang, chinh_sach_ban, acc_norm
                   FROM fact_internet WHERE cn_quan_ly IN ('DNG_01', 'DNG_02', 'QNM') AND ngay_tao_hd >= :tu AND ngay_tao_hd <= :den""")
     with engine.connect() as c:
         df = pd.read_sql_query(sql, c, params={"tu": (den - timedelta(days=NGAY_LICH_SU)).isoformat(), "den": den_iso})
         play = {r[0] for r in c.execute(text("SELECT DISTINCT hop_dong FROM fact_fptplay"))}
         cam = {r[0] for r in c.execute(text("SELECT DISTINCT hop_dong FROM fact_camera"))}
+        vvip = {r[0] for r in c.execute(text("SELECT DISTINCT hop_dong FROM fact_fptplay WHERE la_vvip"))}
     df["pop"] = [db.ma_pop(x) for x in df.tap_diem]
     df["phuong"] = [ten_xa(x) for x in df.quan_huyen]
     df["khu"] = ["QNM" if x == "QNM" else "DNG" for x in df.cn_quan_ly]
     for cot, goc in (("tao", "ngay_tao_hd"), ("online", "ngay_online"), ("huy", "ngay_huy")):
         df[cot] = pd.to_datetime(df[goc], errors="coerce")
-    df["play"], df["cam"] = df.hop_dong.isin(play), df.hop_dong.isin(cam)
+    df["play"], df["cam"], df["vvip"] = df.hop_dong.isin(play), df.hop_dong.isin(cam), df.hop_dong.isin(vvip)
+    df["huy_lap"] = df.huy.notna() & df.online.isna()
     return df
 
 
@@ -66,14 +74,26 @@ def khung(df: pd.DataFrame, den: date) -> tuple[pd.DataFrame, pd.DataFrame]:
     return gan, truoc
 
 
+def ban_that(df: pd.DataFrame) -> pd.DataFrame:
+    """Bỏ hợp đồng huỷ trước khi lắp (xem đầu module)."""
+    return df[~df.huy_lap]
+
+
 def kinh_doanh(x: pd.DataFrame, tat: pd.DataFrame, den: date, ten_phong: dict) -> dict:
-    gan, truoc = khung(x, den)
-    chung = khung(tat, den)[0]
+    tao, tao_truoc = khung(x, den)
+    gan, truoc = ban_that(tao), ban_that(tao_truoc)
+    tao_chung = khung(tat, den)[0]
+    chung = ban_that(tao_chung)
     ngoai = gan[~gan.cn_ban.fillna("").str.match("^(DNG|QNM)")]
     trong_cn = gan[gan.phong_code.fillna("").isin(set(ten_phong))]
-    thang = x[x.tao.dt.year == den.year].groupby(x.tao.dt.month).size()
+    nam = ban_that(x[x.tao.dt.year == den.year])
+    thang = nam.groupby(nam.tao.dt.month).size()
+    sale = int(gan.acc_norm.fillna("").replace("", pd.NA).nunique())
     return {"ban_90": len(gan), "ban_truoc": len(truoc), "doi_pct": round((len(gan) - len(truoc)) * 100 / len(truoc)) if len(truoc) >= db.DA_TANG_TOI_THIEU else None,
-            "tong": len(x), "ty_le_online": _pct(int(x.online.notna().sum()), len(x)),
+            "tao_90": len(tao), "online_90": int(tao.online.notna().sum()), "huy_lap": int(tao.huy_lap.sum()),
+            "huy_lap_pct": _pct(int(tao.huy_lap.sum()), len(tao)), "huy_lap_chung": _pct(int(tao_chung.huy_lap.sum()), len(tao_chung)),
+            "sale": sale, "vvip_pct": _pct(int(gan.vvip.sum()), len(gan)), "vvip_chung": _pct(int(chung.vvip.sum()), len(chung)),
+            **gia_dang_mua(gan),
             "phong": [(ten_phong.get(p, p), int(n)) for p, n in trong_cn.phong_code.value_counts().head(5).items()],
             "ngoai_pct": _pct(len(ngoai), len(gan)), "ngoai_so": len(ngoai), "ecom_so": int(ngoai.cn_ban.fillna("").str.endswith("ECOM").sum()),
             "kenh": _phan(gan.nguon_ban, 4), "goi": _phan(gan.goi_dich_vu, 3),
@@ -81,6 +101,74 @@ def kinh_doanh(x: pd.DataFrame, tat: pd.DataFrame, den: date, ten_phong: dict) -
             "play_pct": _pct(int(gan.play.sum()), len(gan)), "play_chung": _pct(int(chung.play.sum()), len(chung)),
             "cam_pct": _pct(int(gan.cam.sum()), len(gan)), "cam_chung": _pct(int(chung.cam.sum()), len(chung)),
             "thang": [(m, int(thang.get(m, 0))) for m in range(1, den.month + 1)]}
+
+
+def gia_dang_mua(gan: pd.DataFrame) -> dict:
+    """Giá khách thật sự mua, đọc từ TÊN chính sách bán ("... 1170k/6T ..., 300k PHM"): cột cước trong file đang lẫn hai cỡ số nên không dùng."""
+    ten = gan.chinh_sach_ban.fillna("").astype(str)
+    goi = ten.str.extract(r"(?i)(\d+)\s*k\s*/\s*(\d+)\s*T\b")
+    theo_thang = ten.str.extract(r"(?i)(\d+)\s*k\s*/\s*T\b")[0]
+    gia = pd.to_numeric(goi[0], errors="coerce") / pd.to_numeric(goi[1], errors="coerce").where(lambda s: s > 0)
+    gia = gia.fillna(pd.to_numeric(theo_thang, errors="coerce")).dropna().round().astype(int)
+    phi = pd.to_numeric(ten.str.extract(r"(?i)(\d+)\s*k\s*PHM")[0], errors="coerce").dropna().astype(int)
+
+    def top(s: pd.Series, n: int, duoi: str) -> list[tuple[str, float]]:
+        return [(f"{k:,}".replace(",", ".") + duoi, _pct(v, len(s))) for k, v in s.value_counts().head(n).items()]
+
+    return {"gia": top(gia * 1000, 5, " đ/tháng"), "phi": top(phi * 1000, 3, " đ")}
+
+
+def sap_het_han(x: pd.DataFrame, den: date) -> dict:
+    """Khách đang dùng có gói trả trước hết hạn trong `GIA_HAN_NGAY` ngày tới (ngày online + số tháng đã trả; chưa biết ai đã gia hạn)."""
+    d = pd.Timestamp(den)
+    y = x[x.online.notna() & (x.tinh_trang == "Bình thường") & (x.so_thang_tra_truoc >= GIA_HAN_TU_THANG)]
+    het = []
+    for m, g in y.groupby("so_thang_tra_truoc"):
+        han = g.online + pd.DateOffset(months=int(m))
+        het.append(g[(han > d) & (han <= d + pd.Timedelta(days=GIA_HAN_NGAY))])
+    h = pd.concat(het) if het else y
+    return {"so": len(h), "thang": [(int(m), int(n)) for m, n in h.so_thang_tra_truoc.value_counts().sort_index().items()],
+            "phuong": [(db.ten_dep(str(k)), int(v)) for k, v in _phuong_theo_so(h).head(4).items()]}
+
+
+def tinh_trang_khach(x: pd.DataFrame, tat: pd.DataFrame) -> dict | None:
+    """Khách ĐÃ LẮP (13 tháng) hiện ra sao, so với toàn chi nhánh."""
+    a, b = x[x.online.notna()], tat[tat.online.notna()]
+    if a.empty:
+        return None
+    dong = []
+    for ma, nhan in TRANG_THAI:
+        so = int((a.tinh_trang == ma).sum())
+        dong.append((nhan, so, _pct(so, len(a)), _pct(int((b.tinh_trang == ma).sum()), len(b))))
+    return {"da_lap": len(a), "dong": dong}
+
+
+@nho("so_lieu", 300)
+def _sr_cd() -> pd.DataFrame:
+    try:
+        return pd.read_sql_query(text("SELECT so_hd, nhom_ct, ly_do_mat_kn, ngay_do FROM dv_sr_chu_dong"), engine)
+    except Exception:                                                  # noqa: BLE001 - máy chưa có bảng dv_*: coi như chưa có nguồn
+        return pd.DataFrame(columns=["so_hd", "nhom_ct", "ly_do_mat_kn", "ngay_do"])
+
+
+def _canh_bao(x: pd.DataFrame) -> dict | None:
+    """Dịch vụ khách hàng đã dò ra gì ở khách của POP (nguy cơ rời mạng, lý do mất kết nối, hạ tầng)."""
+    sr = _sr_cd()
+    if sr.empty:
+        return None
+    ngay = pd.to_datetime(sr.ngay_do, errors="coerce").dropna()
+    y = sr[sr.so_hd.isin(set(x.hop_dong))]
+    nhom = y.nhom_ct.fillna("").astype(str)
+    mat = y.ly_do_mat_kn.fillna("").astype(str).str.strip()
+    return {"nguy_co": int(y[nhom.str.contains(dv.NHOM_NGUY_CO)].so_hd.nunique()), "ha_tang": int(y[nhom.str.contains(dv.NHOM_HA_TANG)].so_hd.nunique()),
+            "mat_kn": [(str(k), int(v)) for k, v in mat[mat != ""].value_counts().head(4).items()],
+            "tu": ngay.min().date() if len(ngay) else None, "den": ngay.max().date() if len(ngay) else None}
+
+
+def _lan_di(phuong: str, now: datetime) -> dict | None:
+    """Lần gần nhất có đội đi thị trường ở phường chính (None: phường không nằm trong bảng điểm phường)."""
+    k = dv.khoa(phuong)
+    return next(({"so_ngay": p["so_ngay"], "phong": p["phong_cuoi"]} for p in (dp.bang_diem(now) or {}).get("phuong", []) if dv.khoa(db.ten_dep(p["phuong"])) == k), None)
 
 
 def trien_khai(x: pd.DataFrame, tat: pd.DataFrame, den: date) -> dict:
@@ -208,8 +296,10 @@ def ho_so(pop: str, now: datetime, xem_dvkh: bool = False) -> dict | None:
          "phuong_khac": [db.ten_dep(str(p)) for p, n in phuong.iloc[1:4].items() if n >= 10],
          "kd": kinh_doanh(x, tat, den, db.ten_phong()), "lap": trien_khai(x, tat, den), "roi": _roi(pop, hop), "port": _port(pop, hop),
          "yeu_cau": _yeu_cau(x), "dvkh_phuong": d, "dvkh_cu": dvkh["tuoi"] if dvkh and dvkh["cu"] else None,
-         "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None}
+         "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None,
+         "het_han": sap_het_han(x, den), "trang_thai": tinh_trang_khach(x, tat), "canh_bao": _canh_bao(x), "dvkh_chung": dvkh["tb"] if dvkh else None,
+         "lan_di": _lan_di(db.ten_dep(chinh), now) if chinh else None}
     h["thieu"] = _thieu(h)
     if not xem_dvkh:
-        h.update(yeu_cau=None, dvkh_phuong=None, an_dvkh=True)
+        h.update(yeu_cau=None, canh_bao=None, dvkh_phuong=None, an_dvkh=True)
     return h

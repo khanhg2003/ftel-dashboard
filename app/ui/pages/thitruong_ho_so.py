@@ -39,13 +39,23 @@ def nut_ve() -> html.Button:
 def _kinh_doanh(h: dict) -> html.Div:
     k = h["kd"]
     doi = "" if k["doi_pct"] is None else f"{'tăng' if k['doi_pct'] >= 0 else 'giảm'} {abs(k['doi_pct'])}%"
+    lan = h.get("lan_di")
+    binh_quan = f"bình quân {k['ban_90'] / k['sale']:.1f} hợp đồng / người".replace(".", ",") if k["sale"] else ""
     return _khoi("Kinh doanh",
-                 _dong("Bán 90 ngày", f"{so_vn(k['ban_90'])} hợp đồng", f"90 ngày trước {so_vn(k['ban_truoc'])}" + (f", {doi}" if doi else "")),
-                 _dong("Đã online (13 tháng)", _pct(k["ty_le_online"]), f"trên {so_vn(k['tong'])} hợp đồng"),
+                 _dong("Bán 90 ngày", f"{so_vn(k['ban_90'])} hợp đồng", f"90 ngày trước {so_vn(k['ban_truoc'])}" + (f", {doi}" if doi else "") + " · không tính huỷ trước lắp"),
+                 _dong("Tạo 90 ngày", f"{so_vn(k['tao_90'])} hợp đồng", f"{so_vn(k['online_90'])} đã online · {so_vn(k['huy_lap'])} huỷ trước lắp"),
+                 _dong("Huỷ trước khi lắp", _pct(k["huy_lap_pct"]), f"toàn chi nhánh {_pct(k['huy_lap_chung'])}"),
+                 _dong("Sale đang bán ở đây", f"{so_vn(k['sale'])} người", binh_quan),
+                 _dong("Đội đi gần nhất", "chưa ghi nhận" if not lan or lan["so_ngay"] is None else f"{lan['so_ngay']} ngày trước",
+                       ", ".join(lan["phong"]) if lan and lan["phong"] else "tính theo phường chính"),
                  _dong("Nơi khác bán vào", _pct(k["ngoai_pct"]), f"{k['ngoai_so']} hợp đồng, trong đó ECOM {k['ecom_so']}"),
                  _dong("Bán kèm FPT Play", _pct(k["play_pct"]), f"toàn chi nhánh {_pct(k['play_chung'])}"),
                  _dong("Bán kèm Camera", _pct(k["cam_pct"]), f"toàn chi nhánh {_pct(k['cam_chung'])}"),
+                 _dong("Bán kèm V.VIP", _pct(k["vvip_pct"]),
+                       f"toàn chi nhánh {_pct(k['vvip_chung'])}" + (" · FPT Play bán kèm ở đây đều là V.VIP" if k["vvip_pct"] and k["vvip_pct"] == k["play_pct"] else "")),
                  _dong("Trả trước từ 6 tháng", _pct(k["tra_truoc_pct"])),
+                 html.H5("Mức giá khách đang mua (90 ngày)"), _thanh([(g, p, _pct(p)) for g, p in k["gia"]]),
+                 html.H5("Phí hòa mạng đã áp"), _thanh([(g, p, _pct(p)) for g, p in k["phi"]]),
                  html.H5("Gói khách hay chọn (90 ngày)"), _thanh([(g, p, _pct(p)) for g, p in k["goi"]]),
                  html.H5("Phòng đang bán ở đây (90 ngày)"), _thanh([(p, n * 100 / max(1, k["ban_90"]), so_vn(n)) for p, n in k["phong"]]),
                  html.H5("Kênh bán (90 ngày)"), _thanh([(n, p, _pct(p)) for n, p in k["kenh"]]))
@@ -64,9 +74,42 @@ def _hinh(h: dict) -> dcc.Graph:
     return dcc.Graph(figure=fig, config={"displayModeBar": False})
 
 
+def _dang_dung(h: dict) -> list:
+    """Khách trả trước sắp hết hạn và tình trạng hiện nay của khách đã lắp."""
+    het, tt = h["het_han"], h["trang_thai"]
+    ra = [_dong(f"Hết trả trước trong {hs.GIA_HAN_NGAY} ngày", f"{so_vn(het['so'])} khách", " · ".join(f"gói {m} tháng: {n}" for m, n in het["thang"]))]
+    if het["phuong"]:
+        ra.append(html.Div("Nhiều nhất ở: " + ", ".join(f"{k} ({v})" for k, v in het["phuong"]), className="desc"))
+    if tt:
+        ra += [html.H5(f"Khách đã lắp trong 13 tháng ({so_vn(tt['da_lap'])})"),
+               *[_dong(nhan, f"{so_vn(n)} ({_pct(p)})", f"toàn chi nhánh {_pct(c)}") for nhan, n, p, c in tt["dong"]]]
+    return ra
+
+
+def _do_dvkh(h: dict) -> list:
+    """Số chỉ Ban Giám đốc xem: Dịch vụ khách hàng đã dò ra gì ở khách của POP và cả phường."""
+    c, d, tb, ra = h["canh_bao"], h["dvkh_phuong"], h["dvkh_chung"] or {}, []
+    if c and (c["nguy_co"] or c["ha_tang"]):
+        ky = f" ({c['tu']:%d/%m} đến {c['den']:%d/%m})" if c["tu"] else ""
+        ra += [html.H5(f"Cảnh báo chủ động{ky}"), _dong("Có nguy cơ rời mạng", f"{so_vn(c['nguy_co'])} khách"), _dong("Vướng hạ tầng", f"{so_vn(c['ha_tang'])} khách")]
+        if c["mat_kn"]:
+            ra.append(html.Div("Lý do mất kết nối: " + ", ".join(f"{n} ({s})" for n, s in c["mat_kn"]), className="desc"))
+    if d:
+        so = lambda v, le=1: "chưa có" if v is None else f"{v:.{le}f}".replace(".", ",")                       # noqa: E731
+        ra.append(html.H5(f"Cả {h['phuong']}" + (f" · số cũ {h['dvkh_cu']} ngày" if h["dvkh_cu"] else "") + (" · đang cần giữ khách" if d.get("can_giu") else "")))
+        for nhan, khoa, duoi in (("Tỷ lệ rời mạng", "roi_pct", "%"), ("Khiếu nại / 1.000 khách", "kn_1000", ""),
+                                 ("Nguy cơ rời / 1.000 khách", "nc_1000", ""), ("Hoá đơn còn nợ", "no_pct", "%")):
+            if d.get(khoa) is not None:
+                le = 2 if khoa == "roi_pct" else 1
+                ra.append(_dong(nhan, so(d[khoa], le) + duoi, "" if tb.get(khoa) is None else f"mức chung {so(tb[khoa], le)}{duoi}"))
+        if d.get("ton") is not None:
+            ra.append(_dong("Yêu cầu còn tồn", so_vn(d["ton"])))
+    return ra
+
+
 def _cham_soc(h: dict) -> html.Div:
-    r, y, d = h["roi"], h["yeu_cau"], h["dvkh_phuong"]
-    ra: list = []
+    r, y = h["roi"], h["yeu_cau"]
+    ra: list = _dang_dung(h)
     if r:
         so = "" if r["tren_100"] is None else f"{_pct(r['tren_100'])} so port đang dùng" + (f", mức giữa các POP {_pct(r['tren_100_giua'])}" if r["tren_100_giua"] is not None else "")
         ra += [_dong(f"Rời mạng năm {r['nam']}", f"{so_vn(r['tong'])} lượt", so), html.H5("Vì sao khách rời"),
@@ -82,9 +125,8 @@ def _cham_soc(h: dict) -> html.Div:
             ra += [html.H5("Nguyên nhân khiếu nại"), _thanh([(n, s * 100 / y["khieu_nai"], so_vn(s)) for n, s in y["nguyen_nhan"]])]
     else:
         ra.append(_trong("Chưa ghép được yêu cầu / khiếu nại nào về POP này."))
-    if d and d.get("kn_1000") is not None:
-        ra.append(_dong(f"Cả {h['phuong']}", f"{d['kn_1000']:.1f}".replace(".", ",") + " khiếu nại / 1.000 khách",
-                        ("đang cần giữ khách" if d.get("can_giu") else "") + (f" · số cũ {h['dvkh_cu']} ngày" if h["dvkh_cu"] else "")))
+    if not h.get("an_dvkh"):
+        ra += _do_dvkh(h)
     return _khoi("Chăm sóc khách", *ra)
 
 

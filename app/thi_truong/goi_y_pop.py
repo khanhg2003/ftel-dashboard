@@ -95,7 +95,7 @@ def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON) -> list[dict]:
         return []
     df = hs.hop_dong(den.isoformat())
     x = df[df["pop"] != ""]
-    gan, truoc = hs.khung(x, den)
+    gan, truoc = (hs.ban_that(d) for d in hs.khung(x, den))
     ban, ban_truoc = gan.groupby("pop").size(), truoc.groupby("pop").size()
     cua_phong = gan[gan.phong_code == phong].groupby("pop").size() if phong else None
     rows = _bang_pop(now.date().isoformat())
@@ -127,9 +127,13 @@ def viec_can_lam(h: dict) -> list[dict]:
     """[{"viec": việc làm, "co_so": con số khiến phải làm}] theo thứ tự: chuẩn bị trước khi đi, đi đâu, nói gì, mang gì."""
     ra: list[dict] = []
     them = lambda viec, co_so: ra.append({"viec": viec, "co_so": co_so})                                # noqa: E731
-    lap, kd, port, roi = h["lap"], h["kd"], h["port"], h["roi"]
+    lap, kd, port, roi, het = h["lap"], h["kd"], h["port"], h["roi"], h["het_han"]
     if lap["cho"]:
         them("Gọi lại các khách đã ký còn chờ lắp, giục Kỹ thuật xử lý trước khi đi bán thêm.", f"{lap['cho']} hợp đồng tạo trong 90 ngày chờ quá {hs.CHO_QUA_NGAY} ngày chưa online.")
+    if het["so"]:
+        noi = ", ".join(f"{k} ({v})" for k, v in het["phuong"][:3])
+        them(f"Ghé khách trả trước sắp hết hạn để gia hạn, nhiều nhất ở {noi}." if noi else "Gọi khách trả trước sắp hết hạn để gia hạn.",
+             f"{_so(het['so'])} khách hết hạn trong {hs.GIA_HAN_NGAY} ngày tới (chưa trừ người đã gia hạn).")
     if port and port["cum"]:
         them("Ưu tiên gõ cửa quanh các hộp còn nhiều port: " + ", ".join(f"{c['hop']} (còn {_so(c['trong'])})" for c in port["cum"][:3]) + ".",
              f"POP còn {_so(port['trong'])} / {_so(port['tong'])} port, {port['het']} hộp đã hết chỗ.")
@@ -137,6 +141,8 @@ def viec_can_lam(h: dict) -> list[dict]:
         them("Hỏi Hạ tầng còn chỗ lắp không trước khi hứa ngày lắp.", "Chưa có số port của POP này.")
     if lap["cham_pct"] is not None and lap["cham_chung"] is not None and lap["cham_pct"] >= max(10, lap["cham_chung"] + LECH_BAN_KEM):
         them("Hẹn ngày lắp rộng ra, đừng hứa lắp trong ngày.", f"{_le(lap['cham_pct'])}% hợp đồng ở đây lắp quá {hs.CHAM_NGAY} ngày (chung {_le(lap['cham_chung'])}%).")
+    if kd["huy_lap_pct"] is not None and kd["huy_lap_chung"] is not None and kd["huy_lap_pct"] >= kd["huy_lap_chung"] + LECH_BAN_KEM:
+        them("Chốt chắc ngày lắp, địa chỉ và số tiền phải đóng trước khi lên hợp đồng.", f"{_le(kd['huy_lap_pct'])}% hợp đồng huỷ trước khi lắp (chung {_le(kd['huy_lap_chung'])}%).")
     if roi:
         da = 0
         for nhan, so, pct in roi["ly_do"]:
@@ -147,8 +153,8 @@ def viec_can_lam(h: dict) -> list[dict]:
     kem = [(t, v, c) for t, v, c in (("FPT Play", kd["play_pct"], kd["play_chung"]), ("Camera", kd["cam_pct"], kd["cam_chung"])) if v is not None and c is not None and v <= c - LECH_BAN_KEM]
     if kem:
         them(f"Mang combo kèm {' và '.join(t for t, _, _ in kem)} để chào.", " · ".join(f"{t} bán kèm {_le(v)}% (toàn chi nhánh {_le(c)}%)" for t, v, c in kem) + ".")
-    if kd["goi"]:
-        them("Mang bảng giá các gói khách ở đây hay chọn (mở mục Tra cứu giá theo phường).", "Gói bán nhiều 90 ngày: " + ", ".join(f"{g} {_le(round(p))}%" for g, p in kd["goi"]) + ".")
+    if kd["gia"]:
+        them("Chuẩn bị chào đúng mức giá khách ở đây đang mua (giá niêm yết xem ở mục Tra cứu giá).", "Mua nhiều nhất: " + ", ".join(f"{g} ({_le(round(p))}%)" for g, p in kd["gia"][:3]) + ".")
     if kd["ngoai_pct"] is not None and kd["ngoai_pct"] >= NGOAI_CAO:
         them("Phủ lại khu này: phát tờ rơi có số điện thoại sale phụ trách, ghé hộ mới.", f"{_le(kd['ngoai_pct'])}% hợp đồng 90 ngày ({kd['ngoai_so']}) do nơi khác bán vào.")
     dt = h["doi_thu"]

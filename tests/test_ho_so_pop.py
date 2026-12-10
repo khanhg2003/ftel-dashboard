@@ -14,10 +14,11 @@ DEN = date(2026, 9, 30)
 
 def _df(dong: list[dict]) -> pd.DataFrame:
     mac_dinh = {"cn_ban": "DNG_01", "phong_code": "IBB1", "nguon_ban": "IBB", "goi_dich_vu": "Giga", "ngay_online": None, "ngay_huy": None, "so_thang_tra_truoc": 0,
-                "play": False, "cam": False, "pop": "DNGP001"}
+                "play": False, "cam": False, "vvip": False, "phuong": "", "pop": "DNGP001", "tinh_trang": "Bình thường", "chinh_sach_ban": "", "acc_norm": "s1", "tap_diem": ""}
     df = pd.DataFrame([{**mac_dinh, "hop_dong": f"H{i}", **d} for i, d in enumerate(dong)])
     for cot, goc in (("tao", "ngay_tao_hd"), ("online", "ngay_online"), ("huy", "ngay_huy")):
         df[cot] = pd.to_datetime(df[goc], errors="coerce")
+    df["huy_lap"] = df.huy.notna() & df.online.isna()
     return df
 
 
@@ -32,6 +33,27 @@ def test_kinh_doanh_tach_noi_khac_ban_vao_va_so_ban_kem_voi_toan_chi_nhanh():
     assert (k["play_pct"], k["play_chung"]) == (0.0, 50.0)
 
 
+def test_hop_dong_huy_truoc_lap_khong_tinh_la_ban_va_gia_doc_tu_ten_chinh_sach():
+    x = [{"ngay_tao_hd": "2026-09-01", "chinh_sach_ban": "Tra truoc 6T 660k/6T, 300k PHM"}] * 3 + [{"ngay_tao_hd": "2026-09-01", "chinh_sach_ban": "Goi 1T 195K/T"}]
+    x += [{"ngay_tao_hd": "2026-09-02", "ngay_huy": "2026-09-03"}] * 4 + [{"ngay_tao_hd": "2026-05-01"}] * 10
+    df = _df(x)
+    k = hs.kinh_doanh(df, df, DEN, {})
+    assert (k["ban_90"], k["ban_truoc"], k["doi_pct"]) == (4, 10, -60), "đếm cả hợp đồng huỷ trước lắp thì thành -20%, che mất mức giảm thật"
+    assert (k["tao_90"], k["huy_lap"], k["huy_lap_pct"]) == (8, 4, 50.0)
+    assert k["gia"] == [("110.000 đ/tháng", 75.0), ("195.000 đ/tháng", 25.0)] and k["phi"] == [("300.000 đ", 100.0)]
+
+
+def test_khach_sap_het_tra_truoc_va_tinh_trang_khach_da_lap():
+    dong = [{"ngay_tao_hd": "2026-04-10", "ngay_online": "2026-04-15", "so_thang_tra_truoc": 6, "phuong": "Hải Châu"}] * 2      # hết 15/10
+    dong += [{"ngay_tao_hd": "2026-04-10", "ngay_online": "2026-04-15", "so_thang_tra_truoc": 13}]                                      # còn lâu
+    dong += [{"ngay_tao_hd": "2026-04-10", "ngay_online": "2026-04-15", "so_thang_tra_truoc": 6, "tinh_trang": "Đã chấm dứt hợp đồng"}]   # đã nghỉ thì không ghé
+    df = _df(dong)
+    h = hs.sap_het_han(df, DEN)
+    assert (h["so"], h["thang"]) == (2, [(6, 2)]) and h["phuong"][0][1] == 2
+    t = hs.tinh_trang_khach(df, df)
+    assert t["da_lap"] == 4 and t["dong"][0][:3] == ("Đã chấm dứt", 1, 25.0)
+
+
 def test_trien_khai_dem_hop_dong_cho_lap_va_ty_le_lap_cham():
     dong = [{"ngay_tao_hd": "2026-09-01", "ngay_online": "2026-09-02"}] * 3 + [{"ngay_tao_hd": "2026-09-01", "ngay_online": "2026-09-09"}]
     dong += [{"ngay_tao_hd": "2026-09-10"}] * 2 + [{"ngay_tao_hd": "2026-09-29"}] + [{"ngay_tao_hd": "2026-09-10", "ngay_huy": "2026-09-12"}]
@@ -41,8 +63,10 @@ def test_trien_khai_dem_hop_dong_cho_lap_va_ty_le_lap_cham():
 
 
 def _h(**them) -> dict:
-    kd = {"play_pct": 20.0, "play_chung": 42.0, "cam_pct": 31.0, "cam_chung": 32.0, "goi": [("Giga", 42.0)], "ngoai_pct": 18.0, "ngoai_so": 21}
+    kd = {"play_pct": 20.0, "play_chung": 42.0, "cam_pct": 31.0, "cam_chung": 32.0, "gia": [("110.000 đ/tháng", 42.0)], "ngoai_pct": 18.0, "ngoai_so": 21,
+          "huy_lap_pct": 31.0, "huy_lap_chung": 24.0}
     return {"pop": "DNGP001", "kd": kd, "lap": {"cho": 3, "cham_pct": 25.0, "cham_chung": 9.0}, "port": {"trong": 100, "tong": 500, "het": 4, "cum": [{"hop": "A/HO", "trong": 30}]},
+            "het_han": {"so": 32, "phuong": [("Phường Hải Châu", 4)]},
             "roi": {"ly_do": [("Nhu cầu sử dụng - Người thuê nhà không sử dụng", 50, 25.0), ("Lạ", 20, 10.0), ("Cước cao", 10, 5.0)]}, "doi_thu": None, **them}
 
 
@@ -51,6 +75,7 @@ def test_viec_can_lam_di_tu_so_va_moi_viec_deu_co_co_so():
     assert all(v["viec"] and v["co_so"] for v in ra)
     chu = " ".join(v["viec"] + v["co_so"] for v in ra)
     assert "3 hợp đồng" in chu and "A/HO (còn 30)" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
+    assert "32 khách" in chu and "Phường Hải Châu (4)" in chu and "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
     assert "Camera" not in chu, "thấp hơn mức chung chưa tới ngưỡng thì không nêu"
     assert "đấu nối" not in chu and ra[-1]["viec"].startswith("Hỏi mỗi hộ")
     thieu = " ".join(v["viec"] for v in gy.viec_can_lam(_h(port=None, roi=None)))
@@ -74,7 +99,7 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
         assert 3 <= len(ds) <= gy.SO_LUA_CHON and len({o["pop"] for o in ds}) == len(ds), "luôn có nhiều lựa chọn, không trùng"
         assert all(o["vi_sao"] and o["phong_90"] is not None for o in ds)
         h = hs.ho_so(ds[0]["pop"], NAY)
-        assert h["kd"]["tong"] > 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
+        assert h["kd"]["tao_90"] > 0 and h["het_han"]["so"] >= 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
         login_user(_tk("phong", [_phong()]))
         the, rong = man.cb_ve("cp", _phong(), None)
         assert ds[0]["pop"] in repr(the) and rong == []
@@ -82,7 +107,7 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
         assert rong == [] and "Đi thị trường ở đây thì làm gì" in repr(ve) and "Còn thiếu số" in repr(ve)
         assert "chỉ Ban Giám đốc xem" in repr(ve) and "khiếu nại / 1.000" not in repr(ve), "trưởng phòng không xem số Dịch vụ khách hàng"
         an = hs.ho_so(ds[0]["pop"], NAY)
-        assert an["yeu_cau"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
+        assert an["yeu_cau"] is None and an["canh_bao"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
     with app.server.test_request_context():
         login_user(_tk("admin"))
         assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"])[1])
