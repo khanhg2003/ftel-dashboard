@@ -27,7 +27,7 @@ def _doi(h: dict) -> html.Div | None:
 def hop_ket_luan(h: dict, kl: dict) -> html.Div:
     ds = lambda ten, muc, trong: html.Div([html.H5(ten), html.Ul([html.Li(x) for x in muc]) if muc else html.Div(trong, className="hs-trong")])      # noqa: E731
     return html.Div([
-        html.Div("Soát theo luật cố định (không phải AI)", className="kl-nguon"),
+        html.Div("Chấm nhanh theo số (AI chưa chọn POP này)", className="kl-nguon"),
         html.Div([nhan(kl), html.Span(["Đi để ", html.B(kl["muc_dich"])] if kl["muc"] != "chua" else "", className="kl-de"),
                   html.Span(kl["chac"], className="kl-chac")], className="kl-dau"),
         html.Div(kl["thay_vao"], className="kl-thay") if kl["thay_vao"] else None,
@@ -77,9 +77,17 @@ def hop_ai_chon(bai: dict, khu_ten: str, ten: str) -> list:
     ]
 
 
-def hop_ai_noi(i: int, m: dict) -> html.Div:
-    """Trên hồ sơ của một POP AI đã chọn: nhắc lại AI nói gì."""
-    return html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span([html.B(m["tieu_de"].rstrip(".") + ". " if m["tieu_de"] else ""), " ".join([*m["diem"], m["viec"]])])], className="hs-khoi ai-noi")
+def hop_ai_noi(h: dict, kl: dict, i: int, m: dict) -> html.Div:
+    """Trên hồ sơ của một POP AI đã chọn: một câu trả lời duy nhất là của AI; máy chỉ nhắc điều cần lưu ý (và chặn khi không lắp được)."""
+    luu_y = [*kl["can"], *([m["luu_y"]] if m["luu_y"] else [])]
+    return html.Div([
+        html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.B(m["tieu_de"])], className="ai-noi-dau"),
+        html.Div(kl["chan"], className="ai-chan") if kl["chan"] else None,
+        html.Ul([html.Li(x) for x in m["diem"]], className="cp-diem") if m["diem"] else None,
+        html.P([html.B("Cách đi: "), m["viec"]], className="cp-vi") if m["viec"] else None,
+        _doi(h),
+        html.Div([html.H5("Lưu ý trước khi đi"), html.Ul([html.Li(x) for x in luu_y], className="cp-diem")], className="ai-luu-y") if luu_y else None,
+    ], className="hs-khoi ai-noi")
 
 
 # ------------------------------------------------------------------ khung AI Agent

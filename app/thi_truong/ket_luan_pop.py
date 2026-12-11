@@ -1,6 +1,7 @@
 """Nên đi POP này không (CEO 10/12/2026: tra một POP phải biết nên đi hay không, vì sao, đi để làm gì).
 
-Luật cố định, ai cũng kiểm lại được bằng chính số trong hồ sơ (`ho_so_pop.ho_so`). AI (`ai_pop.py`) phân tích thêm, KHÔNG đổi kết luận này.
+Luật cố định, ai cũng kiểm lại được bằng chính số trong hồ sơ (`ho_so_pop.ho_so`). Nhãn NÊN ĐI / CÂN NHẮC chỉ hiện cho POP AI CHƯA chọn (CEO 11/12/2026: AI chọn
+thứ 1 mà trang ghi "Cân nhắc" là mâu thuẫn); POP AI đã chọn thì chỉ giữ phần điều cần lưu ý, và câu chặn nếu hết chỗ lắp / Kỹ thuật quá tải.
 Cộng điểm cho lý do nên đi, trừ điểm cho điều cản; hết port hoặc Kỹ thuật quá tải thì chưa nên đi dù điểm cao. Chỉ xét việc KIẾM KHÁCH MỚI (CEO 11/12/2026):
 gia hạn trả trước, rời mạng, cảnh báo khách cũ không phải lý do đi thị trường.
 """
@@ -112,5 +113,5 @@ def ket_luan(h: dict, moc: list[int]) -> dict:
     thieu = [t for t, v in (("port", h["port"]), ("rời mạng", h["roi"])) if not v]
     thay = chan or ("" if muc != CHUA else "Để sau: ưu tiên POP khác có nhiều lý do hơn.")
     return {"muc": muc, "ten": TEN[muc], "diem": diem, "ung_ho": [c for _, c in sorted(pro, key=lambda x: -x[0])], "can": [c for _, c in sorted(con, key=lambda x: -x[0])],
-            "muc_dich": "bán mới" if ban_tot and not chan else "khảo sát", "thay_vao": thay,
+            "muc_dich": "bán mới" if ban_tot and not chan else "khảo sát", "thay_vao": thay, "chan": chan,
             "chac": "Đủ số port và rời mạng" if not thieu else f"Chắc ít hơn vì chưa có số {', '.join(thieu)}"}

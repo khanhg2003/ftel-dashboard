@@ -111,12 +111,13 @@ def _ve_ai(bai: dict, phong: str, khu: str) -> tuple[list, dict | None]:
     return va.hop_ai_chon(bai, KHU[khu], ten), bd
 
 
-def _ai_noi(da: dict | None, pop: str) -> list:
+def _ai_da_chon(da: dict | None, pop: str) -> tuple[int, dict] | None:
+    """(thứ tự, bài) nếu AI đã chọn POP này trong phiên."""
     for bai in (da or {}).values():
         for i, m in enumerate(bai["chon"], 1):
             if m["pop"] == pop:
-                return [va.hop_ai_noi(i, m)]
-    return []
+                return i, m
+    return None
 
 
 # ------------------------------------------------------------------ callback
@@ -151,8 +152,10 @@ def cb_ve(tab, phong, pop, khu, da=None):
         if not x:
             return [], [ve.nut_ve(), html.Div(f"Không có hợp đồng nào của {pop} trong 13 tháng đã nạp.", className="desc")], [], None, "", an, None, None, an, an
         h, kl = x
-        bd = _ban_do([(pop, kl, None)], h["den"], True)
-        dau = [*ve.ve_dau(h), *_ai_noi(da, pop), va.hop_ket_luan(h, kl)]
+        chon = _ai_da_chon(da, pop)
+        pin = (pop, {"muc": "ai", "ten": f"AI chọn thứ {chon[0]}"}, chon[0]) if chon else (pop, kl, None)
+        bd = _ban_do([pin], h["den"], True)
+        dau = [*ve.ve_dau(h), va.hop_ai_noi(h, kl, *chon) if chon else va.hop_ket_luan(h, kl)]
         return [], dau, ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien if bd else an, None, va.kich_ban_pop(h), an, hien
     bai = (da or {}).get(f"{phong or ''}|{khu}")
     ds, bd = _ve_ai(bai, phong or "", khu) if bai else ([], None)

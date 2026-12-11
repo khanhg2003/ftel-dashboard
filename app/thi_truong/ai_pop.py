@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 4                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 5                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -58,7 +58,7 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
                 "bán 30 ngày gần nhất": kd.get("ban_30"), "30 ngày trước đó": kd.get("ban_30_truoc"), "bán theo tháng": dict(kd.get("theo_thang") or [])})
     return _gon({
         "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"], "phòng đi": _phong_di(h.get("doi")),
-        "soát theo luật": {"kết luận": kl["ten"], "lý do nên đi": kl["ung_ho"], "điều cản": kl["can"]},
+        "điểm thuận theo số": kl["ung_ho"], "điều cần lưu ý": kl["can"],
         "bán 90 ngày của cả POP": ban,
         "các phường trong POP": [{"phường": p["phuong"], "bán 90 ngày": p["ban_90"], "bán 30 ngày": p["ban_30"], "30 ngày trước đó": p["ban_30_truoc"],
                                  "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"]}

@@ -42,6 +42,7 @@ HE_THONG = ai.LOI_CHUNG + (
     "Có phòng đi thì tính tới nơi phòng đó đang bán. Không bịa đặc điểm dân cư mà du_lieu không có. "
     "Người đọc phải hiểu ngay vì sao chỗ đó đáng đi: nói kết luận trước rồi mới đưa số, mỗi số kèm ý nghĩa của nó với việc kiếm khách mới. "
     "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng mức chung cả khu. "
+    "Viết thành câu nói tự nhiên, viết hoa chữ đầu câu, phần trăm kèm dấu %; không chép tên mục kiểu \"bán mới 90 ngày: 244\" mà viết \"90 ngày qua bán 244 hợp đồng\". "
     f"Khuôn: {{\"tom_tat\": 2 câu nói đợt này tìm khách mới ở đâu và vì sao, \"chon\": đúng {SO_CHON} mục {{\"pop\": mã POP, "
     "\"tieu_de\": một câu ngắn tối đa 12 chữ, không có số, trả lời vì sao chỗ này kiếm được khách mới, "
     "\"diem\": mảng 2-3 câu ngắn, mỗi câu một căn cứ gồm số và ý nghĩa, "
@@ -180,9 +181,13 @@ def bang_pop(khu: str, phong: str, gio_iso: str, xem_dvkh: bool) -> tuple[dict, 
 
 
 # ------------------------------------------------------------------ soát bài AI
+def _hoa(c: str) -> str:
+    return c[:1].upper() + c[1:]
+
+
 def _loc(chu, bang: list, dai: int, ke_hoach: bool = False) -> tuple[str, int]:
     """(các câu đúng số, số câu đã bỏ)."""
-    cau = [c for c in re.split(r"(?<=[.!?])\s+", ai.cat(chu, dai)) if c]
+    cau = [_hoa(c) for c in re.split(r"(?<=[.!?])\s+", ai.cat(chu, dai)) if c]
     giu = [c for c in cau if ai.dung(c, bang, ke_hoach)]
     return " ".join(giu), len(cau) - len(giu)
 
@@ -200,7 +205,7 @@ def _muc(ds, ten: str) -> list[dict]:
 def _mot(pop: str, m: dict, dong: dict, bang: list) -> tuple[dict, int]:
     """(bài của một POP sau khi soát, số câu đã bỏ)."""
     tieu, a = _loc(m.get("tieu_de"), bang, 120)
-    cau = [ai.cat(x, 200) for x in ai.mang(m.get("diem")) if isinstance(x, str)]
+    cau = [_hoa(ai.cat(x, 200)) for x in ai.mang(m.get("diem")) if isinstance(x, str)]
     diem = [c for c in cau if ai.dung(c, bang)][:3]
     viec, b = _loc(m.get("viec"), bang, 240, ke_hoach=True)
     luu_y, c = _loc(m.get("luu_y"), bang, 240)

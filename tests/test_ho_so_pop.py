@@ -123,7 +123,7 @@ def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
         login_user(_tk("phong", [_phong()]))
         rong, dau, ve, bd, ghi, _, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), pop, khu)
         assert rong == [] and kb is None and kb_pop["ma"] == "pop" and pop in kb_pop["lenh"] and "Phòng đi" in repr(dau)
-        assert "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve) and "Soát theo luật cố định (không phải AI)" in repr(dau)
+        assert "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve) and "Chấm nhanh theo số (AI chưa chọn POP này)" in repr(dau)
         assert "Vì sao nên đi" in repr(dau) and "Điều cản" in repr(dau) and "Đăng ký đi POP này" in repr(dau)
         assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [pop] and ghi
         assert "chỉ Ban Giám đốc xem" in repr(ve) and "khiếu nại / 1.000" not in repr(ve), "trưởng phòng không xem số Dịch vụ khách hàng"
@@ -145,3 +145,13 @@ def test_khach_moi_tach_theo_phuong_da_30_ngay_va_cach_tra_tien():
     assert k["cac_phuong"][0]["thang_pct"] == 75 and dict(k["tra_tien"])["Trả trước 6 tháng"] == 13
     assert dict(k["combo"]) == {"Internet + truyền hình": 39, "Internet + camera": 39, "Chỉ Internet": 23} and k["dkol_pct"] == 39
     assert k["theo_thang"] == [("T8", 16), ("T9", 15)], "tháng chưa có số nào thì không ghi 0"
+
+
+def test_pop_ai_da_chon_thi_trang_khong_con_nhan_can_nhac_cua_luat():
+    from app.ui.pages import thitruong_ai_pop as va
+
+    kl = {"ten": "CÂN NHẮC", "can": ["Còn 16 hợp đồng chờ lắp quá 7 ngày."], "chan": "", "muc": "can_nhac"}
+    m = {"pop": "DNGP001", "tieu_de": "Đang bán tốt", "diem": ["90 ngày qua bán 244 hợp đồng."], "viec": "Gõ cửa nhà mới.", "luu_y": ""}
+    chu = repr(va.hop_ai_noi({}, kl, 1, m))
+    assert "AI chọn thứ 1" in chu and "Lưu ý trước khi đi" in chu and "16 hợp đồng" in chu and "CÂN NHẮC" not in chu
+    assert "Chưa nên đi bán mới" in repr(va.hop_ai_noi({}, {**kl, "chan": "Chưa nên đi bán mới: hết chỗ lắp."}, 1, m)), "không lắp được thì vẫn phải nói"
