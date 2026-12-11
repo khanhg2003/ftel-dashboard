@@ -22,6 +22,13 @@ def _pop_cua(phong: str) -> str:
     return str(df[(df.phong_code == phong) & (df["pop"] != "")]["pop"].value_counts().index[0])
 
 
+def _ten_bien(x) -> list[str]:
+    """Các tên mục còn dấu gạch dưới trong gói gửi AI."""
+    if isinstance(x, dict):
+        return [k for k in x if "_" in str(k)] + [k for v in x.values() for k in _ten_bien(v)]
+    return [k for v in x for k in _ten_bien(v)] if isinstance(x, list) else []
+
+
 def _h(**them) -> dict:
     h = {"pop": "DNGP001", "den": date(2026, 9, 30), "kd": {"ban_90": 400, "doi_pct": 20, "ngoai_pct": 5.0, "huy_lap_pct": 20.0, "huy_lap_chung": 22.0},
          "port": {"trong": 900, "tong": 2000}, "lap": {"cho": 0}, "het_han": {"so": 40}, "roi": {"tren_100": 4.0, "tren_100_giua": 2.0}, "ky_thuat": None,
@@ -29,16 +36,17 @@ def _h(**them) -> dict:
     return {**h, **them}
 
 
-def test_nen_di_khi_nhu_cau_cao_con_port_va_co_khach_can_giu():
+def test_nen_di_khi_nhu_cau_cao_va_con_port():
     k = klp.ket_luan(_h(), MOC)
-    assert (k["muc"], k["ten"], k["muc_dich"], k["thay_vao"]) == ("nen", "NÊN ĐI", "bán mới và giữ khách, gia hạn", "")
+    assert (k["muc"], k["ten"], k["muc_dich"], k["thay_vao"]) == ("nen", "NÊN ĐI", "bán mới", "")
     chu = " ".join(k["ung_ho"])
-    assert "đứng 2/8 POP" in chu and "+20%" in chu and "900 port trống (45%)" in chu and "40 khách" in chu and "4 lượt rời trên 100 port" in chu
+    assert "đứng 2/8 POP" in chu and "+20%" in chu and "900 port trống (45%)" in chu
+    assert "trả trước" not in chu and "rời" not in chu, "chăm khách cũ không phải lý do đi thị trường"
 
 
 def test_het_port_hoac_ky_thuat_qua_tai_thi_chua_nen_day_ban_du_nhu_cau_cao():
     k = klp.ket_luan(_h(port={"trong": 10, "tong": 2000}), MOC)
-    assert k["muc"] == "chua" and "Chưa đẩy bán" in k["thay_vao"] and "bán mới" not in k["muc_dich"] and "10 / 2.000 port" in k["can"][0]
+    assert k["muc"] == "chua" and "Chưa nên đi bán mới" in k["thay_vao"] and "bán mới" not in k["muc_dich"] and "10 / 2.000 port" in k["can"][0]
     assert klp.ket_luan(_h(nang_luc="qua_tai"), MOC)["muc"] == "chua"
     h = klp.ket_luan(_h(port=None, nang_luc="het_port"), MOC)
     assert h["muc"] == "chua" and "Hết port" in h["can"][0]
@@ -53,10 +61,8 @@ def test_pop_nhu_cau_thap_dang_giam_va_moi_di_thi_chua_nen_di():
     assert "port, rời mạng" in k["chac"]
 
 
-def test_canh_bao_dich_vu_khach_hang_khong_lam_doi_ket_luan():
-    co, khong = klp.ket_luan(_h(canh_bao={"nguy_co": 50}), MOC), klp.ket_luan(_h(), MOC)
-    assert (co["muc"], co["diem"], co["muc_dich"]) == (khong["muc"], khong["diem"], khong["muc_dich"]), "trưởng phòng không thấy cảnh báo vẫn ra cùng kết luận"
-    assert any("50 khách" in c for c in co["ung_ho"])
+def test_khach_cu_khong_lam_doi_ket_luan():
+    assert klp.ket_luan(_h(canh_bao={"nguy_co": 50}, het_han={"so": 500}, roi={"tren_100": 90.0, "tren_100_giua": 2.0}), MOC) == klp.ket_luan(_h(), MOC)
 
 
 def test_bai_ai_chi_giu_cau_co_so_dung():
@@ -87,7 +93,7 @@ def test_doi_di_la_ca_phong_chia_nhom_theo_khu_va_chi_nhan_viec_cua_phong():
         h = hs.ho_so(pop, NAY)
         cua, goi_y = dd.doi_di(h, _phong()), dd.doi_di(h, "")
     assert cua["phong"] == _phong() and not cua["goi_y"] and cua["so_nguoi"] > 0 and cua["so_nhom"] == -(-cua["so_nguoi"] // dd.NGUOI_MOT_NHOM)
-    assert cua["cho_lap_cua_phong"] <= h["lap"]["cho"] and cua["sap_het_cua_phong"] <= h["het_han"]["so"] and goi_y["goi_y"]
+    assert goi_y["goi_y"]
 
 
 def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
@@ -115,6 +121,10 @@ def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
     assert a["kq"]["tom_tat"] == "Khu này nên ghé." and b["kq"] == a["kq"] and b["cu"] and len(gui) == 1, "lần sau lấy bài đã nhớ, không tốn tiền"
     chu = json.dumps(gui[0], ensure_ascii=False)
     assert "ten_kh" not in chu and "acc_norm" not in chu and "hop_dong\"" not in chu
+    du_lieu = json.loads(gui[0][1]["content"])["du_lieu"]
+    assert not _ten_bien(du_lieu), "AI chỉ nhận tên tiếng Việt"
+    for cu in ("sap_het", "chờ lắp quá", "gia hạn", "gọi lại"):
+        assert cu not in json.dumps(du_lieu, ensure_ascii=False), cu
 
 
 def test_vi_tri_lay_tu_hop_cap_khong_co_thi_uoc_theo_phuong_va_noi_ro():

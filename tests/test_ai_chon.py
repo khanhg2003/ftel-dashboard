@@ -10,6 +10,12 @@ from app.db import session_scope
 from app.models import AiNhanXet
 from app.thi_truong import ai_chon as ac, ho_so_pop as hs
 
+def _ten_bien(x) -> list[str]:
+    if isinstance(x, dict):
+        return [k for k in x if "_" in str(k)] + [k for v in x.values() for k in _ten_bien(v)]
+    return [k for v in x for k in _ten_bien(v)] if isinstance(x, list) else []
+
+
 GIO = NAY.replace(minute=0, second=0, microsecond=0).isoformat()
 
 
@@ -29,8 +35,10 @@ def test_ai_nhan_tat_ca_pop_cua_khu_va_khong_nhan_ten_hay_ket_luan_theo_luat():
     moi = set(df[df["pop"].str.startswith("DNG")]["pop"])
     assert {r["pop"] for r in du_lieu["pop"]} == moi and dem["pop"] == len(moi) > ac.SO_CHON, "không lọc trước POP nào"
     chu = json.dumps(du_lieu, ensure_ascii=False)
-    for cam in ("ten_kh", "acc_norm", "hop_dong\"", "NÊN ĐI", "CÂN NHẮC", "khieu_nai", "khach_co_nguy_co_roi"):
+    for cam in ("ten_kh", "acc_norm", "hop_dong\"", "NÊN ĐI", "CÂN NHẮC", "khieu_nai", "sap_het", "cho_lap", "huy_truoc", "chua_thanh_toan", "nguy_co"):
         assert cam not in chu, cam
+    gui = ac.cho_ai(du_lieu)
+    assert not _ten_bien(gui) and gui["pop"][0]["bán mới 90 ngày"] == du_lieu["pop"][0]["ban_90_ngay"], "AI chỉ nhận tên tiếng Việt, số giữ nguyên"
     assert dem["nhat_ky"] == 0 and not dem["dvkh"]
 
 
@@ -43,17 +51,17 @@ def test_co_phong_thi_gui_them_noi_phong_dang_ban():
     assert du_lieu["phong_di"]["so_nguoi_dang_ban"] > 0 and all("phong_di_ban_o_day_180_ngay" in r for r in du_lieu["pop"])
 
 
-def test_soat_giu_lua_chon_cua_ai_chi_bo_cau_sai_so_va_pop_khong_co():
+def test_soat_giu_lua_chon_cua_ai_chi_bo_cau_sai_so_ten_bien_va_pop_khong_co():
     j = {"tom_tat": "Đánh DNGP003 trước.", "chon": [
-        {"pop": "dngp003", "muc_dich": "phủ lại", "vi_sao": "Chỉ có 7 hợp đồng. Có 999 hộ mới.", "viec": "Ghé 3 người một nhóm, phát 200 tờ rơi.", "luu_y": ""},
-        {"pop": "DNGP999", "vi_sao": "x"}, {"pop": "DNGP003", "vi_sao": "lặp"},
-        {"pop": "DNGP001", "vi_sao": "Còn 40 port trống.", "viec": "Gõ cửa.", "luu_y": "Bán 300 hợp đồng."}],
+        {"pop": "dngp003", "tieu_de": "Ít người đi, còn đất mới", "diem": ["Chỉ có 7 hợp đồng.", "Có 999 hộ mới.", "port_trong còn nhiều."], "viec": "Ghé 3 người một nhóm, phát 200 tờ rơi.", "luu_y": ""},
+        {"pop": "DNGP999", "tieu_de": "x"}, {"pop": "DNGP003", "tieu_de": "lặp"},
+        {"pop": "DNGP001", "tieu_de": "Còn chỗ lắp", "diem": "Còn 40 port trống.", "viec": "Gõ cửa.", "luu_y": "Bán 300 hợp đồng."}],
         "bo_qua": [{"pop": "DNGP002", "vi_sao": "Đã bán 300 hợp đồng."}], "nen_ghi_them": "Ghi số hộ gặp được."}
     ra = ac.kiem_chon(j, _du_lieu())
     assert [m["pop"] for m in ra["chon"]] == ["DNGP003", "DNGP001"], "thứ tự là của AI, POP bán ít vẫn đứng đầu"
-    assert ra["chon"][0]["vi_sao"] == "Chỉ có 7 hợp đồng." and "200 tờ rơi" in ra["chon"][0]["viec"]
+    assert ra["chon"][0]["diem"] == ["Chỉ có 7 hợp đồng."] and "200 tờ rơi" in ra["chon"][0]["viec"] and ra["chon"][1]["diem"] == ["Còn 40 port trống."]
     assert ra["chon"][1]["luu_y"] == "", "số của POP khác không được gán cho POP này"
-    assert ra["bo"] == 2 and ra["bo_qua"][0]["pop"] == "DNGP002" and ra["so_pop"] == 3 and ra["chon"][1]["so"]["port_trong"] == 40
+    assert ra["bo"] == 3 and ra["bo_qua"][0]["pop"] == "DNGP002" and ra["so_pop"] == 3 and ra["chon"][1]["so"]["port_trong"] == 40
     assert ac.kiem_chon({"chon": [{"pop": "DNGP999"}]}, _du_lieu()) is None and ac.kiem_chon(None, _du_lieu()) is None
 
 
@@ -72,7 +80,7 @@ def test_chua_chay_khong_co_pop_nao_chay_xong_moi_hien_dung_pop_ai_chon(monkeypa
         du_lieu = json.loads(tin[1]["content"])["du_lieu"]
         gui.append(du_lieu)
         it_nhat = du_lieu["pop"][-1]["pop"]
-        return {"content": json.dumps({"tom_tat": "Đi POP này.", "chon": [{"pop": it_nhat, "muc_dich": "phủ lại", "vi_sao": "Ít người đi.", "viec": "Gõ cửa.", "luu_y": ""}],
+        return {"content": json.dumps({"tom_tat": "Đi POP này.", "chon": [{"pop": it_nhat, "tieu_de": "Ít người đi", "diem": ["Chưa ai phủ."], "viec": "Gõ cửa.", "luu_y": ""}],
                                        "bo_qua": [], "nen_ghi_them": ""}, ensure_ascii=False)}
 
     monkeypatch.setattr(tro_ly, "kiem_tra", lambda user, ch=None: {"model_nhan_xet": "m", "key": "k"})

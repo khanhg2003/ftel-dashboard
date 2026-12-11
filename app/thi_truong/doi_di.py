@@ -40,7 +40,7 @@ def nguoi_dang_ban(tat: pd.DataFrame, phong: str, den) -> set[str]:
 
 
 def doi_di(h: dict, phong: str) -> dict | None:
-    """Phòng đi POP này (`phong` rỗng: gợi ý phòng bán nhiều nhất ở đây) và phần việc của riêng phòng. None khi không phòng nào bán ở POP."""
+    """Phòng đi POP này (`phong` rỗng: gợi ý phòng bán nhiều nhất ở đây) và cách chia nhóm. None khi không phòng nào bán ở POP."""
     tat = hs.hop_dong(h["den"].isoformat())
     ten, x = db.ten_phong(), tat[tat["pop"] == h["pop"]]
     goi_y = not phong
@@ -53,5 +53,4 @@ def doi_di(h: dict, phong: str) -> dict | None:
     sale = nguoi_dang_ban(tat, phong, h["den"])
     so_nhom = math.ceil(len(sale) / NGUOI_MOT_NHOM)
     return {"phong": phong, "ten": ten.get(phong, phong), "goi_y": goi_y, "ban_90_cua_phong": len(hs.ban_that(hs.khung(cua, h["den"])[0])),
-            "so_nguoi": len(sale), "so_nhom": so_nhom, "phan_cong": chia_nhom(so_nhom, _khu_di(h)),
-            "cho_lap_cua_phong": hs.trien_khai(cua, tat, h["den"])["cho"], "sap_het_cua_phong": hs.sap_het_han(cua, h["den"])["so"]}
+            "so_nguoi": len(sale), "so_nhom": so_nhom, "phan_cong": chia_nhom(so_nhom, _khu_di(h))}

@@ -6,6 +6,9 @@ gõ tay của nhật ký. Số Dịch vụ khách hàng chỉ có khi người b
 
 Nhật ký thị trường 180 ngày của phường chính đi kèm từng POP (ký được bao nhiêu, khách chê gì, đối thủ giá nào, sau buổi đi bán thêm bao nhiêu),
 nên trưởng phòng ghi càng nhiều thì AI càng có thêm căn cứ để chọn.
+
+Chọn để KIẾM KHÁCH MỚI (CEO 11/12/2026): không gửi số chăm khách cũ (sắp hết trả trước, chờ lắp, huỷ, ngưng chưa thanh toán, nguy cơ rời).
+AI chỉ nhận tên tiếng Việt (`cho_ai`), không bao giờ nhận tên biến trong code.
 """
 from __future__ import annotations
 
@@ -27,18 +30,42 @@ from app.thi_truong import nhat_ky_tong_hop as nkth
 SO_CHON = 5
 HAN_GIAY = 120
 KHU = {"DNG": "Đà Nẵng", "QNM": "Quảng Nam"}
-KHUNG = "Khung đo: 7 ngày, 14 ngày, 60 ngày, 90 ngày, 180 ngày, 13 tháng, 100 port, 100 hộ. Thứ tự: 1, 2, 3, 4, 5."
+KHUNG = "Khung đo: 14 ngày, 90 ngày, 180 ngày, 13 tháng, 100 port, 100 hộ. Thứ tự: 1, 2, 3, 4, 5."
 
 HE_THONG = ai.LOI_CHUNG + (
-    f"Nhiệm vụ: tự chọn đúng {SO_CHON} POP đáng cho đội kinh doanh đi thị trường nhất trong tuần tới, lấy từ TẤT CẢ POP trong du_lieu.pop, POP nên đi nhất xếp đầu. "
-    "Không có công thức cho sẵn, bạn tự cân: nhu cầu và đà tăng giảm, chỗ lắp còn lại, khách đang mất và khách sắp hết trả trước, nơi khác bán vào, việc đang tắc "
-    "(chờ lắp, huỷ trước khi lắp), phường lâu chưa đội nào đi, và nhất là kết quả thật trong nhat_ky (ký được bao nhiêu, khách chê gì, đối thủ giá nào). "
-    "Đừng chỉ chọn theo số bán lớn nhất. POP gần hết port hoặc ky_thuat báo quá tải thì đừng chọn để đẩy bán mới; nếu vẫn chọn để chăm khách thì nói rõ. Có phong_di thì tính tới nơi phòng đó đang bán. "
-    "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng muc_chung_ca_khu. "
-    f"Khuôn: {{\"tom_tat\": 2-3 câu nói đợt này nên đánh vào đâu và vì sao, \"chon\": đúng {SO_CHON} mục {{\"pop\": mã POP, \"muc_dich\": tối đa 5 chữ, "
-    "\"vi_sao\": 2 câu nối số của nhiều khối, \"viec\": 1 câu đội làm gì ở đó, \"luu_y\": 1 câu điều cản, không có thì chuỗi rỗng}, "
-    "\"bo_qua\": 2-4 mục {\"pop\", \"vi_sao\": 1 câu} là POP trông đáng đi nhưng bạn không chọn, "
+    f"Nhiệm vụ: tự chọn đúng {SO_CHON} POP có nhiều khả năng ký được KHÁCH MỚI nhất trong tuần tới, lấy từ tất cả POP trong du_lieu.pop, POP tiềm năng nhất xếp đầu. "
+    "Không có công thức cho sẵn, bạn tự cân: nhu cầu đang bán và đà tăng, chỗ còn lắp được, đối thủ và lý do khách chưa chọn FPT trong nhật ký, kết quả đội đã đi, "
+    "khách rời vì chuyển nhà hay người thuê (chỗ có người mới tới), nơi khác đang bán vào, phường lâu chưa đội nào đi. Đừng chỉ chọn theo số bán lớn nhất. "
+    "POP gần hết port hoặc kỹ thuật báo quá tải thì không chọn. Có phòng đi thì tính tới nơi phòng đó đang bán. Không bịa đặc điểm dân cư mà du_lieu không có. "
+    "Người đọc phải hiểu ngay vì sao chỗ đó đáng đi: nói kết luận trước rồi mới đưa số, mỗi số kèm ý nghĩa của nó với việc kiếm khách mới. "
+    "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng mức chung cả khu. "
+    f"Khuôn: {{\"tom_tat\": 2 câu nói đợt này tìm khách mới ở đâu và vì sao, \"chon\": đúng {SO_CHON} mục {{\"pop\": mã POP, "
+    "\"tieu_de\": một câu ngắn tối đa 12 chữ, không có số, trả lời vì sao chỗ này kiếm được khách mới, "
+    "\"diem\": mảng 2-3 câu ngắn, mỗi câu một căn cứ gồm số và ý nghĩa, "
+    "\"viec\": 1 câu đội tới đâu, chào ai, chào gì để có khách mới, \"luu_y\": 1 câu điều cản, không có thì chuỗi rỗng}, "
+    "\"bo_qua\": 2-4 mục {\"pop\", \"vi_sao\": 1 câu dễ hiểu} là POP trông đáng đi nhưng bạn không chọn, "
     "\"nen_ghi_them\": 1 câu: đội nên ghi thêm gì vào nhật ký để lần sau chọn chắc hơn}.")
+
+TEN = {                       # tên trong code -> tên AI đọc (và chép lại ra màn hình)
+    "khu": "khu", "so_toi_ngay": "số tính tới ngày", "phong_di": "phòng đi", "ten": "tên", "so_nguoi_dang_ban": "số người đang bán",
+    "muc_chung_ca_khu": "mức chung cả khu", "so_pop": "số POP trong khu", "ban_90_ngay_ca_khu": "bán mới 90 ngày cả khu", "roi_tren_100_port_muc_giua": "rời mạng trên 100 port ở mức giữa",
+    "pop": "pop", "phuong": "phường", "ban_90_ngay": "bán mới 90 ngày", "ban_90_ngay_truoc_do": "bán mới 90 ngày trước đó", "doi_phan_tram": "bán tăng giảm phần trăm",
+    "noi_khac_ban_vao_phan_tram": "phần trăm do nơi khác bán vào", "hang_theo_ban": "thứ hạng bán trong khu", "phong_di_ban_o_day_180_ngay": "phòng đi đã bán ở đây 180 ngày",
+    "port_tong": "tổng port", "port_trong": "port trống", "port_trong_phan_tram": "phần trăm port còn trống", "hop_cap_het_cho": "số hộp cáp đã hết chỗ",
+    "roi_mang_nam_nay": "rời mạng năm nay", "roi_tren_100_port": "rời mạng trên 100 port", "ly_do_roi_nhieu_nhat": "lý do rời nhiều nhất",
+    "ky_thuat": "kỹ thuật", "nhan_xet": "đánh giá", "ly_do": "lý do", "khieu_nai": "khiếu nại của khách", "phuong_lan_di_cach_day_ngay": "đội đi phường này cách đây (ngày)",
+    "nhat_ky_phuong": "nhật ký thị trường của phường", "so_buoi": "số buổi đã đi", "ho_gap": "số hộ đã gặp", "ky_nong": "ký ngay tại chỗ", "khach_quan_tam": "khách quan tâm",
+    "thi_phan_phan_tram": "thị phần nhà mạng (phần trăm)", "hop_dong_phong_tao_14_ngay_sau_di": "hợp đồng phòng tạo trong 14 ngày sau buổi đi", "gia_doi_thu": "giá đối thủ",
+    "mang": "nhà mạng", "toc_do_mbps": "tốc độ Mbps", "gia_nghin_dong": "giá (nghìn đồng)", "cach_da_lam": "cách đội đã làm", "khach_than_phien": "khách than phiền",
+    "ly_do_chua_chon_fpt": "lý do chưa chọn FPT", "vuong_ha_tang": "vướng hạ tầng",
+}
+
+
+def cho_ai(x):
+    """Đổi tên biến sang tiếng Việt trước khi gửi AI (khoá lạ như tên nhà mạng, câu chọn của nhật ký thì giữ nguyên)."""
+    if isinstance(x, dict):
+        return {TEN.get(k, k): cho_ai(v) for k, v in x.items()}
+    return [cho_ai(v) for v in x] if isinstance(x, (list, tuple)) else x
 
 
 def _gon(d: dict) -> dict:
@@ -51,19 +78,13 @@ def _pct(tu, mau) -> int | None:
 
 
 def _kinh_doanh(g: pd.DataFrame, den: date, phong: str) -> dict:
+    """Chỉ những số nói lên tiềm năng khách mới."""
     tao, tao_truoc = hs.khung(g, den)
     gan, truoc = hs.ban_that(tao), hs.ban_that(tao_truoc)
-    cho = tao[tao.online.isna() & tao.huy.isna() & (tao.tao <= pd.Timestamp(den) - pd.Timedelta(days=hs.CHO_QUA_NGAY))]
-    da_lap = g[g.online.notna()]
-    tinh_trang = da_lap.tinh_trang.value_counts()
     phuong = g.phuong[g.phuong != ""].value_counts()
     ra = {"phuong": db.ten_dep(str(phuong.index[0])) if len(phuong) else "", "ban_90_ngay": len(gan), "ban_90_ngay_truoc_do": len(truoc),
           "doi_phan_tram": round((len(gan) - len(truoc)) * 100 / len(truoc)) if len(truoc) >= db.DA_TANG_TOI_THIEU else None,
-          "online_trong_so_do": int(tao.online.notna().sum()), "huy_truoc_khi_lap": int(tao.huy_lap.sum()), "cho_lap_qua_7_ngay": len(cho),
-          "noi_khac_ban_vao_phan_tram": _pct(int((~gan.cn_ban.fillna("").str.match("^(DNG|QNM)")).sum()), len(gan)),
-          "kem_play_phan_tram": _pct(int(gan.play.sum()), len(gan)), "kem_camera_phan_tram": _pct(int(gan.cam.sum()), len(gan)),
-          "sap_het_tra_truoc_60_ngay": hs.sap_het_han(g, den)["so"], "khach_da_lap": len(da_lap),
-          "khach_da_cham_dut": int(tinh_trang.get("Đã chấm dứt hợp đồng", 0)), "khach_ngung_chua_thanh_toan": int(tinh_trang.get("Ngưng vì lý do thanh toán", 0))}
+          "noi_khac_ban_vao_phan_tram": _pct(int((~gan.cn_ban.fillna("").str.match("^(DNG|QNM)")).sum()), len(gan))}
     if phong:
         ra["phong_di_ban_o_day_180_ngay"] = int(pd.concat([gan, truoc]).phong_code.eq(phong).sum())
     return ra
@@ -81,9 +102,9 @@ def _ha_tang_roi(pop: str, hop: pd.DataFrame, nl: dict | None) -> dict:
 
 
 def _dvkh(g: pd.DataFrame) -> dict:
-    """Chỉ gọi cho Ban Giám đốc."""
-    cb, yc = hs.canh_bao_khach(g), hs.yeu_cau_khach(g)
-    return {"khach_co_nguy_co_roi": cb["nguy_co"] if cb else None, "khieu_nai": yc["khieu_nai"] if yc else None}
+    """Khiếu nại cản việc bán mới. Chỉ gọi cho Ban Giám đốc."""
+    yc = hs.yeu_cau_khach(g)
+    return {"khieu_nai": yc["khieu_nai"] if yc else None}
 
 
 def _nhat_ky(den: date, nay: date) -> tuple[dict[str, dict], int]:
@@ -109,10 +130,8 @@ def _nhat_ky(den: date, nay: date) -> tuple[dict[str, dict], int]:
 
 
 def _muc_chung(x: pd.DataFrame, dong: list[dict], den: date) -> dict:
-    gan = hs.ban_that(hs.khung(x, den)[0])
     giua = sorted(r["roi_tren_100_port"] for r in dong if r.get("roi_tren_100_port") is not None)
-    return _gon({"so_pop": len(dong), "ban_90_ngay_ca_khu": len(gan), "kem_play_phan_tram": _pct(int(gan.play.sum()), len(gan)),
-                 "kem_camera_phan_tram": _pct(int(gan.cam.sum()), len(gan)), "roi_tren_100_port_muc_giua": giua[len(giua) // 2] if giua else None})
+    return _gon({"so_pop": len(dong), "ban_90_ngay_ca_khu": len(hs.ban_that(hs.khung(x, den)[0])), "roi_tren_100_port_muc_giua": giua[len(giua) // 2] if giua else None})
 
 
 @nho("so_lieu", 300)
@@ -166,6 +185,18 @@ def _muc(ds, ten: str) -> list[dict]:
     return [m for m in x if isinstance(m, dict)] if isinstance(x, list) else []
 
 
+def _mot(pop: str, m: dict, dong: dict, bang: list) -> tuple[dict, int]:
+    """(bài của một POP sau khi soát, số câu đã bỏ)."""
+    tieu, a = _loc(m.get("tieu_de"), bang, 120)
+    cau = [ai.cat(x, 200) for x in ai.mang(m.get("diem")) if isinstance(x, str)]
+    diem = [c for c in cau if ai.dung(c, bang)][:3]
+    viec, b = _loc(m.get("viec"), bang, 240, ke_hoach=True)
+    luu_y, c = _loc(m.get("luu_y"), bang, 240)
+    vi, d = _loc(m.get("vi_sao"), bang, 240)
+    bo = a + b + c + d + sum(not ai.dung(x, bang) for x in cau)
+    return {"pop": pop, "tieu_de": tieu, "diem": diem, "viec": viec, "luu_y": luu_y, "vi_sao": vi, "so": _so_the(dong)}, bo
+
+
 def kiem_chon(j: dict | None, du_lieu: dict) -> dict | None:
     """Giữ POP có thật, bỏ câu sai số. None khi không còn POP nào dùng được."""
     dong = {r["pop"]: r for r in du_lieu.get("pop", [])}
@@ -176,13 +207,10 @@ def kiem_chon(j: dict | None, du_lieu: dict) -> dict | None:
             pop = str(m.get("pop") or "").strip().upper()
             if pop not in dong or pop in co or len(ra) >= SO_CHON:
                 continue
-            bang = ai.bang_so([dong[pop], *chung])
-            vi, a = _loc(m.get("vi_sao"), bang, 400)
-            viec, b = _loc(m.get("viec"), bang, 240, ke_hoach=True)
-            luu_y, c = _loc(m.get("luu_y"), bang, 240)
-            bo += a + b + c
+            bai, n = _mot(pop, m, dong[pop], ai.bang_so([dong[pop], *chung]))
+            bo += n
             co.add(pop)
-            ra.append({"pop": pop, "muc_dich": ai.cat(m.get("muc_dich"), 40), "vi_sao": vi, "viec": viec, "luu_y": luu_y, "so": _so_the(dong[pop])})
+            ra.append(bai)
     if not chon:
         return None
     bang = ai.bang_so([*(dong[p] for p in co), *chung])
@@ -194,4 +222,4 @@ def kiem_chon(j: dict | None, du_lieu: dict) -> dict | None:
 def chon(du_lieu: dict, user) -> dict:
     """Gọi AI chọn POP (cùng một bộ số thì dùng lại bài đã viết). Trả như `ai_pop.hoi_ai`."""
     khoa = ai.khoa_nho("chon_pop", json.dumps(du_lieu, ensure_ascii=False, sort_keys=True, default=str))
-    return ai.hoi_ai(user, khoa, HE_THONG, du_lieu, lambda j, _bang: kiem_chon(j, du_lieu), han=HAN_GIAY, toi_da=14000)
+    return ai.hoi_ai(user, khoa, HE_THONG, cho_ai(du_lieu), lambda j, _bang: kiem_chon(j, du_lieu), han=HAN_GIAY, toi_da=14000)

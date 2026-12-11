@@ -47,10 +47,11 @@ def _the(m: dict, i: int) -> html.Div:
     trong, tong = so.get("port_trong"), so.get("port_tong")
     phong = so.get("phong_di_ban_o_day_180_ngay")
     return html.Div([
-        html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span(m["muc_dich"], className="cp-loai phu") if m["muc_dich"] else None], className="cp-dau"),
+        html.Div(html.Span(f"AI chọn thứ {i}", className="ai-hang"), className="cp-dau"),
         html.Div([html.B(m["pop"]), html.Span(so.get("phuong") or "chưa rõ phường")], className="cp-ten"),
-        html.P(m["vi_sao"] or "AI viết con số không khớp số liệu nên câu giải thích đã bị bỏ. Xem số bên dưới.", className="cp-vi"),
-        html.P([html.B("Việc: "), m["viec"]], className="cp-vi") if m["viec"] else None,
+        html.Div(m["tieu_de"], className="cp-ly-do") if m["tieu_de"] else None,
+        html.Ul([html.Li(x) for x in m["diem"]], className="cp-diem") if m["diem"] else html.P("AI viết con số không khớp số liệu nên phần căn cứ đã bị bỏ. Xem số bên dưới.", className="cp-vi"),
+        html.P([html.B("Cách đi: "), m["viec"]], className="cp-vi") if m["viec"] else None,
         html.Div(f"Lưu ý: {m['luu_y']}", className="cp-can") if m["luu_y"] else None,
         html.Div([_so_o("Bán 90 ngày", so_vn(so.get("ban_90_ngay") or 0), "" if doi is None else f"{'▲' if doi >= 0 else '▼'} {abs(doi)}%", "tang" if (doi or 0) >= 0 else "giam"),
                   _so_o("Rời mạng năm nay", "chưa có" if so.get("roi_mang_nam_nay") is None else so_vn(so["roi_mang_nam_nay"])),
@@ -78,7 +79,7 @@ def hop_ai_chon(bai: dict, khu_ten: str, ten: str) -> list:
 
 def hop_ai_noi(i: int, m: dict) -> html.Div:
     """Trên hồ sơ của một POP AI đã chọn: nhắc lại AI nói gì."""
-    return html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span(" ".join(x for x in (m["vi_sao"], m["viec"]) if x))], className="hs-khoi ai-noi")
+    return html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span([html.B(m["tieu_de"].rstrip(".") + ". " if m["tieu_de"] else ""), " ".join([*m["diem"], m["viec"]])])], className="hs-khoi ai-noi")
 
 
 # ------------------------------------------------------------------ khung AI Agent

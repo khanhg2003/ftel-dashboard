@@ -1,6 +1,6 @@
 """AI phân tích một POP (CEO 10/12/2026: AI phải quét khu vực rồi nói đi để làm gì) và phần gọi AI dùng chung với `ai_chon.py` (AI tự chọn POP).
 
-AI chỉ nhận số đã gộp theo POP (không tên khách, không tên nhân viên, không số hợp đồng). Kết luận nên đi / không do luật (`ket_luan_pop.py`) quyết; AI giải thích
+AI chỉ nhận số đã gộp theo POP (không tên khách, không tên nhân viên, không số hợp đồng), tên mục bằng tiếng Việt, và chỉ số phục vụ việc KIẾM KHÁCH MỚI. Kết luận nên đi / không do luật (`ket_luan_pop.py`) quyết; AI giải thích
 và lập kế hoạch. Câu nào có con số không nằm trong số đã gửi thì bỏ câu đó; phần tóm tắt sai số thì bỏ cả bài. Kết quả nhớ theo bộ số đã gửi nên cùng số liệu
 chỉ tốn tiền một lần; trần `TOI_DA_NGAY` lượt gọi một ngày.
 """
@@ -20,31 +20,50 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 2                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 3                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
 
-LOI_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thông FPT, viết cho trưởng phòng kinh doanh đọc trên điện thoại. Chỉ dùng số có trong du_lieu: chép đúng, "
-          "không tính thêm, không làm tròn lại. Không bịa nguyên nhân, không bịa khuyến mãi, không tự nêu giá. Nói về hợp đồng đã lắp thì dùng chữ 'online'. "
-          "Tiếng Việt thường, câu ngắn, có chính kiến, không dùng tên cột hay chữ tiếng Anh. Trả về MỘT đối tượng JSON. ")
-HE_THONG_POP = LOI_CHUNG + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này là khu thế nào và đi thì được gì, bám theo ket_luan; \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
-                         "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
-                         "\"loi_chao\": lời mở đầu khi gõ cửa, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
-                         "co_hoi và rui_ro là MẢNG các câu. Kế hoạch là của CẢ MỘT PHÒNG KINH DOANH nhiều người do trưởng phòng điều hành (du_lieu.phong_di), không phải của một người: mỗi việc ghi rõ ai làm "
-                         "(trưởng phòng, nhóm số mấy theo phan_cong, hay cả phòng) và làm ở đâu. Chỉ giao cho phòng phần việc của phòng (cho_lap_cua_phong, sap_het_cua_phong). Mọi số của cả POP là của nhiều phòng cộng lại: "
-                         "chỉ dùng để hiểu khu này, KHÔNG bảo phòng gọi lại hay xử lý.")
+LOI_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thông FPT, viết cho trưởng phòng kinh doanh đọc trên điện thoại. "
+             "Đi thị trường là cử đội tới tận khu để KIẾM KHÁCH MỚI (gõ cửa, phát tờ rơi, chào lắp mới). Chăm khách cũ, gia hạn trả trước, xử lý hợp đồng chờ lắp hay huỷ, "
+             "thu nợ KHÔNG phải việc đi thị trường: không lấy làm lý do, không đưa vào việc cần làm. Chỉ dùng số có trong du_lieu: chép đúng, không tính thêm, "
+             "không làm tròn lại. Không bịa nguyên nhân, không bịa khuyến mãi, không tự nêu giá. Nói về hợp đồng đã lắp thì dùng chữ 'online'. "
+             "Viết như người nói chuyện: tiếng Việt thường, câu ngắn, có chính kiến, không chữ tiếng Anh, không viết tên mục dữ liệu có dấu gạch dưới. Trả về MỘT đối tượng JSON. ")
+HE_THONG_POP = LOI_CHUNG + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
+                            "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
+                            "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
+                            "co_hoi và rui_ro là MẢNG các câu. Kế hoạch là của CẢ MỘT PHÒNG KINH DOANH nhiều người do trưởng phòng điều hành, không phải của một người: mỗi việc ghi rõ ai làm "
+                            "(trưởng phòng, nhóm số mấy theo bảng chia nhóm, hay cả phòng) và làm ở đâu.")
+
+
+def _gon(d: dict) -> dict:
+    return {k: v for k, v in d.items() if v is not None and v != "" and v != {} and v != []}
+
+
+def _phong_di(doi: dict | None) -> dict | None:
+    return doi and {"tên": doi["ten"], "số người đang bán": doi["so_nguoi"], "số nhóm": doi["so_nhom"], "phòng bán mới ở đây 90 ngày": doi["ban_90_cua_phong"],
+                    "chia nhóm": [{"nơi đi": p["khu"], "nhóm số": p["nhom"]} for p in doi["phan_cong"]]}
+
+
 def du_lieu_pop(h: dict, kl: dict) -> dict:
-    """Bảng số gửi cho AI: bỏ những gì không cần (toạ độ, ngày), giữ số đã gộp."""
-    kd = {k: v for k, v in h["kd"].items() if k not in ("thang", "sale")}
-    port = None if not h["port"] else {"tong": h["port"]["tong"], "trong": h["port"]["trong"], "so_hop": h["port"]["so_hop"], "hop_het_cho": h["port"]["het"],
-                                       "hop_con_nhieu": [{"hop": c["hop"], "port_trong": c["trong"]} for c in h["port"]["cum"]]}
-    roi = None if not h["roi"] else {"tong_luot": h["roi"]["tong"], "tren_100_port": h["roi"]["tren_100"], "muc_giua": h["roi"]["tren_100_giua"],
-                                     "ly_do": [{"ly_do": gy.ly_do_ngan(n), "so": s, "phan_tram": round(p)} for n, s, p in h["roi"]["ly_do"]]}
-    return {"pop": h["pop"], "phuong": h["phuong"], "tinh": h["khu"], "ket_luan": {k: kl[k] for k in ("ten", "ung_ho", "can", "muc_dich", "thay_vao", "chac")},
-            "phong_di": h.get("doi"), "kinh_doanh_ca_pop_90_ngay": kd, "lap_dat": {k: v for k, v in h["lap"].items() if k != "cho"}, "ha_tang_port": port, "roi_mang_nam_nay": roi,
-            "khach_da_lap": h["trang_thai"], "canh_bao_dvkh": h.get("canh_bao"), "phuong_dvkh": h.get("dvkh_phuong"), "doi_thu_o_phuong": h["doi_thu"],
-            "con_thieu_so": h["thieu"], "viec_theo_luat": gy.viec_can_lam(h)}
+    """Bảng số gửi cho AI: tên mục tiếng Việt, chỉ số phục vụ việc tìm khách mới."""
+    kd, port, roi, dt, lap = h["kd"], h["port"], h["roi"], h["doi_thu"], h["lap"]
+    ban = _gon({"bán mới": kd.get("ban_90"), "90 ngày trước đó": kd.get("ban_truoc"), "tăng giảm phần trăm": kd.get("doi_pct"),
+                "phần trăm do nơi khác bán vào": kd.get("ngoai_pct"), "phần trăm kèm FPT Play": kd.get("play_pct"), "FPT Play toàn chi nhánh": kd.get("play_chung"),
+                "phần trăm kèm Camera": kd.get("cam_pct"), "Camera toàn chi nhánh": kd.get("cam_chung"),
+                "gói khách hay chọn (phần trăm)": dict(kd.get("goi") or []), "mức giá khách đang mua (phần trăm)": dict(kd.get("gia") or [])})
+    return _gon({
+        "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"], "phòng đi": _phong_di(h.get("doi")),
+        "soát theo luật": {"kết luận": kl["ten"], "lý do nên đi": kl["ung_ho"], "điều cản": kl["can"]},
+        "bán 90 ngày của cả POP": ban,
+        "lắp đặt": _gon({"số ngày thường lắp xong": lap.get("trung_vi"), "phần trăm lắp chậm": lap.get("cham_pct")}),
+        "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],
+                          "hộp còn nhiều chỗ": [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
+        "rời mạng năm nay": roi and {"số lượt": roi["tong"], "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
+                                     "lý do": [{"lý do": gy.ly_do_ngan(n), "số lượt": s, "phần trăm": round(p)} for n, s, p in roi["ly_do"]]},
+        "đối thủ ở phường": dt and {"số hộ đã hỏi": dt["ho"], "thị phần phần trăm": dict(dt["phan"])},
+        "còn thiếu số": h["thieu"], "việc theo số liệu": [{"việc": v["viec"], "cơ sở": v["co_so"]} for v in gy.viec_can_lam(h)]})
 
 
 def bang_so(du_lieu) -> list:
@@ -68,7 +87,7 @@ def bang_so(du_lieu) -> list:
 
 
 def dung(chu: str, bang: list, ke_hoach: bool = False) -> bool:
-    if not chu or nao._CAM.search(chu):
+    if not chu or "_" in chu or nao._CAM.search(chu):          # "_" = AI chép tên biến, không đưa lên màn hình
         return False
     bo = nao._KE_HOACH if ke_hoach else nd._THOI_HAN
     return not nao.so_sai(bo.sub("", chu), bang)
@@ -78,7 +97,7 @@ def cat(x, n: int) -> str:
     return " ".join(str(x or "").split())[:n]
 
 
-def _ds(x) -> list:
+def mang(x) -> list:
     """AI có lúc trả một câu liền thay vì mảng: coi là mảng một câu (đừng tách ra từng chữ)."""
     return x if isinstance(x, list) else [x] if isinstance(x, str) and x.strip() else []
 
@@ -86,9 +105,9 @@ def _ds(x) -> list:
 def kiem_pop(j: dict | None, bang: list) -> dict | None:
     if not isinstance(j, dict) or not dung(cat(j.get("tom_tat"), 600), bang):
         return None
-    cau = {k: [cat(x, 260) for x in _ds(j.get(k)) if isinstance(x, str)] for k in ("co_hoi", "rui_ro")}
+    cau = {k: [cat(x, 260) for x in mang(j.get(k)) if isinstance(x, str)] for k in ("co_hoi", "rui_ro")}
     loc = lambda k, n: [c for c in cau[k] if dung(c, bang)][:n]                                                              # noqa: E731
-    ke = [{"khi": m.get("khi") if m.get("khi") in KHI else KHI[1], "viec": cat(m.get("viec"), 280)} for m in _ds(j.get("ke_hoach")) if isinstance(m, dict)]
+    ke = [{"khi": m.get("khi") if m.get("khi") in KHI else KHI[1], "viec": cat(m.get("viec"), 280)} for m in mang(j.get("ke_hoach")) if isinstance(m, dict)]
     bo = sum(not dung(c, bang) for ds in cau.values() for c in ds) + sum(not dung(m["viec"], bang, ke_hoach=True) for m in ke)
     ke = sorted((m for m in ke if dung(m["viec"], bang, ke_hoach=True)), key=lambda m: KHI.index(m["khi"]))[:7]
     chao = cat(j.get("loi_chao"), 360)

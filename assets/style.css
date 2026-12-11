@@ -2616,11 +2616,12 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .cp-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-top: 10px; }
 .cp-the { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .cp-dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.cp-loai { font-size: 12px; font-weight: 700; border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; }
-.cp-loai.phu { color: var(--fpt-blue-700); border-color: #BBD6EC; }
 .cp-ten b { font-size: 20px; margin-right: 8px; }
 .cp-ten span { color: var(--text-muted); font-size: 13px; }
-.cp-vi { margin: 0; font-size: 13.5px; line-height: 1.5; min-height: 40px; }
+.cp-vi { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.cp-ly-do { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.cp-diem { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.cp-diem li { margin-bottom: 3px; }
 .cp-luoi-so { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
 .cp-so small { display: block; font-size: 11.5px; color: var(--text-muted); }
 .cp-so b { display: block; font-size: 17px; }

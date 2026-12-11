@@ -91,8 +91,9 @@ def test_viec_can_lam_di_tu_so_va_moi_viec_deu_co_co_so():
     ra = gy.viec_can_lam(_h(doi=DOI))
     assert ra[0]["viec"].startswith("IBB1 đi cả phòng, chia 3 nhóm") and all(v["viec"] and v["co_so"] for v in ra)
     chu = " ".join(v["viec"] + v["co_so"] for v in ra)
-    assert "2 khách của IBB1 còn chờ lắp" in chu and "5 khách của IBB1 sắp hết" in chu and "3 hợp đồng, trong đó của IBB1 là 2" in chu and "A/HO" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
-    assert "32 khách" in chu and "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
+    assert "A/HO" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
+    assert "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
+    assert "gọi lại" not in chu.lower() and "gia hạn" not in chu and "sắp hết trả trước" not in chu, "đi thị trường là tìm khách mới, không giao việc chăm khách cũ"
     assert "Camera" not in chu, "thấp hơn mức chung chưa tới ngưỡng thì không nêu"
     assert "đấu nối" not in chu and ra[-1]["viec"].startswith("Hỏi mỗi hộ")
     ca_pop = " ".join(v["viec"] for v in gy.viec_can_lam(_h()))

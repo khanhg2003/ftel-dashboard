@@ -1,4 +1,4 @@
-"""Việc cần chuẩn bị khi đi một POP. Luật cố định (không dùng AI): mỗi việc đi kèm con số làm cơ sở. Chọn POP nào là việc của AI (`ai_chon.py`)."""
+"""Việc cần chuẩn bị khi đi một POP để KIẾM KHÁCH MỚI (không giao việc chăm khách cũ). Luật cố định (không dùng AI): mỗi việc đi kèm con số làm cơ sở. Chọn POP nào là việc của AI (`ai_chon.py`)."""
 from __future__ import annotations
 
 from app.thi_truong import doi_di as dd
@@ -8,15 +8,12 @@ LECH_BAN_KEM = 5             # bán kèm thấp hơn mức chung từ ngần nà
 NGOAI_CAO = 15               # % hợp đồng nơi khác bán vào đáng nêu
 
 VIEC_THEO_LY_DO = (          # (chữ có trong lý do rời mạng của file, việc cần làm)
-    ("chuyển địa điểm", "Hỏi khách sắp chuyển nhà để chuyển đường truyền sang chỗ mới. Hỏi thăm nhà mới có người dọn tới."),
+    ("chuyển địa điểm", "Hỏi thăm nhà mới có người dọn tới để chào lắp."),
     ("người thuê nhà", "Ghé chủ trọ, chủ nhà cho thuê: chào gói cho người thuê mới, xin lịch phòng trống."),
     ("ngưng kinh doanh", "Đi dọc các mặt bằng mới sang nhượng, mới mở: chào gói cho hộ kinh doanh."),
     ("4g", "Chuẩn bị so sánh với 4G, 5G: Wi-Fi nhiều máy cùng lúc, không giới hạn dung lượng."),
-    ("thanh toán", "Chào gói cước thấp, ưu tiên trả trước; không chào trả sau cho khách từng nợ."),
     ("chất lượng", "Báo Kỹ thuật kiểm tuyến trước khi đi, mang theo cam kết thời gian xử lý."),
     ("cước cao", "Mang bảng giá gói thấp hơn và ưu đãi trả trước."),
-    ("đi vắng", "Giới thiệu tạm ngưng dịch vụ thay vì huỷ."),
-    ("nợ cước", "Soát nợ cước trước khi đi, nhắc khách đang dùng thanh toán."),
 )
 
 
@@ -35,7 +32,7 @@ def ly_do_ngan(nhan: str) -> str:
 
 
 def _viec_cua_phong(h: dict, them) -> None:
-    """Việc của CẢ PHÒNG đi: chia nhóm, và chỉ phần hợp đồng của phòng (số cả POP là của mọi phòng)."""
+    """Việc của CẢ PHÒNG đi: chia nhóm."""
     doi = h.get("doi")
     if not doi:
         return
@@ -44,12 +41,6 @@ def _viec_cua_phong(h: dict, them) -> None:
         chia = f" cùng đi {khu[0]['khu']}" if len(khu) == 1 else ": " + "; ".join(f"nhóm {', '.join(map(str, p['nhom']))} {p['khu']}" for p in khu)
         them(f"{doi['ten']} đi cả phòng, chia {doi['so_nhom']} nhóm{chia}.",
              f"{doi['so_nguoi']} người của phòng có hợp đồng trong {dd.NGAY_SALE} ngày qua, khoảng {dd.NGUOI_MOT_NHOM} người một nhóm.")
-    if doi["cho_lap_cua_phong"]:
-        them(f"Trước khi đi, ai bán người đó gọi lại {doi['cho_lap_cua_phong']} khách của {doi['ten']} còn chờ lắp.",
-             f"Cả POP chờ lắp quá {hs.CHO_QUA_NGAY} ngày: {h['lap']['cho']} hợp đồng, trong đó của {doi['ten']} là {doi['cho_lap_cua_phong']}.")
-    if doi["sap_het_cua_phong"]:
-        them(f"Chia cho các nhóm ghé {doi['sap_het_cua_phong']} khách của {doi['ten']} sắp hết trả trước để gia hạn.",
-             f"Cả POP có {_so(h['het_han']['so'])} khách hết hạn trong {hs.GIA_HAN_NGAY} ngày tới, trong đó của {doi['ten']} là {doi['sap_het_cua_phong']}.")
 
 
 def viec_can_lam(h: dict) -> list[dict]:
