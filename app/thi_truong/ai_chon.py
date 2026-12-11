@@ -22,7 +22,8 @@ from app.bo_nho import nho
 from app.thi_truong import ai_pop as ai
 from app.thi_truong import dia_ban as db
 from app.thi_truong import doi_di as dd
-from app.thi_truong import ha_tang, nang_luc, nhat_ky
+from app.thi_truong import goi_y_pop as gy
+from app.thi_truong import ha_tang, khach_moi, nang_luc, nhat_ky
 from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import nguon_dvkh as dv
 from app.thi_truong import nhat_ky_tong_hop as nkth
@@ -36,7 +37,9 @@ HE_THONG = ai.LOI_CHUNG + (
     f"Nhiệm vụ: tự chọn đúng {SO_CHON} POP có nhiều khả năng ký được KHÁCH MỚI nhất trong tuần tới, lấy từ tất cả POP trong du_lieu.pop, POP tiềm năng nhất xếp đầu. "
     "Không có công thức cho sẵn, bạn tự cân: nhu cầu đang bán và đà tăng, chỗ còn lắp được, đối thủ và lý do khách chưa chọn FPT trong nhật ký, kết quả đội đã đi, "
     "khách rời vì chuyển nhà hay người thuê (chỗ có người mới tới), nơi khác đang bán vào, phường lâu chưa đội nào đi. Đừng chỉ chọn theo số bán lớn nhất. "
-    "POP gần hết port hoặc kỹ thuật báo quá tải thì không chọn. Có phòng đi thì tính tới nơi phòng đó đang bán. Không bịa đặc điểm dân cư mà du_lieu không có. "
+    "POP gần hết port hoặc kỹ thuật báo quá tải thì không chọn. Đà 30 ngày gần nhất và số theo tháng cho biết khu đang lên hay đang nguội. "
+    "Ở \"viec\" hãy gọi đúng phường nên đi trước, và gợi cách chào theo cách khách mới ở đó đang trả tiền và combo đang kèm. "
+    "Có phòng đi thì tính tới nơi phòng đó đang bán. Không bịa đặc điểm dân cư mà du_lieu không có. "
     "Người đọc phải hiểu ngay vì sao chỗ đó đáng đi: nói kết luận trước rồi mới đưa số, mỗi số kèm ý nghĩa của nó với việc kiếm khách mới. "
     "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng mức chung cả khu. "
     f"Khuôn: {{\"tom_tat\": 2 câu nói đợt này tìm khách mới ở đâu và vì sao, \"chon\": đúng {SO_CHON} mục {{\"pop\": mã POP, "
@@ -49,6 +52,9 @@ HE_THONG = ai.LOI_CHUNG + (
 TEN = {                       # tên trong code -> tên AI đọc (và chép lại ra màn hình)
     "khu": "khu", "so_toi_ngay": "số tính tới ngày", "phong_di": "phòng đi", "ten": "tên", "so_nguoi_dang_ban": "số người đang bán",
     "muc_chung_ca_khu": "mức chung cả khu", "so_pop": "số POP trong khu", "ban_90_ngay_ca_khu": "bán mới 90 ngày cả khu", "roi_tren_100_port_muc_giua": "rời mạng trên 100 port ở mức giữa",
+    "ban_30_ngay": "bán mới 30 ngày gần nhất", "ban_30_ngay_truoc_do": "bán mới 30 ngày trước đó", "ban_theo_thang": "bán mới theo tháng", "cac_phuong": "các phường trong POP",
+    "kem_truyen_hinh_pct": "phần trăm khách mới kèm truyền hình", "kem_camera_pct": "phần trăm khách mới kèm camera", "tra_tung_thang_pct": "phần trăm khách mới trả từng tháng",
+    "tu_dang_ky_online_pct": "phần trăm khách mới tự đăng ký online", "goi": "gói chọn nhiều nhất",
     "pop": "pop", "phuong": "phường", "ban_90_ngay": "bán mới 90 ngày", "ban_90_ngay_truoc_do": "bán mới 90 ngày trước đó", "doi_phan_tram": "bán tăng giảm phần trăm",
     "noi_khac_ban_vao_phan_tram": "phần trăm do nơi khác bán vào", "hang_theo_ban": "thứ hạng bán trong khu", "phong_di_ban_o_day_180_ngay": "phòng đi đã bán ở đây 180 ngày",
     "port_tong": "tổng port", "port_trong": "port trống", "port_trong_phan_tram": "phần trăm port còn trống", "hop_cap_het_cho": "số hộp cáp đã hết chỗ",
@@ -82,7 +88,13 @@ def _kinh_doanh(g: pd.DataFrame, den: date, phong: str) -> dict:
     tao, tao_truoc = hs.khung(g, den)
     gan, truoc = hs.ban_that(tao), hs.ban_that(tao_truoc)
     phuong = g.phuong[g.phuong != ""].value_counts()
+    km = khach_moi.cua(g, den)
+    cac = [_gon({"phuong": p["phuong"], "ban_90_ngay": p["ban_90"], "ban_30_ngay": p["ban_30"], "ban_30_ngay_truoc_do": p["ban_30_truoc"], "goi": p["goi"],
+                 "kem_truyen_hinh_pct": p["play_pct"], "tra_tung_thang_pct": p["thang_pct"]}) for p in km["cac_phuong"]]
     ra = {"phuong": db.ten_dep(str(phuong.index[0])) if len(phuong) else "", "ban_90_ngay": len(gan), "ban_90_ngay_truoc_do": len(truoc),
+          "ban_30_ngay": km["ban_30"], "ban_30_ngay_truoc_do": km["ban_30_truoc"], "ban_theo_thang": dict(km["theo_thang"]), "cac_phuong": cac if len(cac) > 1 else None,
+          "kem_truyen_hinh_pct": _pct(int(gan.play.sum()), len(gan)), "kem_camera_pct": _pct(int(gan.cam.sum()), len(gan)),
+          "tra_tung_thang_pct": dict(km["tra_tien"]).get(khach_moi.TRA_TIEN[0][0]), "tu_dang_ky_online_pct": km["dkol_pct"],
           "doi_phan_tram": round((len(gan) - len(truoc)) * 100 / len(truoc)) if len(truoc) >= db.DA_TANG_TOI_THIEU else None,
           "noi_khac_ban_vao_phan_tram": _pct(int((~gan.cn_ban.fillna("").str.match("^(DNG|QNM)")).sum()), len(gan))}
     if phong:
@@ -96,7 +108,7 @@ def _ha_tang_roi(pop: str, hop: pd.DataFrame, nl: dict | None) -> dict:
                                "hop_cap_het_cho": int((h.trong <= 0).sum())}
     r = hs.roi_kem_muc(pop, hop)
     roi = {} if not r else {"roi_mang_nam_nay": r["tong"], "roi_tren_100_port": r["tren_100"],
-                            "ly_do_roi_nhieu_nhat": [f"{nhan.split(' - ', 1)[-1]} ({round(pct)}%)" for nhan, _, pct in r["ly_do"][:2]]}
+                            "ly_do_roi_nhieu_nhat": [f"{gy.ly_do_ngan(nhan)} ({round(pct)}%)" for nhan, _, pct in r["ly_do"][:2]]}
     kt = (nl or {}).get("kt")
     return {**port, **roi, "ky_thuat": {"nhan_xet": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None}
 

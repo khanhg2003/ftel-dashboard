@@ -2717,3 +2717,10 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .ag-khoi.cho .ag-kq { display: none; }
 .kl-doi { margin-top: 8px; font-size: 13.5px; color: var(--text-muted); }
 .kl-doi b { color: var(--text); }
+
+/* Đi thị trường: bảng bán theo phường trong POP */
+.hs-bang-cuon { overflow-x: auto; }
+.hs-bang { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.hs-bang th { text-align: right; color: var(--text-muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+.hs-bang td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+.hs-bang th:first-child, .hs-bang td:first-child { text-align: left; padding-left: 0; }

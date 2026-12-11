@@ -36,6 +36,17 @@ def nut_ve() -> html.Button:
     return html.Button("← Về danh sách POP", id={"type": "dtt-cp-ve", "i": 0}, n_clicks=0, className="btn nho")
 
 
+def _phuong(ds: list[dict]) -> list:
+    """Đi phường nào trong POP: chỉ hiện khi POP có từ hai phường đủ số."""
+    if len(ds) < 2:
+        return []
+    dau = ["Phường", "30 ngày qua", "30 ngày trước", "90 ngày", "Gói chọn nhiều", "Kèm truyền hình", "Trả từng tháng"]
+    dong = [html.Tr([html.Td(p["phuong"]), html.Td(so_vn(p["ban_30"])), html.Td(so_vn(p["ban_30_truoc"])), html.Td(so_vn(p["ban_90"])), html.Td(p["goi"]),
+                     html.Td(_pct(p["play_pct"])), html.Td(_pct(p["thang_pct"]))]) for p in ds]
+    return [html.H5("Đi phường nào trong POP"), html.Div(html.Table([html.Thead(html.Tr([html.Th(x) for x in dau])), html.Tbody(dong)], className="hs-bang"),
+                                                         className="hs-bang-cuon")]
+
+
 def _kinh_doanh(h: dict) -> html.Div:
     k = h["kd"]
     doi = "" if k["doi_pct"] is None else f"{'tăng' if k['doi_pct'] >= 0 else 'giảm'} {abs(k['doi_pct'])}%"
@@ -43,6 +54,7 @@ def _kinh_doanh(h: dict) -> html.Div:
     binh_quan = f"bình quân {k['ban_90'] / k['sale']:.1f} hợp đồng / người".replace(".", ",") if k["sale"] else ""
     return _khoi("Kinh doanh",
                  _dong("Bán 90 ngày", f"{so_vn(k['ban_90'])} hợp đồng", f"90 ngày trước {so_vn(k['ban_truoc'])}" + (f", {doi}" if doi else "") + " · không tính huỷ trước lắp"),
+                 _dong("Bán 30 ngày gần nhất", f"{so_vn(k['ban_30'])} hợp đồng", f"30 ngày trước đó {so_vn(k['ban_30_truoc'])}"),
                  _dong("Tạo 90 ngày", f"{so_vn(k['tao_90'])} hợp đồng", f"{so_vn(k['online_90'])} đã online · {so_vn(k['huy_lap'])} huỷ trước lắp"),
                  _dong("Huỷ trước khi lắp", _pct(k["huy_lap_pct"]), f"toàn chi nhánh {_pct(k['huy_lap_chung'])}"),
                  _dong("Sale đang bán ở đây", f"{so_vn(k['sale'])} người", binh_quan),
@@ -53,7 +65,11 @@ def _kinh_doanh(h: dict) -> html.Div:
                  _dong("Bán kèm Camera", _pct(k["cam_pct"]), f"toàn chi nhánh {_pct(k['cam_chung'])}"),
                  _dong("Bán kèm V.VIP", _pct(k["vvip_pct"]),
                        f"toàn chi nhánh {_pct(k['vvip_chung'])}" + (" · FPT Play bán kèm ở đây đều là V.VIP" if k["vvip_pct"] and k["vvip_pct"] == k["play_pct"] else "")),
-                 _dong("Trả trước từ 6 tháng", _pct(k["tra_truoc_pct"])),
+                 _dong("Tự đăng ký online", _pct(k["dkol_pct"]), "khách tự tìm đến, không cần sale gõ cửa"),
+                 *_phuong(k["cac_phuong"]),
+                 html.H5("Bán mới theo tháng"), _thanh([(t, n * 100 / max(1, max(v for _, v in k["theo_thang"])), so_vn(n)) for t, n in k["theo_thang"]]),
+                 html.H5("Khách mới trả tiền thế nào (90 ngày)"), _thanh([(n, p, _pct(p)) for n, p in k["tra_tien"]]),
+                 html.H5("Combo khách mới chọn (90 ngày)"), _thanh([(n, p, _pct(p)) for n, p in k["combo"]]),
                  html.H5(f"Mức giá khách đang mua ({hs.GIA_NGAY} ngày gần nhất)"), _thanh([(g, p, _pct(p)) for g, p in k["gia"]]),
                  html.H5(f"Phí hòa mạng đã áp ({hs.GIA_NGAY} ngày gần nhất)"), _thanh([(g, p, _pct(p)) for g, p in k["phi"]]),
                  html.H5("Gói khách hay chọn (90 ngày)"), _thanh([(g, p, _pct(p)) for g, p in k["goi"]]),

@@ -14,7 +14,7 @@ DEN = date(2026, 9, 30)
 
 def _df(dong: list[dict]) -> pd.DataFrame:
     mac_dinh = {"cn_ban": "DNG_01", "phong_code": "IBB1", "nguon_ban": "IBB", "goi_dich_vu": "Giga", "ngay_online": None, "ngay_huy": None, "so_thang_tra_truoc": 0,
-                "play": False, "cam": False, "vvip": False, "phuong": "", "pop": "DNGP001", "tinh_trang": "Bình thường", "chinh_sach_ban": "", "acc_norm": "s1", "tap_diem": ""}
+                "play": False, "cam": False, "vvip": False, "phuong": "", "pop": "DNGP001", "tinh_trang": "Bình thường", "chinh_sach_ban": "", "acc_norm": "s1", "tap_diem": "", "tien_hoa_mang": 300000}
     df = pd.DataFrame([{**mac_dinh, "hop_dong": f"H{i}", **d} for i, d in enumerate(dong)])
     for cot, goc in (("tao", "ngay_tao_hd"), ("online", "ngay_online"), ("huy", "ngay_huy")):
         df[cot] = pd.to_datetime(df[goc], errors="coerce")
@@ -49,6 +49,11 @@ def test_gia_dang_mua_chi_lay_hop_dong_30_ngay_gan_nhat():
     df = _df(dong)
     k = hs.kinh_doanh(df, df, DEN, {})
     assert k["ban_90"] == 6 and k["gia"] == [("132.000 đ/tháng", 100.0)] and k["phi"] == [("300.000 đ", 100.0)]
+
+
+def test_phi_hoa_mang_ghi_theo_nghin_hay_theo_dong_deu_ra_mot_muc():
+    df = _df([{"ngay_tao_hd": "2026-09-20", "tien_hoa_mang": 300}, {"ngay_tao_hd": "2026-09-20", "tien_hoa_mang": 300000}, {"ngay_tao_hd": "2026-09-20", "tien_hoa_mang": 0}])
+    assert hs.gia_dang_mua(df)["phi"] == [("300.000 đ", 66.7), ("0 đ", 33.3)]
 
 
 def test_gia_co_so_le_trong_ten_chinh_sach_phai_doc_du():
@@ -127,3 +132,16 @@ def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
     with app.server.test_request_context():
         login_user(_tk("admin"))
         assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", pop, "DNG")[2])
+
+
+def test_khach_moi_tach_theo_phuong_da_30_ngay_va_cach_tra_tien():
+    nong = [{"ngay_tao_hd": "2026-09-20", "phuong": "Hải Châu", "play": True}] * 12 + [{"ngay_tao_hd": "2026-08-10", "phuong": "Hải Châu", "so_thang_tra_truoc": 6}] * 4
+    nguoi = [{"ngay_tao_hd": "2026-08-10", "phuong": "Hòa Cường", "cam": True, "nguon_ban": "ĐKOL"}] * 12
+    it = [{"ngay_tao_hd": "2026-09-20", "phuong": "Thanh Khê"}] * 3
+    huy = [{"ngay_tao_hd": "2026-09-20", "phuong": "Hải Châu", "ngay_huy": "2026-09-21"}] * 5
+    k = hs.khach_moi.cua(_df(nong + nguoi + it + huy), DEN)
+    assert (k["ban_30"], k["ban_30_truoc"]) == (15, 16), "huỷ trước khi lắp không tính là bán"
+    assert [p["phuong"].split()[-2:] for p in k["cac_phuong"]] == [["Hải", "Châu"], ["Hòa", "Cường"]], "phường đang bán nhiều đứng trước, phường dưới 10 hợp đồng không tách"
+    assert k["cac_phuong"][0]["thang_pct"] == 75 and dict(k["tra_tien"])["Trả trước 6 tháng"] == 13
+    assert dict(k["combo"]) == {"Internet + truyền hình": 39, "Internet + camera": 39, "Chỉ Internet": 23} and k["dkol_pct"] == 39
+    assert k["theo_thang"] == [("T8", 16), ("T9", 15)], "tháng chưa có số nào thì không ghi 0"

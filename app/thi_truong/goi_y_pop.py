@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from app.thi_truong import doi_di as dd
 from app.thi_truong import ho_so_pop as hs
+from app.thi_truong import khach_moi
 
 LECH_BAN_KEM = 5             # bán kèm thấp hơn mức chung từ ngần này điểm % thì nêu
 NGOAI_CAO = 15               # % hợp đồng nơi khác bán vào đáng nêu
+THANG_NHIEU = 60             # % khách mới trả từng tháng từ mức này thì đừng mở đầu bằng gói trả trước
 
 VIEC_THEO_LY_DO = (          # (chữ có trong lý do rời mạng của file, việc cần làm)
     ("chuyển địa điểm", "Hỏi thăm nhà mới có người dọn tới để chào lắp."),
@@ -43,12 +45,23 @@ def _viec_cua_phong(h: dict, them) -> None:
              f"{doi['so_nguoi']} người của phòng có hợp đồng trong {dd.NGAY_SALE} ngày qua, khoảng {dd.NGUOI_MOT_NHOM} người một nhóm.")
 
 
+def _phuong_va_cach_tra(kd: dict, them) -> None:
+    """Đi phường nào trước và mở đầu lời chào bằng cách trả tiền nào."""
+    cac = kd.get("cac_phuong") or []
+    if len(cac) > 1:
+        them(f"Đi {cac[0]['phuong']} trước.", "Bán 30 ngày gần nhất: " + ", ".join(f"{p['phuong']} {_so(p['ban_30'])} (30 ngày trước {_so(p['ban_30_truoc'])})" for p in cac[:3]) + ".")
+    thang = dict(kd.get("tra_tien") or []).get(khach_moi.TRA_TIEN[0][0])
+    if thang is not None and thang >= THANG_NHIEU:
+        them("Mở lời bằng gói trả từng tháng, ưu đãi trả trước nói sau.", f"{_le(thang)}% khách mới 90 ngày qua trả từng tháng.")
+
+
 def viec_can_lam(h: dict) -> list[dict]:
     """[{"viec": việc làm, "co_so": con số khiến phải làm}] theo thứ tự: chia đội, chuẩn bị trước khi đi, nói gì, mang gì."""
     ra: list[dict] = []
     them = lambda viec, co_so: ra.append({"viec": viec, "co_so": co_so})                                # noqa: E731
     lap, kd, port, roi = h["lap"], h["kd"], h["port"], h["roi"]
     _viec_cua_phong(h, them)
+    _phuong_va_cach_tra(kd, them)
     if port and port["cum"] and not (h.get("doi") or {}).get("phan_cong"):
         them("Ưu tiên gõ cửa quanh các hộp còn nhiều port: " + ", ".join(f"{c['hop']} (còn {_so(c['trong'])})" for c in port["cum"][:3]) + ".",
              f"POP còn {_so(port['trong'])} / {_so(port['tong'])} port, {port['het']} hộp đã hết chỗ.")

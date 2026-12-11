@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 3                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 4                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -52,11 +52,17 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
     ban = _gon({"bán mới": kd.get("ban_90"), "90 ngày trước đó": kd.get("ban_truoc"), "tăng giảm phần trăm": kd.get("doi_pct"),
                 "phần trăm do nơi khác bán vào": kd.get("ngoai_pct"), "phần trăm kèm FPT Play": kd.get("play_pct"), "FPT Play toàn chi nhánh": kd.get("play_chung"),
                 "phần trăm kèm Camera": kd.get("cam_pct"), "Camera toàn chi nhánh": kd.get("cam_chung"),
-                "gói khách hay chọn (phần trăm)": dict(kd.get("goi") or []), "mức giá khách đang mua (phần trăm)": dict(kd.get("gia") or [])})
+                "gói khách hay chọn (phần trăm)": dict(kd.get("goi") or []), "mức giá khách đang mua (phần trăm)": dict(kd.get("gia") or []),
+                "phí hòa mạng khách đã đóng (phần trăm)": dict(kd.get("phi") or []), "cách khách mới trả tiền (phần trăm)": dict(kd.get("tra_tien") or []),
+                "combo khách mới chọn (phần trăm)": dict(kd.get("combo") or []), "phần trăm tự đăng ký online": kd.get("dkol_pct"),
+                "bán 30 ngày gần nhất": kd.get("ban_30"), "30 ngày trước đó": kd.get("ban_30_truoc"), "bán theo tháng": dict(kd.get("theo_thang") or [])})
     return _gon({
         "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"], "phòng đi": _phong_di(h.get("doi")),
         "soát theo luật": {"kết luận": kl["ten"], "lý do nên đi": kl["ung_ho"], "điều cản": kl["can"]},
         "bán 90 ngày của cả POP": ban,
+        "các phường trong POP": [{"phường": p["phuong"], "bán 90 ngày": p["ban_90"], "bán 30 ngày": p["ban_30"], "30 ngày trước đó": p["ban_30_truoc"],
+                                 "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"]}
+                                for p in kd.get("cac_phuong") or []],
         "lắp đặt": _gon({"số ngày thường lắp xong": lap.get("trung_vi"), "phần trăm lắp chậm": lap.get("cham_pct")}),
         "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],
                           "hộp còn nhiều chỗ": [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
