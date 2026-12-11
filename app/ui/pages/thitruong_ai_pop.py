@@ -65,13 +65,13 @@ def kich_ban_pop(h: dict, kl: dict) -> dict:
     return {"ma": "pop", "lenh": f"quet {h['pop']}", "cho": "AI đang viết phân tích và kế hoạch cho cả phòng", "buoc": BUOC, "dong": dong}
 
 
-def kich_ban_chon(ds: list[tuple[dict, dict]], khu: str) -> dict | None:
+def kich_ban_chon(ds: list[tuple[dict, dict]], khu: str, ten: str) -> dict | None:
     if not ds:
         return None
     dong = [_dong("tra", f"{h['pop']}: {so_vn(h['kd']['ban_90'])} hợp đồng / 90 ngày, {h['phuong'] or 'chưa rõ phường'}", 0) for h, _ in ds]
     dong += [_dong("dat" if kl["muc"] == "nen" else "canh", f"đối chiếu luật {h['pop']}: {kl['ten']}", 1) for h, kl in ds]
     dong.append(_dong("ai", f"chuyển {len(ds)} POP cho trợ lý AI so sánh", 2))
-    return {"ma": "chon", "lenh": f"so-sanh --khu {khu}", "cho": "AI đang so các POP", "buoc": BUOC, "dong": dong}
+    return {"ma": "chon", "ten": ten, "lenh": f"tim-pop --khu {khu}", "cho": "AI đang so các POP", "buoc": BUOC, "dong": dong}
 
 
 def ket_thuc(ma: str, kq: dict, lan: int) -> dict:

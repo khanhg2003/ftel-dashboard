@@ -2712,5 +2712,6 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .ag-b.dang { color: #fdba74; border-color: #fb923c; animation: ctr-nhip 1.2s infinite; }
 .ag-b.xong { color: #6ee7b7; border-color: #10b981; }
 .ag-khoi.cho .ag-kq { display: none; }
+#dtt-vung-cp.ag-giau #dtt-cp-ds, #dtt-vung-cp.ag-giau #dtt-cp-map-o { visibility: hidden; height: 0; overflow: hidden; margin: 0; }
 .kl-doi { margin-top: 8px; font-size: 13.5px; color: var(--text-muted); }
 .kl-doi b { color: var(--text); }

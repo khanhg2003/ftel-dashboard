@@ -177,7 +177,8 @@ def cb_ve(tab, phong, pop, khu):
         return [], [*ve.ve_dau(h), va.hop_ket_luan(h, kl)], ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien if bd else an, None, va.kich_ban_pop(h, kl), an, hien
     ds = _goi_y(phong or "", khu)
     bd = _ban_do([(o["pop"], kl, i) for i, (o, _, kl) in enumerate(ds, 1)], ds[0][1]["den"], False) if ds else None
-    kb = va.kich_ban_chon([(h, kl) for _, h, kl in ds], khu)
+    ai_cho = db.ten_phong().get(phong, phong) if phong else "cả chi nhánh"
+    kb = va.kich_ban_chon([(h, kl) for _, h, kl in ds], khu, f"Tìm POP nên đi ở {KHU[khu]} cho {ai_cho}")
     return ve_lua_chon(phong or "", khu, ds), [], [], bd, _ghi_ban_do(bd), hien if bd else an, kb, None, hien if kb else an, an
 
 

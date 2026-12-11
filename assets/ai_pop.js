@@ -7,6 +7,7 @@
     var DAU = {tra: '$', dat: '✓', canh: '!', loi: '✕', ai: '⋯', chuyen: '→'};
     var CHO_TOI_DA = 150;               // giây; quá thì coi như máy chủ không trả lời
     var S = {};                         // trạng thái từng khung: "chon", "pop"
+    var DA_CHAY = {};                   // danh sách POP đã chạy trong phiên này: quay lại thì hiện luôn, khỏi chạy lại
 
     function el(id) { return document.getElementById(id); }
     function tao(the, lop, chu) {
@@ -20,6 +21,12 @@
         var n = el('dtt-ag-' + ma + '-chay');
         if (n) { n.textContent = chu; n.disabled = khoa; }
     }
+    /* chưa chạy thì chưa đưa POP ra (CEO 11/12/2026); chỉ giấu bằng CSS, bản đồ vẫn có kích thước để vẽ sẵn */
+    function giau(co) {
+        var v = el('dtt-vung-cp');
+        if (v) v.classList.toggle('ag-giau', co);
+    }
+    function khoa(kb) { return JSON.stringify([kb.ten, kb.dong]); }
     function dung(ma) {
         var s = S[ma];
         if (s) { clearInterval(s.go); clearInterval(s.dem); }
@@ -85,17 +92,22 @@
         sangBuoc(s, s.ket.loi ? 2 : 3, !s.ket.loi);
         nut(s.kb.ma, '↻ Chạy lại', false);
         if (!s.ket.loi && khung) khung.classList.remove('cho');
+        if (s.kb.ma === 'chon') {
+            giau(false);                                                    // AI lỗi vẫn đưa danh sách theo luật ra
+            if (!s.ket.loi) DA_CHAY[khoa(s.kb)] = true;
+        }
         s.xong = true;
     }
 
     function dat(kb, ma) {                  // máy chủ vẽ lại màn (đổi POP, phòng, khu): khung trở về nút bấm, bài cũ bị xoá cùng lúc
         dung(ma); delete S[ma];
+        if (ma === 'chon') giau(Boolean(kb) && !DA_CHAY[khoa(kb)]);
         var khung = el('dtt-ag-' + ma);
         if (!khung) return;
         khung.classList.add('cho');
         el('dtt-ag-' + ma + '-man').textContent = '';
         nut(ma, '▶ Chạy AI Agent', false);
-        el('dtt-ag-' + ma + '-ten').textContent = !kb ? '' : ma === 'pop' ? 'Quét toàn bộ số liệu của POP và lập kế hoạch cho phòng' : 'So các POP và chọn nơi nên đi trước';
+        el('dtt-ag-' + ma + '-ten').textContent = !kb ? '' : ma === 'pop' ? 'Quét toàn bộ số liệu của POP và lập kế hoạch cho phòng' : kb.ten;
         if (kb) S[ma] = {kb: kb, hang: [], go: null, ket: null, xong: false};
     }
     function chay(ma) {
