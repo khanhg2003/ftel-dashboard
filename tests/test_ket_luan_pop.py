@@ -11,9 +11,15 @@ from tests.test_thi_truong import NAY, _bat, _phong, _tk, pytestmark, sach  # no
 from app import tro_ly
 from app.db import session_scope
 from app.models import AiNhanXet
-from app.thi_truong import ai_pop as ai, doi_di as dd, goi_y_pop as gy, ho_so_pop as hs, ket_luan_pop as klp, vi_tri_pop as vt
+from app.thi_truong import ai_pop as ai, doi_di as dd, ho_so_pop as hs, ket_luan_pop as klp, vi_tri_pop as vt
 
 MOC = [500, 300, 200, 150, 120, 90, 60, 40]
+
+
+def _pop_cua(phong: str) -> str:
+    """POP phòng bán nhiều nhất trong dữ liệu kiểm thử."""
+    df = hs.hop_dong(hs.db.ngay_cuoi(NAY.date()).isoformat())
+    return str(df[(df.phong_code == phong) & (df["pop"] != "")]["pop"].value_counts().index[0])
 
 
 def _h(**them) -> dict:
@@ -55,7 +61,7 @@ def test_canh_bao_dich_vu_khach_hang_khong_lam_doi_ket_luan():
 
 def test_bai_ai_chi_giu_cau_co_so_dung():
     du_lieu = {"pop": "DNGP001", "kinh_doanh_90_ngay": {"ban_90": 110, "huy_lap_pct": 23.6}, "sap_het": 32}
-    bang = ai._bang(du_lieu)
+    bang = ai.bang_so(du_lieu)
     j = {"tom_tat": "Khu này bán 110 hợp đồng, huỷ trước lắp 24%.", "co_hoi": ["32 khách sắp hết trả trước.", "Có 999 hộ mới."], "rui_ro": ["Khách chưa đấu nối nhiều."],
          "ke_hoach": [{"khi": "Hôm đi", "viec": "Ghé 32 khách, mỗi người 2 giờ."}, {"khi": "Lạ", "viec": "Gọi hẹn trước."}, {"khi": "Trước khi đi", "viec": "Giảm cước còn 5000 đồng."}],
          "loi_chao": "Chào anh chị, em bên FPT."}
@@ -63,12 +69,10 @@ def test_bai_ai_chi_giu_cau_co_so_dung():
     assert ra["co_hoi"] == ["32 khách sắp hết trả trước."] and ra["rui_ro"] == [] and "999" not in json.dumps(ra, ensure_ascii=False) and "5000" not in json.dumps(ra)
     assert [m["khi"] for m in ra["ke_hoach"]] == ["Hôm đi", "Hôm đi"], "buổi lạ đổi thành hôm đi"
     assert ai.kiem_pop({**j, "tom_tat": "Khu này bán 777 hợp đồng."}, bang) is None and ai.kiem_pop(None, bang) is None
-    chon = ai.kiem_chon({"tom_tat": "Đi DNGP001 trước.", "thu_tu": [{"pop": "dngp001", "vi_sao": "110 hợp đồng."}, {"pop": "DNGP999", "vi_sao": "x"}]}, bang, {"DNGP001"})
-    assert chon["thu_tu"] == [{"pop": "DNGP001", "vi_sao": "110 hợp đồng."}]
 
 
 def test_ai_tra_mot_cau_lien_thi_khong_bi_tach_thanh_tung_chu():
-    ra = ai.kiem_pop({"tom_tat": "Khu này nên ghé.", "co_hoi": "Bán thêm cho khách mới.", "rui_ro": "", "ke_hoach": []}, ai._bang({}))
+    ra = ai.kiem_pop({"tom_tat": "Khu này nên ghé.", "co_hoi": "Bán thêm cho khách mới.", "rui_ro": "", "ke_hoach": []}, ai.bang_so({}))
     assert ra["co_hoi"] == ["Bán thêm cho khách mới."] and ra["rui_ro"] == []
 
 
@@ -79,31 +83,11 @@ def test_doi_di_la_ca_phong_chia_nhom_theo_khu_va_chi_nhan_viec_cua_phong():
 
     with app.server.test_request_context():
         _bat()
-        pop = gy.lua_chon(_phong(), NAY)[0]["pop"]
+        pop = _pop_cua(_phong())
         h = hs.ho_so(pop, NAY)
         cua, goi_y = dd.doi_di(h, _phong()), dd.doi_di(h, "")
     assert cua["phong"] == _phong() and not cua["goi_y"] and cua["so_nguoi"] > 0 and cua["so_nhom"] == -(-cua["so_nguoi"] // dd.NGUOI_MOT_NHOM)
     assert cua["cho_lap_cua_phong"] <= h["lap"]["cho"] and cua["sap_het_cua_phong"] <= h["het_han"]["so"] and goi_y["goi_y"]
-
-
-def test_goi_y_tach_rieng_da_nang_va_quang_nam():
-    from app.ui.app import app
-
-    with app.server.test_request_context():
-        _bat()
-        for khu in ("DNG", "QNM"):
-            assert all(o["pop"].startswith(khu) for o in gy.lua_chon("", NAY, khu=khu))
-
-
-def test_pop_co_hop_dong_lech_khu_khong_hien_hai_lan(monkeypatch):
-    dong = [{"pop": "QNMP999", "khu": khu, "loai": loai, "xep": 1} for khu, loai in (("QNM", "ban_moi"), ("DNG", "giu_khach"))]
-    monkeypatch.setattr(gy, "_bang_pop", lambda _ngay: dong)
-    from app.ui.app import app
-
-    with app.server.test_request_context():
-        _bat()
-        ds = gy.lua_chon("", NAY, khu="QNM")
-    assert [o["pop"] for o in ds].count("QNMP999") == 1 and next(o for o in ds if o["pop"] == "QNMP999")["loai"] == "ban_moi"
 
 
 def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
@@ -124,7 +108,7 @@ def test_ai_goi_mot_lan_roi_nho_va_khong_gui_ten_khach(monkeypatch):
 
     with app.server.test_request_context():
         _bat()
-        h = hs.ho_so(gy.lua_chon(_phong(), NAY)[0]["pop"], NAY)
+        h = hs.ho_so(_pop_cua(_phong()), NAY)
         kl = klp.ket_luan(h, klp.moc_ban(h["den"]))
         login_user(_tk("admin"))
         a, b = ai.phan_tich_pop(h, kl, current_user), ai.phan_tich_pop(h, kl, current_user)
@@ -139,7 +123,7 @@ def test_vi_tri_lay_tu_hop_cap_khong_co_thi_uoc_theo_phuong_va_noi_ro():
     with app.server.test_request_context():
         _bat()
         den = hs.db.ngay_cuoi(NAY.date())
-        pop = gy.lua_chon(_phong(), NAY)[0]["pop"]
+        pop = _pop_cua(_phong())
         rong = pd.DataFrame(columns=["nhanh", "ngay", "ten", "pop", "tong", "trong", "lat", "lon"])
         uoc = vt.vi_tri(pop, den, rong)
         hop = pd.DataFrame([{"pop": pop, "ten": f"A/{i}", "tong": 16, "trong": i, "lat": 16.06 + i / 1000, "lon": 108.21} for i in range(3)])

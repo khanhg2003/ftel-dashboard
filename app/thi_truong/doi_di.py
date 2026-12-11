@@ -31,6 +31,14 @@ def chia_nhom(so_nhom: int, khu: list[str]) -> list[dict]:
     return [x for x in ra if x["nhom"]]
 
 
+def nguoi_dang_ban(tat: pd.DataFrame, phong: str, den) -> set[str]:
+    """Acc của phòng có hợp đồng trong `NGAY_SALE` ngày tới `den`, không tính trưởng phòng."""
+    d = pd.Timestamp(den)
+    moi = hs.ban_that(tat[(tat.phong_code == phong) & (tat.tao > d - pd.Timedelta(days=NGAY_SALE)) & (tat.tao <= d)])
+    sale = set(moi.acc_norm.dropna()) - {""}
+    return sale - acc_truong_phong(sale)
+
+
 def doi_di(h: dict, phong: str) -> dict | None:
     """Phòng đi POP này (`phong` rỗng: gợi ý phòng bán nhiều nhất ở đây) và phần việc của riêng phòng. None khi không phòng nào bán ở POP."""
     tat = hs.hop_dong(h["den"].isoformat())
@@ -41,10 +49,8 @@ def doi_di(h: dict, phong: str) -> dict | None:
         if gan.empty:
             return None
         phong = str(gan.phong_code.value_counts().index[0])
-    cua, d = x[x.phong_code == phong], pd.Timestamp(h["den"])
-    moi = hs.ban_that(tat[(tat.phong_code == phong) & (tat.tao > d - pd.Timedelta(days=NGAY_SALE)) & (tat.tao <= d)])
-    sale = set(moi.acc_norm.dropna()) - {""}
-    sale -= acc_truong_phong(sale)
+    cua = x[x.phong_code == phong]
+    sale = nguoi_dang_ban(tat, phong, h["den"])
     so_nhom = math.ceil(len(sale) / NGUOI_MOT_NHOM)
     return {"phong": phong, "ten": ten.get(phong, phong), "goi_y": goi_y, "ban_90_cua_phong": len(hs.ban_that(hs.khung(cua, h["den"])[0])),
             "so_nguoi": len(sale), "so_nhom": so_nhom, "phan_cong": chia_nhom(so_nhom, _khu_di(h)),

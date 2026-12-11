@@ -153,7 +153,7 @@ def _sr_cd() -> pd.DataFrame:
         return pd.DataFrame(columns=["so_hd", "nhom_ct", "ly_do_mat_kn", "ngay_do"])
 
 
-def _canh_bao(x: pd.DataFrame) -> dict | None:
+def canh_bao_khach(x: pd.DataFrame) -> dict | None:
     """Dịch vụ khách hàng đã dò ra gì ở khách của POP (nguy cơ rời mạng, lý do mất kết nối, hạ tầng)."""
     sr = _sr_cd()
     if sr.empty:
@@ -172,7 +172,7 @@ def _diem_phuong(gio_iso: str) -> list[dict]:
     return (dp.bang_diem(datetime.fromisoformat(gio_iso)) or {}).get("phuong", [])
 
 
-def _lan_di(phuong: str, now: datetime) -> dict | None:
+def lan_di_cua(phuong: str, now: datetime) -> dict | None:
     """Lần gần nhất có đội đi thị trường ở phường chính (None: phường không nằm trong bảng điểm phường)."""
     k = dv.khoa(phuong)
     ds = _diem_phuong(now.replace(minute=0, second=0, microsecond=0).isoformat())
@@ -192,7 +192,7 @@ def trien_khai(x: pd.DataFrame, tat: pd.DataFrame, den: date) -> dict:
     return {"trung_vi": trung_vi, "cham_pct": cham, "cham_chung": do(tat)[1], "cho": len(cho)}
 
 
-def _roi(pop: str, hop: pd.DataFrame) -> dict | None:
+def roi_kem_muc(pop: str, hop: pd.DataFrame) -> dict | None:
     """Rời mạng của POP kèm mức so sánh: lượt rời trên 100 port đang dùng (ước tính, vì file không có số thuê bao của POP)."""
     r = roi_pop.cua_pop(pop)
     if not r:
@@ -222,7 +222,7 @@ def _sr() -> pd.DataFrame:
         return pd.DataFrame(columns=["so_hd", "loai_yc", "nguyen_nhan_1", "ngay_yc"])
 
 
-def _yeu_cau(x: pd.DataFrame) -> dict | None:
+def yeu_cau_khach(x: pd.DataFrame) -> dict | None:
     """Yêu cầu của khách ghép về POP qua số hợp đồng (chỉ khách có hợp đồng trong 13 tháng đã nạp mới ghép được)."""
     sr = _sr()
     if sr.empty:
@@ -302,11 +302,11 @@ def ho_so(pop: str, now: datetime, xem_dvkh: bool = False) -> dict | None:
     kt = (nl or {}).get("kt")
     h = {"pop": pop, "den": den, "khu": db.TEN_KHU[x.khu.mode().iloc[0]], "phuong": db.ten_dep(chinh),
          "phuong_khac": [db.ten_dep(str(p)) for p, n in phuong.iloc[1:4].items() if n >= 10],
-         "kd": kinh_doanh(x, tat, den, db.ten_phong()), "lap": trien_khai(x, tat, den), "roi": _roi(pop, hop), "port": _port(pop, hop),
-         "yeu_cau": _yeu_cau(x), "dvkh_phuong": d, "dvkh_cu": dvkh["tuoi"] if dvkh and dvkh["cu"] else None,
+         "kd": kinh_doanh(x, tat, den, db.ten_phong()), "lap": trien_khai(x, tat, den), "roi": roi_kem_muc(pop, hop), "port": _port(pop, hop),
+         "yeu_cau": yeu_cau_khach(x), "dvkh_phuong": d, "dvkh_cu": dvkh["tuoi"] if dvkh and dvkh["cu"] else None,
          "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "nang_luc": nl["tt"] if nl else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None,
-         "het_han": sap_het_han(x, den), "trang_thai": tinh_trang_khach(x, tat), "canh_bao": _canh_bao(x), "dvkh_chung": dvkh["tb"] if dvkh else None,
-         "lan_di": _lan_di(db.ten_dep(chinh), now) if chinh else None}
+         "het_han": sap_het_han(x, den), "trang_thai": tinh_trang_khach(x, tat), "canh_bao": canh_bao_khach(x), "dvkh_chung": dvkh["tb"] if dvkh else None,
+         "lan_di": lan_di_cua(db.ten_dep(chinh), now) if chinh else None}
     h["thieu"] = _thieu(h)
     if not xem_dvkh:
         h.update(yeu_cau=None, canh_bao=None, dvkh_phuong=None, an_dvkh=True)

@@ -1,14 +1,12 @@
 /* =====================================================================
-   Khung "AI Agent" của màn Chọn POP (/dithitruong): bấm nút thì terminal gõ từng bước, chờ máy chủ, rồi mới mở bài.
-   CHỈ diễn kịch bản máy chủ gửi (số thật của POP) và kết quả thật; chữ luôn đi qua textContent. Dùng chung kiểu terminal của Đội AI (.ctr).
+   Khung "AI Agent" của màn Chọn POP (/dithitruong): bấm nút thì terminal ghi từng việc máy đang làm, chờ máy chủ, chờ AI.
+   CHỈ ghi dòng máy chủ gửi về sau khi đã làm (kèm giờ máy chủ), không phát lại số có sẵn; chữ luôn đi qua textContent. Dùng chung kiểu terminal của Đội AI (.ctr).
    ===================================================================== */
 (function () {
     'use strict';
     var DAU = {tra: '$', dat: '✓', canh: '!', loi: '✕', ai: '⋯', chuyen: '→'};
-    var CHO_TOI_DA = 150;               // giây; quá thì coi như máy chủ không trả lời
+    var CHO_TOI_DA = 180;               // giây; quá thì coi như máy chủ không trả lời
     var S = {};                         // trạng thái từng khung: "chon", "pop"
-    var DA_CHAY = {};                   // danh sách POP đã chạy trong phiên này: quay lại thì hiện luôn, khỏi chạy lại
-
     function el(id) { return document.getElementById(id); }
     function tao(the, lop, chu) {
         var e = document.createElement(the);
@@ -21,12 +19,6 @@
         var n = el('dtt-ag-' + ma + '-chay');
         if (n) { n.textContent = chu; n.disabled = khoa; }
     }
-    /* chưa chạy thì chưa đưa POP ra (CEO 11/12/2026); chỉ giấu bằng CSS, bản đồ vẫn có kích thước để vẽ sẵn */
-    function giau(co) {
-        var v = el('dtt-vung-cp');
-        if (v) v.classList.toggle('ag-giau', co);
-    }
-    function khoa(kb) { return JSON.stringify([kb.ten, kb.dong]); }
     function dung(ma) {
         var s = S[ma];
         if (s) { clearInterval(s.go); clearInterval(s.dem); }
@@ -61,7 +53,7 @@
                 }
                 sangBuoc(s, x[2]);
                 d = tao('div', 'dong go ' + x[0]);
-                d.appendChild(tao('span', 'd-gio', gio())); d.appendChild(tao('span', 'd-dau', DAU[x[0]] || '›')); d.appendChild(tao('span', 'd-chu', ''));
+                d.appendChild(tao('span', 'd-gio', x[3] || gio())); d.appendChild(tao('span', 'd-dau', DAU[x[0]] || '›')); d.appendChild(tao('span', 'd-chu', ''));
                 s.than.appendChild(d); chu = x[1]; vi = 0;
             }
             vi += 3;
@@ -71,37 +63,32 @@
         }, 24);
     }
     function cho(s) {
-        var d = tao('div', 'dong cho'), t = tao('span', 'd-chu', s.kb.cho + '…'), giay = 0;
+        var d = tao('div', 'dong cho'), t = tao('span', 'd-chu', s.cho + '…'), giay = 0;
         d.appendChild(tao('i', 'd-quay')); d.appendChild(t);
         s.than.appendChild(d); s.than.scrollTop = s.than.scrollHeight; s.dong_cho = d;
-        sangBuoc(s, 2);
+        sangBuoc(s, s.buoc_cho);
         s.dem = setInterval(function () {
-            giay += 1; t.textContent = s.kb.cho + '… ' + giay + 's';
-            if (giay >= CHO_TOI_DA) { s.ket = {dong: [['loi', 'Máy chủ không trả lời. Bấm chạy lại.', 3]], loi: true}; xepKet(s); }
+            giay += 1; t.textContent = s.cho + '… ' + giay + 's';
+            if (giay >= CHO_TOI_DA) { s.ket = {dong: [['loi', 'Máy chủ không trả lời. Bấm chạy lại.', s.buoc_cho]], loi: true}; them(s, s.ket.dong); }
         }, 1000);
     }
-    function xepKet(s) {
+    function them(s, dong) {                // thôi chờ, ghi thêm dòng mới
         clearInterval(s.dem);
         if (s.dong_cho) { s.dong_cho.remove(); s.dong_cho = null; }
-        s.hang = s.hang.concat(s.ket.dong);
+        s.hang = s.hang.concat(dong);
         if (!s.go) chayHang(s);
     }
     function ketThuc(s) {
         if (s.hang.length) { chayHang(s); return; }
         var khung = el('dtt-ag-' + s.kb.ma);
-        sangBuoc(s, s.ket.loi ? 2 : 3, !s.ket.loi);
+        sangBuoc(s, s.ket.loi ? s.buoc_cho : 2, !s.ket.loi);
         nut(s.kb.ma, '↻ Chạy lại', false);
         if (!s.ket.loi && khung) khung.classList.remove('cho');
-        if (s.kb.ma === 'chon') {
-            giau(false);                                                    // AI lỗi vẫn đưa danh sách theo luật ra
-            if (!s.ket.loi) DA_CHAY[khoa(s.kb)] = true;
-        }
         s.xong = true;
     }
 
     function dat(kb, ma) {                  // máy chủ vẽ lại màn (đổi POP, phòng, khu): khung trở về nút bấm, bài cũ bị xoá cùng lúc
         dung(ma); delete S[ma];
-        if (ma === 'chon') giau(Boolean(kb) && !DA_CHAY[khoa(kb)]);
         var khung = el('dtt-ag-' + ma);
         if (!khung) return;
         khung.classList.add('cho');
@@ -115,19 +102,31 @@
         if (!s) return;
         dung(ma);
         s.hang = s.kb.dong.slice(); s.ket = null; s.xong = false; s.go = null; s.dong_cho = null;
+        s.cho = s.kb.cho; s.buoc_cho = s.kb.buoc_cho;
         el('dtt-ag-' + ma).classList.add('cho');
         nut(ma, 'Đang chạy…', true);
         dungMan(s);
         chayHang(s);
     }
-    function xong(x) {
+    function dung_cho(x) {                  // chỉ nhận kết quả của đúng lượt đang chạy trên khung này
         var s = x && S[x.ma];
-        if (!s || s.xong || !s.than) return;
+        return !s || s.xong || !s.than || s.ket || x.khoa !== s.kb.khoa ? null : s;
+    }
+    function gom(x) {                       // máy chủ đã đọc xong số: ghi ra rồi chờ AI
+        var s = dung_cho(x);
+        if (!s) return;
+        if (x.loi) { s.ket = x; them(s, x.dong); return; }
+        s.cho = x.cho; s.buoc_cho = x.buoc_cho;
+        them(s, x.dong);
+    }
+    function xong(x) {
+        var s = dung_cho(x);
+        if (!s) return;
         s.ket = x;
-        xepKet(s);
+        them(s, x.dong);
     }
 
-    if (typeof module !== 'undefined' && module.exports) { module.exports = {dat: dat, chay: chay, xong: xong}; return; }
+    if (typeof module !== 'undefined' && module.exports) { module.exports = {dat: dat, chay: chay, gom: gom, xong: xong}; return; }
     var khong = function () { return window.dash_clientside.no_update; };
     window.dash_clientside = Object.assign(window.dash_clientside || {}, {
         dtt_ag: {
@@ -135,6 +134,7 @@
             datPop: function (kb) { dat(kb, 'pop'); return khong(); },
             chayChon: function (n) { if (n) chay('chon'); return khong(); },
             chayPop: function (n) { if (n) chay('pop'); return khong(); },
+            gom: function (x) { gom(x); return khong(); },
             xong: function (x) { xong(x); return khong(); }
         }
     });

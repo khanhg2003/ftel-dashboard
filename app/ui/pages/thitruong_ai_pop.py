@@ -1,13 +1,13 @@
-"""Phần vẽ của màn "Chọn POP": kết luận nên đi / không (luật), khung AI Agent (bấm mới chạy, terminal diễn các bước bằng số thật, `assets/ai_pop.js`)
-và bài AI. Kịch bản terminal CHỈ ghi việc máy làm thật, không bịa dòng nào."""
+"""Phần vẽ của màn "Chọn POP": các POP AI chọn, bài AI của một POP, kết luận soát theo luật và khung AI Agent (bấm mới chạy, `assets/ai_pop.js`).
+Terminal CHỈ ghi việc máy đang làm thật, mỗi dòng mang giờ của máy chủ; không phát lại số đã tính sẵn."""
 from __future__ import annotations
 
 from dash import dcc, html
 
+from app.thoi_gian import gio_viet_nam
 from app.ui.components import so_vn
 
 MAU = {"nen": "nen", "can_nhac": "can", "chua": "chua"}
-BUOC = ("Thu số liệu", "Đối chiếu luật", "AI phân tích", "Soát số")
 
 
 def nhan(kl: dict) -> html.Span:
@@ -27,6 +27,7 @@ def _doi(h: dict) -> html.Div | None:
 def hop_ket_luan(h: dict, kl: dict) -> html.Div:
     ds = lambda ten, muc, trong: html.Div([html.H5(ten), html.Ul([html.Li(x) for x in muc]) if muc else html.Div(trong, className="hs-trong")])      # noqa: E731
     return html.Div([
+        html.Div("Soát theo luật cố định (không phải AI)", className="kl-nguon"),
         html.Div([nhan(kl), html.Span(["Đi để ", html.B(kl["muc_dich"])] if kl["muc"] != "chua" else "", className="kl-de"),
                   html.Span(kl["chac"], className="kl-chac")], className="kl-dau"),
         html.Div(kl["thay_vao"], className="kl-thay") if kl["thay_vao"] else None,
@@ -35,9 +36,54 @@ def hop_ket_luan(h: dict, kl: dict) -> html.Div:
     ], className=f"hs-khoi kl-hop {MAU[kl['muc']]}")
 
 
+# ------------------------------------------------------------------ POP do AI chọn
+def _so_o(nhan_o: str, gia_tri: str, phu: str = "", mau: str = "") -> html.Div:
+    return html.Div([html.Small(nhan_o), html.B(gia_tri), html.Span(phu, className=mau) if phu else None], className="cp-so")
+
+
+def _the(m: dict, i: int) -> html.Div:
+    so = m["so"]
+    doi = so.get("doi_phan_tram")
+    trong, tong = so.get("port_trong"), so.get("port_tong")
+    phong = so.get("phong_di_ban_o_day_180_ngay")
+    return html.Div([
+        html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span(m["muc_dich"], className="cp-loai phu") if m["muc_dich"] else None], className="cp-dau"),
+        html.Div([html.B(m["pop"]), html.Span(so.get("phuong") or "chưa rõ phường")], className="cp-ten"),
+        html.P(m["vi_sao"] or "AI viết con số không khớp số liệu nên câu giải thích đã bị bỏ. Xem số bên dưới.", className="cp-vi"),
+        html.P([html.B("Việc: "), m["viec"]], className="cp-vi") if m["viec"] else None,
+        html.Div(f"Lưu ý: {m['luu_y']}", className="cp-can") if m["luu_y"] else None,
+        html.Div([_so_o("Bán 90 ngày", so_vn(so.get("ban_90_ngay") or 0), "" if doi is None else f"{'▲' if doi >= 0 else '▼'} {abs(doi)}%", "tang" if (doi or 0) >= 0 else "giam"),
+                  _so_o("Rời mạng năm nay", "chưa có" if so.get("roi_mang_nam_nay") is None else so_vn(so["roi_mang_nam_nay"])),
+                  _so_o("Port trống", "chưa có" if trong is None else so_vn(trong), f"{trong * 100 / tong:.0f}% còn trống" if tong else "")], className="cp-luoi-so"),
+        html.Div(f"Phòng này bán ở đây: {so_vn(phong)} hợp đồng (180 ngày)", className="desc") if phong is not None else None,
+        html.Button("Xem hồ sơ và cách đi →", id={"type": "dtt-cp-mo", "pop": m["pop"]}, n_clicks=0, className="btn primary cp-nut"),
+    ], className="cp-the")
+
+
+def hop_ai_chon(bai: dict, khu_ten: str, ten: str) -> list:
+    bo_qua = None if not bai["bo_qua"] else html.Div([
+        html.H5("AI đã xét nhưng không chọn"),
+        html.Ul([html.Li([html.Button(m["pop"], id={"type": "dtt-cp-goi", "pop": m["pop"]}, n_clicks=0, className="ai-pop"), html.Span(m["vi_sao"])]) for m in bai["bo_qua"]]),
+    ], className="ai-bo-qua")
+    return [
+        html.H3(f"AI chọn {len(bai['chon'])} POP ở {khu_ten} cho {ten}", className="cp-tieu"),
+        html.Div(f"Chọn từ {bai['so_pop']} POP, lúc {bai.get('luc', '')}. Lý do do AI viết. Số trên thẻ máy đọc thẳng từ dữ liệu."
+                 + (f" Đã bỏ {bai['bo']} câu có số không khớp." if bai["bo"] else ""), className="desc"),
+        html.P(bai["tom_tat"], className="ai-tom") if bai["tom_tat"] else None,
+        html.Div([_the(m, i) for i, m in enumerate(bai["chon"], 1)], className="cp-luoi"),
+        bo_qua,
+        html.Div([html.B("Để lần sau chọn chắc hơn: "), bai["nen_ghi_them"]], className="ai-ghi-them") if bai["nen_ghi_them"] else None,
+    ]
+
+
+def hop_ai_noi(i: int, m: dict) -> html.Div:
+    """Trên hồ sơ của một POP AI đã chọn: nhắc lại AI nói gì."""
+    return html.Div([html.Span(f"AI chọn thứ {i}", className="ai-hang"), html.Span(" ".join(x for x in (m["vi_sao"], m["viec"]) if x))], className="hs-khoi ai-noi")
+
+
 # ------------------------------------------------------------------ khung AI Agent
 def khoi_agent(ma: str) -> html.Div:
-    """Khung dựng sẵn (ẩn tới khi có kịch bản): nút chạy, terminal do `ai_pop.js` điền, bài AI do máy chủ điền."""
+    """Khung dựng sẵn (ẩn tới khi có kịch bản): nút chạy, terminal do `ai_pop.js` điền, bài AI của một POP do máy chủ điền."""
     return html.Div([
         html.Div([html.Span("AI AGENT", className="ai-dau"), html.B(id=f"dtt-ag-{ma}-ten"),
                   html.Button("▶ Chạy AI Agent", id=f"dtt-ag-{ma}-chay", n_clicks=0, className="btn primary ag-nut")], className="ag-dau"),
@@ -49,41 +95,46 @@ def khoi_agent(ma: str) -> html.Div:
 
 
 def _dong(muc: str, chu: str, buoc: int) -> list:
-    return [muc, chu, buoc]
+    return [muc, chu, buoc, f"{gio_viet_nam():%H:%M:%S}"]
 
 
-def kich_ban_pop(h: dict, kl: dict) -> dict:
-    kd, port, roi, d = h["kd"], h["port"], h["roi"], h.get("doi")
-    doi = "" if kd["doi_pct"] is None else f", {'+' if kd['doi_pct'] >= 0 else ''}{kd['doi_pct']}% so 90 ngày trước"
-    dong = [_dong("tra", f"kinh_doanh: {so_vn(kd['ban_90'])} hợp đồng trong 90 ngày{doi}", 0),
-            _dong("tra", f"cham_soc_khach: {so_vn(h['het_han']['so'])} khách sắp hết trả trước, " + (f"{so_vn(roi['tong'])} lượt rời mạng" if roi else "chưa có số rời mạng"), 0),
-            _dong("tra", f"ky_thuat: {so_vn(h['lap']['cho'])} hợp đồng chờ lắp · ha_tang: " + (f"{so_vn(port['trong'])}/{so_vn(port['tong'])} port trống" if port else "chưa có số port"), 0)]
-    if d:
-        dong.append(_dong("chuyen", f"đội đi: {d['ten']}, {d['so_nguoi']} người, chia {d['so_nhom']} nhóm", 0))
-    dong += [_dong("dat", f"đối chiếu luật: {kl['ten']} ({len(kl['ung_ho'])} lý do nên đi, {len(kl['can'])} điều cản)", 1),
-             _dong("ai", "chuyển số đã gộp cho trợ lý AI, không kèm tên khách", 2)]
-    return {"ma": "pop", "lenh": f"quet {h['pop']}", "cho": "AI đang viết phân tích và kế hoạch cho cả phòng", "buoc": BUOC, "dong": dong}
+def kich_ban_pop(h: dict) -> dict:
+    return {"ma": "pop", "khoa": h["pop"], "lenh": f"phan-tich {h['pop']}", "cho": "AI đang viết phân tích và kế hoạch cho cả phòng", "buoc_cho": 1,
+            "buoc": ("Gửi số", "AI phân tích", "Soát số"),
+            "dong": [["ai", f"gửi số của {h['pop']} đang hiện trên trang cho trợ lý AI, không kèm tên khách", 0]]}
 
 
-def kich_ban_chon(ds: list[tuple[dict, dict]], khu: str, ten: str) -> dict | None:
-    if not ds:
-        return None
-    dong = [_dong("tra", f"{h['pop']}: {so_vn(h['kd']['ban_90'])} hợp đồng / 90 ngày, {h['phuong'] or 'chưa rõ phường'}", 0) for h, _ in ds]
-    dong += [_dong("dat" if kl["muc"] == "nen" else "canh", f"đối chiếu luật {h['pop']}: {kl['ten']}", 1) for h, kl in ds]
-    dong.append(_dong("ai", f"chuyển {len(ds)} POP cho trợ lý AI so sánh", 2))
-    return {"ma": "chon", "ten": ten, "lenh": f"tim-pop --khu {khu}", "cho": "AI đang so các POP", "buoc": BUOC, "dong": dong}
+def kich_ban_chon(khu: str, phong: str, ten: str) -> dict:
+    """Chưa có dòng nào: máy chủ đọc số xong mới ghi (`gom_xong`)."""
+    return {"ma": "chon", "khoa": f"{phong}|{khu}", "ten": ten, "lenh": f"chon-pop --khu {khu}", "cho": "máy chủ đang đọc số liệu của mọi POP", "buoc_cho": 0,
+            "buoc": ("Đọc số liệu", "AI chọn POP", "Soát số"), "dong": []}
 
 
-def ket_thuc(ma: str, kq: dict, lan: int) -> dict:
+def gom_xong(dem: dict, khoa: str, khu_ten: str, lan: int) -> dict:
+    """Các dòng terminal sau khi đã đọc số thật: đọc được gì, thiếu gì."""
+    if not dem:
+        return {"ma": "chon", "khoa": khoa, "lan": lan, "loi": True, "dong": [_dong("loi", f"Chưa có hợp đồng nào ở {khu_ten} để phân tích.", 0)]}
+    dong = [_dong("dat", f"đã đọc {so_vn(dem['hop_dong'])} hợp đồng của {dem['pop']} POP ở {khu_ten} (13 tháng, tới {dem['den']})", 0),
+            _dong("dat" if dem["pop_co_port"] else "canh", f"port trống: {dem['pop_co_port']}/{dem['pop']} POP có số", 0),
+            _dong("dat" if dem["pop_co_roi"] else "canh", f"rời mạng: {dem['pop_co_roi']}/{dem['pop']} POP có số", 0),
+            _dong("dat", f"nhật ký thị trường 180 ngày: {dem['nhat_ky']} buổi", 0) if dem["nhat_ky"]
+            else _dong("canh", "nhật ký thị trường: chưa có buổi nào, AI chưa học được gì từ thực địa", 0)]
+    if not dem["dvkh"]:
+        dong.append(_dong("canh", "không gửi số Dịch vụ khách hàng (tài khoản này không được xem)", 0))
+    dong.append(_dong("ai", f"gửi bảng số của cả {dem['pop']} POP cho trợ lý AI tự chọn, không kèm tên khách", 1))
+    return {"ma": "chon", "khoa": khoa, "lan": lan, "loi": False, "dong": dong, "cho": f"AI đang đọc {dem['pop']} POP và tự chọn", "buoc_cho": 1}
+
+
+def ket_thuc(ma: str, khoa: str, kq: dict, lan: int) -> dict:
     """Các dòng cuối của terminal sau khi máy chủ có kết quả."""
     if not kq["kq"]:
-        dong = [_dong("loi", kq["loi"] or "Không có gì để phân tích.", 3)]
+        dong = [_dong("loi", kq["loi"] or "Không có gì để phân tích.", 1)]
     elif kq.get("cu"):
-        dong = [_dong("dat", "đã có bài cho số liệu ngày này, dùng lại (không gọi AI nữa)", 3)]
+        dong = [_dong("dat", f"đúng bộ số này AI đã làm lúc {kq['kq'].get('luc', '')}: dùng lại bài đó, không gọi AI nữa", 2)]
     else:
         bo = kq["kq"].get("bo", 0)
-        dong = [_dong("dat", f"AI trả bài sau {kq.get('giay', 0)} giây", 2), _dong("dat" if not bo else "canh", "soát số: mọi câu khớp số liệu" if not bo else f"soát số: bỏ {bo} câu có số không khớp", 3)]
-    return {"ma": ma, "lan": lan, "dong": dong, "loi": not kq["kq"]}
+        dong = [_dong("dat", f"AI trả bài sau {kq.get('giay', 0)} giây", 1), _dong("dat" if not bo else "canh", "soát số: mọi câu khớp số liệu" if not bo else f"soát số: bỏ {bo} câu có số không khớp", 2)]
+    return {"ma": ma, "khoa": khoa, "lan": lan, "dong": dong, "loi": not kq["kq"]}
 
 
 def hop_ai_pop(kq: dict) -> html.Div | None:
@@ -97,14 +148,4 @@ def hop_ai_pop(kq: dict) -> html.Div | None:
         html.H5("Kế hoạch cho cả phòng"),
         html.Div([html.Div([html.Span(m["khi"], className="ai-khi"), html.Span(m["viec"])], className="ai-viec") for m in bai["ke_hoach"]]),
         html.Div([html.H5("Lời mở đầu khi gõ cửa"), html.Blockquote(bai["loi_chao"], className="ai-chao")]) if bai["loi_chao"] else None,
-    ], className="ai-hop")
-
-
-def hop_ai_chon(kq: dict) -> html.Div | None:
-    bai = kq["kq"]
-    if not bai:
-        return None
-    return html.Div([
-        html.P(bai["tom_tat"], className="ai-tom"),
-        html.Ol([html.Li([html.Button(m["pop"], id={"type": "dtt-cp-goi", "pop": m["pop"]}, n_clicks=0, className="ai-pop"), html.Span(m["vi_sao"])]) for m in bai["thu_tu"]], className="ai-thu-tu"),
     ], className="ai-hop")

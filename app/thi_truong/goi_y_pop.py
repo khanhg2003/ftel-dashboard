@@ -1,25 +1,9 @@
-"""Nhiều POP để phòng tự chọn, và việc cần chuẩn bị khi đi một POP (CEO 10/12/2026: không đưa một POP rồi bảo phòng đi, phải có nhiều lựa chọn kèm cơ sở).
-
-`lua_chon` lấy các POP đã có mục đích của `pop_uu_tien.bang`, ưu tiên POP phòng đang bán, xen kẽ các mục đích để phòng so sánh; thiếu thì bù POP phòng bán nhiều nhất.
-`viec_can_lam` là luật cố định (không dùng AI): mỗi việc đi kèm con số làm cơ sở.
-"""
+"""Việc cần chuẩn bị khi đi một POP. Luật cố định (không dùng AI): mỗi việc đi kèm con số làm cơ sở. Chọn POP nào là việc của AI (`ai_chon.py`)."""
 from __future__ import annotations
 
-from datetime import datetime
-
-import pandas as pd
-
-from app.bo_nho import nho
 from app.thi_truong import doi_di as dd
-from app.thi_truong import ha_tang, roi_pop
 from app.thi_truong import ho_so_pop as hs
-from app.thi_truong import dia_ban as db
-from app.thi_truong import pop_uu_tien as pu
 
-SO_LUA_CHON = 5
-XET_MOI_MUC = 8              # trong mỗi mục đích, xét ngần này POP hạng cao rồi ưu tiên POP phòng bán nhiều (để mỗi phòng ra địa bàn của mình)
-PHONG_TOI_THIEU = 5          # phòng bán từ ngần này hợp đồng trong 180 ngày ở POP thì coi là địa bàn phòng đang có
-THU_TU_CHON = ("ban_moi", "giu_khach", "thuong_hieu", "ha_tang", "chat_luong")       # mục đích đi bán / chăm trước, mục đích "chưa bán" sau
 LECH_BAN_KEM = 5             # bán kèm thấp hơn mức chung từ ngần này điểm % thì nêu
 NGOAI_CAO = 15               # % hợp đồng nơi khác bán vào đáng nêu
 
@@ -44,85 +28,10 @@ def _le(v) -> str:
     return f"{v:g}".replace(".", ",")
 
 
-def _xen_ke(rows: list[dict]) -> list[dict]:
-    """Lấy lần lượt mỗi mục đích một POP (POP hạng cao trước)."""
-    nhom = [sorted((r for r in rows if r["loai"] == k), key=lambda r: r["xep"]) for k in THU_TU_CHON]
-    ra: list[dict] = []
-    for i in range(max((len(n) for n in nhom), default=0)):
-        ra += [n[i] for n in nhom if i < len(n)]
-    return ra
-
-
 def ly_do_ngan(nhan: str) -> str:
     """File ghi "Nhóm - lý do": chỉ giữ phần lý do cho dễ đọc."""
     chu = nhan.split(" - ", 1)[-1].strip()
     return "Không ghi lý do" if chu.lower() == "không có" else chu
-
-
-def _uu_tien_quen(rows: list[dict], quen: pd.Series) -> list[dict]:
-    """Xếp lại trong từng mục đích: trong các POP hạng cao nhất, POP phòng bán nhiều đứng trước."""
-    ra = []
-    for loai in THU_TU_CHON:
-        top = sorted((r for r in rows if r["loai"] == loai), key=lambda r: r["xep"])[:XET_MOI_MUC]
-        ra += [{**r, "xep": i} for i, r in enumerate(sorted(top, key=lambda r: -quen.get(r["pop"], 0)))]
-    return ra
-
-
-def vi_sao(loai: str, o: dict) -> str:
-    tang = "" if o["doi_pct"] is None else f", {'tăng' if o['doi_pct'] >= 0 else 'giảm'} {abs(o['doi_pct'])}% so 90 ngày trước"
-    if loai == "ban_moi":
-        return f"Nhu cầu cao: {_so(o['ban_90'])} hợp đồng trong 90 ngày{tang}." + (" Còn port để lắp." if o["port_trong"] else "")
-    if loai == "giu_khach":
-        ly = f", nhiều nhất do “{ly_do_ngan(o['ly_do'])}”" if o["ly_do"] else ""
-        return (f"Đang mất khách: {_so(o['roi'])} lượt rời mạng trong năm{ly}." if o["roi"] else "Khu này cần chăm và giữ khách trước.")
-    if loai == "thuong_hieu":
-        return f"Lâu chưa đội nào đi tới: {_so(o['ban_90'])} hợp đồng trong 90 ngày{tang}."
-    if loai == "ha_tang":
-        return "Nhu cầu cao nhưng gần hết port: đi để lập đề xuất hạ tầng, chưa đẩy bán."
-    if loai == "chat_luong":
-        return "Kỹ thuật đang quá tải: chăm khách và xử lý tồn trước, chưa đẩy bán."
-    return f"Địa bàn phòng đang bán: {_so(o['ban_90'])} hợp đồng cả POP trong 90 ngày{tang}."
-
-
-@nho("so_lieu", 300)
-def _bang_pop(ngay_iso: str) -> list[dict]:
-    return pu.bang(datetime.fromisoformat(f"{ngay_iso}T12:00:00"))["dong"]
-
-
-def lua_chon(phong: str, now: datetime, so: int = SO_LUA_CHON, khu: str = "") -> list[dict]:
-    """Tối đa `so` POP cho phòng (`phong` rỗng = cả chi nhánh) trong một khu (`khu` = "DNG" | "QNM", rỗng = cả hai), mỗi POP kèm vài số để so với nhau."""
-    den = db.ngay_cuoi(now.date())
-    if den is None:
-        return []
-    df = hs.hop_dong(den.isoformat())
-    x = df[(df["pop"] != "") & df["pop"].str.startswith(khu)]          # mã POP mở đầu bằng khu: DNGP..., QNMP...
-    gan, truoc = (hs.ban_that(d) for d in hs.khung(x, den))
-    ban, ban_truoc = gan.groupby("pop").size(), truoc.groupby("pop").size()
-    cua_phong = gan[gan.phong_code == phong].groupby("pop").size() if phong else None
-    # bảng tách theo CN quản lý: vài hợp đồng Đà Nẵng nằm ở POP Quảng Nam (hoặc ngược lại) sinh thêm một dòng cùng mã POP, bỏ dòng lệch khu đó
-    rows = [r for r in _bang_pop(now.date().isoformat()) if r["pop"].startswith(khu) and r["pop"].startswith(r["khu"])]
-    if phong:
-        quen = pd.concat([gan, truoc]).query("phong_code == @phong").groupby("pop").size()       # 180 ngày gần nhất
-        rows = _uu_tien_quen([r for r in rows if quen.get(r["pop"], 0) >= PHONG_TOI_THIEU], quen)
-    chon = [(r["pop"], r["loai"]) for r in _xen_ke(rows)][:so]
-    if len(chon) < so:
-        da = {p for p, _ in chon}
-        nguon = cua_phong if phong else ban
-        chon += [(p, "") for p, n in nguon.sort_values(ascending=False).items() if p not in da and (not phong or n >= PHONG_TOI_THIEU)][: so - len(chon)]
-    hop, roi = ha_tang.doc_hop(), roi_pop.doc()
-    ra = []
-    for pop, loai in chon:
-        phuong = x.phuong[(x["pop"] == pop) & (x.phuong != "")].mode()
-        h = hop[hop["pop"] == pop] if len(hop) else hop
-        r = roi_pop.cua_pop(pop) if len(roi) else None
-        o = {"pop": pop, "loai": loai, "loai_ten": pu.TEN_NGAN.get(loai, "Địa bàn đang bán"), "phuong": db.ten_dep(str(phuong.iloc[0])) if len(phuong) else "",
-             "ban_90": int(ban.get(pop, 0)), "doi_pct": round((ban.get(pop, 0) - ban_truoc.get(pop, 0)) * 100 / ban_truoc[pop]) if ban_truoc.get(pop, 0) >= db.DA_TANG_TOI_THIEU else None,
-             "roi": r["tong"] if r else None, "ly_do": r["ly_do"][0][0] if r and r["ly_do"] else "",
-             "port_trong": int(h.trong.sum()) if len(h) else None, "port_tong": int(h.tong.sum()) if len(h) else None,
-             "phong_90": None if cua_phong is None else int(cua_phong.get(pop, 0))}
-        o["vi_sao"] = vi_sao(loai, o)
-        ra.append(o)
-    return ra
 
 
 def _viec_cua_phong(h: dict, them) -> None:

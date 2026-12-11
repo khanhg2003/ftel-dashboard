@@ -1,8 +1,8 @@
-"""AI phân tích một POP và so các POP để chọn (CEO 10/12/2026: AI phải quét khu vực rồi nói đi để làm gì).
+"""AI phân tích một POP (CEO 10/12/2026: AI phải quét khu vực rồi nói đi để làm gì) và phần gọi AI dùng chung với `ai_chon.py` (AI tự chọn POP).
 
 AI chỉ nhận số đã gộp theo POP (không tên khách, không tên nhân viên, không số hợp đồng). Kết luận nên đi / không do luật (`ket_luan_pop.py`) quyết; AI giải thích
-và lập kế hoạch. Câu nào có con số không nằm trong số đã gửi thì bỏ câu đó; phần tóm tắt sai số thì bỏ cả bài. Kết quả nhớ theo (POP, ngày số) nên mỗi POP
-chỉ tốn tiền một lần mỗi ngày số; trần `TOI_DA_NGAY` lượt gọi một ngày.
+và lập kế hoạch. Câu nào có con số không nằm trong số đã gửi thì bỏ câu đó; phần tóm tắt sai số thì bỏ cả bài. Kết quả nhớ theo bộ số đã gửi nên cùng số liệu
+chỉ tốn tiền một lần; trần `TOI_DA_NGAY` lượt gọi một ngày.
 """
 from __future__ import annotations
 
@@ -18,25 +18,22 @@ from app.db import session_scope
 from app.models import AiNhanXet, AiSuDung
 from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
+from app.thoi_gian import gio_viet_nam
 
 PHIEN = 2                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
 
-_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thông FPT, viết cho trưởng phòng kinh doanh đọc trên điện thoại. Chỉ dùng số có trong du_lieu: chép đúng, "
+LOI_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thông FPT, viết cho trưởng phòng kinh doanh đọc trên điện thoại. Chỉ dùng số có trong du_lieu: chép đúng, "
           "không tính thêm, không làm tròn lại. Không bịa nguyên nhân, không bịa khuyến mãi, không tự nêu giá. Nói về hợp đồng đã lắp thì dùng chữ 'online'. "
           "Tiếng Việt thường, câu ngắn, có chính kiến, không dùng tên cột hay chữ tiếng Anh. Trả về MỘT đối tượng JSON. ")
-HE_THONG_POP = _CHUNG + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này là khu thế nào và đi thì được gì, bám theo ket_luan; \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
+HE_THONG_POP = LOI_CHUNG + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này là khu thế nào và đi thì được gì, bám theo ket_luan; \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
                          "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
                          "\"loi_chao\": lời mở đầu khi gõ cửa, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
                          "co_hoi và rui_ro là MẢNG các câu. Kế hoạch là của CẢ MỘT PHÒNG KINH DOANH nhiều người do trưởng phòng điều hành (du_lieu.phong_di), không phải của một người: mỗi việc ghi rõ ai làm "
                          "(trưởng phòng, nhóm số mấy theo phan_cong, hay cả phòng) và làm ở đâu. Chỉ giao cho phòng phần việc của phòng (cho_lap_cua_phong, sap_het_cua_phong). Mọi số của cả POP là của nhiều phòng cộng lại: "
                          "chỉ dùng để hiểu khu này, KHÔNG bảo phòng gọi lại hay xử lý.")
-HE_THONG_CHON = _CHUNG + ("du_lieu là vài POP phòng có thể đi. Khuôn: {\"tom_tat\": 2-3 câu nói nên đi đâu trước và vì sao hơn các POP còn lại, "
-                          "\"thu_tu\": [{\"pop\": mã POP trong du_lieu, \"vi_sao\": 1 câu}] xếp từ nên đi nhất, tối đa 3 mục}. Không xếp POP 'CHƯA NÊN ĐI' lên đầu.")
-
-
 def du_lieu_pop(h: dict, kl: dict) -> dict:
     """Bảng số gửi cho AI: bỏ những gì không cần (toạ độ, ngày), giữ số đã gộp."""
     kd = {k: v for k, v in h["kd"].items() if k not in ("thang", "sale")}
@@ -50,7 +47,7 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
             "con_thieu_so": h["thieu"], "viec_theo_luat": gy.viec_can_lam(h)}
 
 
-def _bang(du_lieu) -> list:
+def bang_so(du_lieu) -> list:
     """Mọi thứ câu chữ được phép nhắc số (tỷ lệ cho thêm bản làm tròn để "24%" khớp với 23,6)."""
     tron: list = []
 
@@ -70,14 +67,14 @@ def _bang(du_lieu) -> list:
     return [json.loads(json.dumps(du_lieu, default=str)), tron, nao.KHUNG_SO]
 
 
-def _dung(chu: str, bang: list, ke_hoach: bool = False) -> bool:
+def dung(chu: str, bang: list, ke_hoach: bool = False) -> bool:
     if not chu or nao._CAM.search(chu):
         return False
     bo = nao._KE_HOACH if ke_hoach else nd._THOI_HAN
     return not nao.so_sai(bo.sub("", chu), bang)
 
 
-def _cau(x, n: int) -> str:
+def cat(x, n: int) -> str:
     return " ".join(str(x or "").split())[:n]
 
 
@@ -87,26 +84,18 @@ def _ds(x) -> list:
 
 
 def kiem_pop(j: dict | None, bang: list) -> dict | None:
-    if not isinstance(j, dict) or not _dung(_cau(j.get("tom_tat"), 600), bang):
+    if not isinstance(j, dict) or not dung(cat(j.get("tom_tat"), 600), bang):
         return None
-    cau = {k: [_cau(x, 260) for x in _ds(j.get(k)) if isinstance(x, str)] for k in ("co_hoi", "rui_ro")}
-    loc = lambda k, n: [c for c in cau[k] if _dung(c, bang)][:n]                                                              # noqa: E731
-    ke = [{"khi": m.get("khi") if m.get("khi") in KHI else KHI[1], "viec": _cau(m.get("viec"), 280)} for m in _ds(j.get("ke_hoach")) if isinstance(m, dict)]
-    bo = sum(not _dung(c, bang) for ds in cau.values() for c in ds) + sum(not _dung(m["viec"], bang, ke_hoach=True) for m in ke)
-    ke = sorted((m for m in ke if _dung(m["viec"], bang, ke_hoach=True)), key=lambda m: KHI.index(m["khi"]))[:7]
-    chao = _cau(j.get("loi_chao"), 360)
-    return {"tom_tat": _cau(j["tom_tat"], 600), "co_hoi": loc("co_hoi", 4), "rui_ro": loc("rui_ro", 3), "ke_hoach": ke, "loi_chao": chao if _dung(chao, bang) else "", "bo": bo}
+    cau = {k: [cat(x, 260) for x in _ds(j.get(k)) if isinstance(x, str)] for k in ("co_hoi", "rui_ro")}
+    loc = lambda k, n: [c for c in cau[k] if dung(c, bang)][:n]                                                              # noqa: E731
+    ke = [{"khi": m.get("khi") if m.get("khi") in KHI else KHI[1], "viec": cat(m.get("viec"), 280)} for m in _ds(j.get("ke_hoach")) if isinstance(m, dict)]
+    bo = sum(not dung(c, bang) for ds in cau.values() for c in ds) + sum(not dung(m["viec"], bang, ke_hoach=True) for m in ke)
+    ke = sorted((m for m in ke if dung(m["viec"], bang, ke_hoach=True)), key=lambda m: KHI.index(m["khi"]))[:7]
+    chao = cat(j.get("loi_chao"), 360)
+    return {"tom_tat": cat(j["tom_tat"], 600), "co_hoi": loc("co_hoi", 4), "rui_ro": loc("rui_ro", 3), "ke_hoach": ke, "loi_chao": chao if dung(chao, bang) else "", "bo": bo}
 
 
-def kiem_chon(j: dict | None, bang: list, pops: set) -> dict | None:
-    if not isinstance(j, dict) or not _dung(_cau(j.get("tom_tat"), 600), bang):
-        return None
-    ds = [{"pop": str(m.get("pop") or "").strip().upper(), "vi_sao": _cau(m.get("vi_sao"), 260)} for m in (j.get("thu_tu") or []) if isinstance(m, dict)]
-    ds = [m for m in ds if m["pop"] in pops and _dung(m["vi_sao"], bang)][:3]
-    return {"tom_tat": _cau(j["tom_tat"], 600), "thu_tu": ds} if ds else None
-
-
-def _khoa(*phan) -> str:
+def khoa_nho(*phan) -> str:
     return hashlib.sha256("|".join(str(p) for p in (PHIEN, *phan)).encode()).hexdigest()[:64]
 
 
@@ -123,7 +112,7 @@ def _het_luot() -> bool:
     return int(n or 0) >= TOI_DA_NGAY
 
 
-def _hoi(user, khoa: str, he_thong: str, du_lieu, kiem) -> dict:
+def hoi_ai(user, khoa: str, he_thong: str, du_lieu, kiem, han: int = HAN_GIAY, toi_da: int = 9000) -> dict:
     """{"kq": bài đã kiểm | None, "loi": vì sao không có, "cu": lấy bài đã nhớ, "giay": thời gian gọi}."""
     cu = da_nho(khoa)
     if cu:
@@ -134,26 +123,18 @@ def _hoi(user, khoa: str, he_thong: str, du_lieu, kiem) -> dict:
         if _het_luot():
             return {"kq": None, "loi": f"Hôm nay AI đã phân tích đủ {TOI_DA_NGAY} lượt, mai chạy tiếp."}
         tin = [{"role": "system", "content": he_thong}, {"role": "user", "content": json.dumps({"du_lieu": du_lieu}, ensure_ascii=False, default=str)}]
-        msg = tro_ly.hoi(tin, ch["model_nhan_xet"], ch["key"], user.username, "tt_pop", han=HAN_GIAY, toi_da=9000, suy_nghi="low", dinh_dang={"type": "json_object"})
+        msg = tro_ly.hoi(tin, ch["model_nhan_xet"], ch["key"], user.username, "tt_pop", han=han, toi_da=toi_da, suy_nghi="low", dinh_dang={"type": "json_object"})
     except tro_ly.LoiAI as e:
         return {"kq": None, "loi": str(e)}
-    kq = kiem(nd.doc_json(msg.get("content") or ""), _bang(du_lieu))
+    kq = kiem(nd.doc_json(msg.get("content") or ""), bang_so(du_lieu))
     if kq is None:
         return {"kq": None, "loi": "AI trả lời có con số không khớp số liệu nên đã bỏ. Bấm chạy lại để thử lần nữa."}
+    kq["luc"] = f"{gio_viet_nam():%H:%M %d/%m}"
     with session_scope() as s:
         s.merge(AiNhanXet(khoa=khoa, loai="tt_pop", noi_dung=json.dumps(kq, ensure_ascii=False), username=user.username))
     return {"kq": kq, "loi": "", "cu": False, "giay": int(time.monotonic() - bat_dau)}
 
 
 def phan_tich_pop(h: dict, kl: dict, user) -> dict:
-    khoa = _khoa("pop", h["pop"], h["den"], "an" if h.get("an_dvkh") else "du", kl["muc"], (h.get("doi") or {}).get("phong"))
-    return _hoi(user, khoa, HE_THONG_POP, du_lieu_pop(h, kl), kiem_pop)
-
-
-def so_va_chon(phong: str, ds: list[tuple[dict, dict]], user) -> dict:
-    """`ds` = [(hồ sơ, kết luận)] của các POP đang được gợi ý."""
-    if not ds:
-        return {"kq": None, "loi": ""}
-    gon = [{"pop": h["pop"], "phuong": h["phuong"], "ket_luan": kl["ten"], "nen_di_vi": kl["ung_ho"], "dieu_can": kl["can"], "di_de": kl["muc_dich"]} for h, kl in ds]
-    khoa = _khoa("chon", phong, ds[0][0]["den"], "an" if ds[0][0].get("an_dvkh") else "du", ",".join(f"{h['pop']}:{kl['muc']}" for h, kl in ds))
-    return _hoi(user, khoa, HE_THONG_CHON, gon, lambda j, bang: kiem_chon(j, bang, {h["pop"] for h, _ in ds}))
+    khoa = khoa_nho("pop", h["pop"], h["den"], "an" if h.get("an_dvkh") else "du", kl["muc"], (h.get("doi") or {}).get("phong"))
+    return hoi_ai(user, khoa, HE_THONG_POP, du_lieu_pop(h, kl), kiem_pop)

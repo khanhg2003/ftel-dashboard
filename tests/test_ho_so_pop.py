@@ -1,4 +1,4 @@
-"""Hồ sơ POP và nhiều lựa chọn cho phòng (CEO 10/12/2026): số của từng khối, việc cần làm kèm cơ sở, không đưa một POP duy nhất."""
+"""Hồ sơ POP (CEO 10/12/2026): số của từng khối và việc cần làm kèm cơ sở."""
 from __future__ import annotations
 
 from datetime import date
@@ -101,12 +101,7 @@ def test_viec_can_lam_di_tu_so_va_moi_viec_deu_co_co_so():
     assert "hỏi Hạ tầng" in thieu.lower() or "Hỏi Hạ tầng" in thieu
 
 
-def test_xen_ke_muc_dich_de_phong_co_nhieu_kieu_lua_chon():
-    rows = [{"pop": f"P{i}", "loai": loai, "xep": xep} for i, (loai, xep) in enumerate((("ban_moi", 2), ("ban_moi", 1), ("giu_khach", 1), ("ha_tang", 1), ("ban_moi", 3)))]
-    assert [r["pop"] for r in gy._xen_ke(rows)] == ["P1", "P2", "P3", "P0", "P4"]
-
-
-def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
+def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
     from flask_login import login_user
 
     from app.ui.app import app
@@ -114,25 +109,20 @@ def test_lua_chon_va_ho_so_chay_tren_du_lieu_that_va_man_hinh_ve_duoc():
 
     with app.server.test_request_context():
         _bat()
-        ds = gy.lua_chon(_phong(), NAY)
-        assert 3 <= len(ds) <= gy.SO_LUA_CHON and len({o["pop"] for o in ds}) == len(ds), "luôn có nhiều lựa chọn, không trùng"
-        assert all(o["vi_sao"] and o["phong_90"] is not None for o in ds)
-        h = hs.ho_so(ds[0]["pop"], NAY)
+        khu = man._khu_cua(_phong())
+        df = hs.hop_dong(hs.db.ngay_cuoi(NAY.date()).isoformat())
+        pop = str(df[(df.phong_code == _phong()) & df["pop"].str.startswith(khu)]["pop"].value_counts().index[0])
+        h = hs.ho_so(pop, NAY)
         assert h["kd"]["tao_90"] > 0 and h["het_han"]["so"] >= 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
         login_user(_tk("phong", [_phong()]))
-        khu = man._khu_cua(_phong())
-        the, dau, rong, bd, _, kieu, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), None, khu)
-        assert kb["ma"] == "chon" and kb["dong"] and kb_pop is None and all(d["pop"].startswith(khu) for d in bd["diem"]), "mỗi khu đề xuất riêng"
-        assert ds[0]["pop"] in repr(the) and any(t in repr(the) for t in ("NÊN ĐI", "CÂN NHẮC")) and dau == [] and rong == []
-        assert bd["mot"] is False and kieu == {"display": "block"} and {d["so"] for d in bd["diem"]} <= set(range(1, 6))
-        rong, dau, ve, bd, ghi, _, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), ds[0]["pop"], khu)
-        assert kb is None and kb_pop["ma"] == "pop" and ds[0]["pop"] in kb_pop["lenh"] and "Phòng đi" in repr(dau)
-        assert rong == [] and "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve)
+        rong, dau, ve, bd, ghi, _, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), pop, khu)
+        assert rong == [] and kb is None and kb_pop["ma"] == "pop" and pop in kb_pop["lenh"] and "Phòng đi" in repr(dau)
+        assert "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve) and "Soát theo luật cố định (không phải AI)" in repr(dau)
         assert "Vì sao nên đi" in repr(dau) and "Điều cản" in repr(dau) and "Đăng ký đi POP này" in repr(dau)
-        assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [ds[0]["pop"]] and ghi
+        assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [pop] and ghi
         assert "chỉ Ban Giám đốc xem" in repr(ve) and "khiếu nại / 1.000" not in repr(ve), "trưởng phòng không xem số Dịch vụ khách hàng"
-        an = hs.ho_so(ds[0]["pop"], NAY)
+        an = hs.ho_so(pop, NAY)
         assert an["yeu_cau"] is None and an["canh_bao"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", ds[0]["pop"], "DNG")[2])
+        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", pop, "DNG")[2])
