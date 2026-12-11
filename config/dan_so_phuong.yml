@@ -1,0 +1,99 @@
+# Dân số phường, xã của TP Đà Nẵng sau sáp nhập (gồm Quảng Nam cũ), dùng tính TỶ LỆ PHỦ ở "Đi thị trường".
+# Nguồn: bảng 94 phường xã trên thuvienphapluat.vn (bài ngày 07/07/2026, dẫn Cổng thông tin điện tử TP Đà Nẵng), lấy ngày 11/12/2026:
+# https://thuvienphapluat.vn/phap-luat/toan-bo-dien-tich-dan-so-cua-94-phuong-xa-tp-da-nang-sau-sap-xep-moi-nhat-dien-tich-dan-so-phuong-x-819695-278115.html
+# Là "quy mô dân số" của đề án sắp xếp (đối chiếu phường Thanh Khê, Hải Châu với số phường cũ: lệch khoảng 1%). Số NGƯỜI, không phải số hộ.
+# Cộng các dòng ra 3,12 triệu, bảng nguồn ghi cả thành phố 3,07 triệu (lệch khoảng 2%): chỉ dùng để so phường với phường.
+phuong:
+  "Phường Hải Châu": 131427
+  "Phường Hòa Cường": 119363
+  "Phường Thanh Khê": 201240
+  "Phường An Khê": 93625
+  "Phường An Hải": 82635
+  "Phường Sơn Trà": 86890
+  "Phường Ngũ Hành Sơn": 115944
+  "Phường Hòa Khánh": 112518
+  "Phường Hải Vân": 48992
+  "Phường Liên Chiểu": 70628
+  "Phường Cẩm Lệ": 78837
+  "Phường Hòa Xuân": 85580
+  "Xã Hòa Vang": 26712
+  "Xã Hòa Tiến": 38823
+  "Xã Bà Nà": 25267
+  "Xã Núi Thành": 69406
+  "Xã Tam Mỹ": 18064
+  "Xã Tam Anh": 31026
+  "Xã Đức Phú": 9240
+  "Xã Tam Xuân": 42834
+  "Xã Tam Hải": 10312
+  "Phường Tam Kỳ": 44075
+  "Phường Quảng Phú": 29401
+  "Phường Hương Trà": 33523
+  "Phường Bàn Thạch": 36800
+  "Xã Tây Hồ": 35493
+  "Xã Chiên Đàn": 32145
+  "Xã Phú Ninh": 26954
+  "Xã Lãnh Ngọc": 14847
+  "Xã Tiên Phước": 28137
+  "Xã Thạnh Bình": 24775
+  "Xã Sơn Cẩm Hà": 17608
+  "Xã Trà Liên": 7052
+  "Xã Trà Giáp": 5939
+  "Xã Trà Tân": 6293
+  "Xã Trà Đốc": 10475
+  "Xã Trà My": 19956
+  "Xã Trà Mai": 7395
+  "Xã Trà Tập": 8384
+  "Xã Trà Vân": 5342
+  "Xã Trà Linh": 7088
+  "Xã Trà Leng": 6586
+  "Xã Thăng Bình": 54415
+  "Xã Thăng An": 51988
+  "Xã Thăng Trường": 24803
+  "Xã Thăng Điền": 42280
+  "Xã Thăng Phú": 17266
+  "Xã Đồng Dương": 24773
+  "Xã Quế Sơn Trung": 33300
+  "Xã Quế Sơn": 34122
+  "Xã Xuân Phú": 37083
+  "Xã Nông Sơn": 21018
+  "Xã Quế Phước": 14162
+  "Xã Duy Nghĩa": 32143
+  "Xã Nam Phước": 53498
+  "Xã Duy Xuyên": 32243
+  "Xã Thu Bồn": 36909
+  "Phường Điện Bàn": 41270
+  "Phường Điện Bàn Đông": 72273
+  "Phường An Thắng": 34176
+  "Phường Điện Bàn Bắc": 30780
+  "Xã Điện Bàn Tây": 44473
+  "Xã Gò Nổi": 29968
+  "Phường Hội An": 37222
+  "Phường Hội An Đông": 31109
+  "Phường Hội An Tây": 42370
+  "Xã Tân Hiệp": 2614
+  "Xã Đại Lộc": 61217
+  "Xã Hà Nha": 38199
+  "Xã Thượng Đức": 22520
+  "Xã Vu Gia": 27649
+  "Xã Phú Thuận": 27575
+  "Xã Thạnh Mỹ": 9072
+  "Xã Bến Giằng": 8277
+  "Xã Nam Giang": 4979
+  "Xã Đắc Pring": 3060
+  "Xã La Dêê": 2930
+  "Xã La Êê": 2371
+  "Xã Sông Vàng": 7024
+  "Xã Sông Kôn": 8746
+  "Xã Đông Giang": 8870
+  "Xã Bến Hiên": 4588
+  "Xã Avương": 5463
+  "Xã Tây Giang": 8629
+  "Xã Hùng Sơn": 7958
+  "Xã Hiệp Đức": 14931
+  "Xã Việt An": 26196
+  "Xã Phước Trà": 6933
+  "Xã Khâm Đức": 9741
+  "Xã Phước Năng": 8452
+  "Xã Phước Chánh": 4466
+  "Xã Phước Thành": 4651
+  "Xã Phước Hiệp": 4529

@@ -56,6 +56,7 @@ def _the(m: dict, i: int) -> html.Div:
         html.Div([_so_o("Bán 90 ngày", so_vn(so.get("ban_90_ngay") or 0), "" if doi is None else f"{'▲' if doi >= 0 else '▼'} {abs(doi)}%", "tang" if (doi or 0) >= 0 else "giam"),
                   _so_o("Rời mạng năm nay", "chưa có" if so.get("roi_mang_nam_nay") is None else so_vn(so["roi_mang_nam_nay"])),
                   _so_o("Port trống", "chưa có" if trong is None else so_vn(trong), f"{trong * 100 / tong:.0f}% còn trống" if tong else "")], className="cp-luoi-so"),
+        html.Div(f"Phủ ở phường này: {so['phu_pct']:g}% dân số (Đà Nẵng {so['phu_chung_pct']:g}%)".replace(".", ","), className="desc") if so.get("phu_pct") is not None else None,
         html.Div(f"Phòng này bán ở đây: {so_vn(phong)} hợp đồng (180 ngày)", className="desc") if phong is not None else None,
         html.Button("Xem hồ sơ và cách đi →", id={"type": "dtt-cp-mo", "pop": m["pop"]}, n_clicks=0, className="btn primary cp-nut"),
     ], className="cp-the")
@@ -128,6 +129,8 @@ def gom_xong(dem: dict, khoa: str, khu_ten: str, lan: int) -> dict:
             _dong("dat" if dem["pop_co_roi"] else "canh", f"rời mạng: {dem['pop_co_roi']}/{dem['pop']} POP có số", 0),
             _dong("dat", f"nhật ký thị trường 180 ngày: {dem['nhat_ky']} buổi", 0) if dem["nhat_ky"]
             else _dong("canh", "nhật ký thị trường: chưa có buổi nào, AI chưa học được gì từ thực địa", 0)]
+    if dem["pop_co_phu"]:
+        dong.append(_dong("dat", f"tỷ lệ phủ theo phường: {dem['pop_co_phu']}/{dem['pop']} POP có số", 0))
     if not dem["dvkh"]:
         dong.append(_dong("canh", "không gửi số Dịch vụ khách hàng (tài khoản này không được xem)", 0))
     dong.append(_dong("ai", f"gửi bảng số của cả {dem['pop']} POP cho trợ lý AI tự chọn, không kèm tên khách", 1))

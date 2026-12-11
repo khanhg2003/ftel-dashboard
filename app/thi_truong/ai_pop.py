@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 5                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 6                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -30,7 +30,10 @@ LOI_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thô
              "thu nợ KHÔNG phải việc đi thị trường: không lấy làm lý do, không đưa vào việc cần làm. Chỉ dùng số có trong du_lieu: chép đúng, không tính thêm, "
              "không làm tròn lại. Không bịa nguyên nhân, không bịa khuyến mãi, không tự nêu giá. Nói về hợp đồng đã lắp thì dùng chữ 'online'. "
              "Viết như người nói chuyện: tiếng Việt thường, câu ngắn, có chính kiến, không chữ tiếng Anh, không viết tên mục dữ liệu có dấu gạch dưới. Trả về MỘT đối tượng JSON. ")
-HE_THONG_POP = LOI_CHUNG + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
+KIEM_LAI = ("Chi nhánh đã kiểm lại trên số cũ của chính mình: sức bán 90 ngày và 30 ngày đoán tốt nơi tháng sau còn bán nhiều, phường đang bán nhiều thì tháng sau vẫn bán nhiều. "
+            "Đà 30 ngày tăng hay giảm, phần nơi khác bán vào, tỷ lệ kèm truyền hình, cách trả tiền, tự đăng ký online KHÔNG đoán được nơi sẽ bán thêm: "
+            "đừng nêu chúng làm lý do khu này đáng đi, chỉ dùng để gợi cách chào. Tỷ lệ phủ (phần trăm dân số đang dùng FPT) thấp nghĩa là còn nhiều người chưa dùng. ")
+HE_THONG_POP = LOI_CHUNG + KIEM_LAI + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
                             "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
                             "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
                             "co_hoi và rui_ro là MẢNG các câu. Kế hoạch là của CẢ MỘT PHÒNG KINH DOANH nhiều người do trưởng phòng điều hành, không phải của một người: mỗi việc ghi rõ ai làm "
@@ -50,7 +53,7 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
     """Bảng số gửi cho AI: tên mục tiếng Việt, chỉ số phục vụ việc tìm khách mới."""
     kd, port, roi, dt, lap = h["kd"], h["port"], h["roi"], h["doi_thu"], h["lap"]
     ban = _gon({"bán mới": kd.get("ban_90"), "90 ngày trước đó": kd.get("ban_truoc"), "tăng giảm phần trăm": kd.get("doi_pct"),
-                "phần trăm do nơi khác bán vào": kd.get("ngoai_pct"), "phần trăm kèm FPT Play": kd.get("play_pct"), "FPT Play toàn chi nhánh": kd.get("play_chung"),
+                "phần trăm kèm FPT Play": kd.get("play_pct"), "FPT Play toàn chi nhánh": kd.get("play_chung"),
                 "phần trăm kèm Camera": kd.get("cam_pct"), "Camera toàn chi nhánh": kd.get("cam_chung"),
                 "gói khách hay chọn (phần trăm)": dict(kd.get("goi") or []), "mức giá khách đang mua (phần trăm)": dict(kd.get("gia") or []),
                 "phí hòa mạng khách đã đóng (phần trăm)": dict(kd.get("phi") or []), "cách khách mới trả tiền (phần trăm)": dict(kd.get("tra_tien") or []),
@@ -58,10 +61,11 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
                 "bán 30 ngày gần nhất": kd.get("ban_30"), "30 ngày trước đó": kd.get("ban_30_truoc"), "bán theo tháng": dict(kd.get("theo_thang") or [])})
     return _gon({
         "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"], "phòng đi": _phong_di(h.get("doi")),
-        "điểm thuận theo số": kl["ung_ho"], "điều cần lưu ý": kl["can"],
+        "điều cần lưu ý": kl["can"],
+        "tỷ lệ phủ của phường": h.get("phu_phuong"), "tỷ lệ phủ chung của Đà Nẵng": (h.get("phu") or {}).get("chung"),
         "bán 90 ngày của cả POP": ban,
         "các phường trong POP": [{"phường": p["phuong"], "bán 90 ngày": p["ban_90"], "bán 30 ngày": p["ban_30"], "30 ngày trước đó": p["ban_30_truoc"],
-                                 "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"]}
+                                 "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"], **({"tỷ lệ phủ": p["phu_pct"]} if p.get("phu_pct") is not None else {})}
                                 for p in kd.get("cac_phuong") or []],
         "lắp đặt": _gon({"số ngày thường lắp xong": lap.get("trung_vi"), "phần trăm lắp chậm": lap.get("cham_pct")}),
         "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],

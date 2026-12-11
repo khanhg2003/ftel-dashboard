@@ -155,3 +155,26 @@ def test_pop_ai_da_chon_thi_trang_khong_con_nhan_can_nhac_cua_luat():
     chu = repr(va.hop_ai_noi({}, kl, 1, m))
     assert "AI chọn thứ 1" in chu and "Lưu ý trước khi đi" in chu and "16 hợp đồng" in chu and "CÂN NHẮC" not in chu
     assert "Chưa nên đi bán mới" in repr(va.hop_ai_noi({}, {**kl, "chan": "Chưa nên đi bán mới: hết chỗ lắp."}, 1, m)), "không lắp được thì vẫn phải nói"
+
+
+def test_ty_le_phu_la_khach_dang_dung_chia_dan_so_va_chung_tinh_tren_tong():
+    from app.thi_truong import ty_le_phu as tl
+
+    dan = tl.dan_so()
+    assert len(dan) >= 90 and dan["phuong hai chau"] > 100_000
+    dvkh = {"phuong": {"phuong hai chau": {"kh": dan["phuong hai chau"] * 0.1}, "phuong thanh khe": {"kh": dan["phuong thanh khe"] * 0.05},
+                       "phuong la": {"kh": 500}, "dac khu hoang sa": {"kh": 1}}, "moc": {"roi_mang": date(2026, 10, 21)}}
+    phu = tl.tinh(dvkh)
+    assert phu["phuong"] == {"phuong hai chau": 10.0, "phuong thanh khe": 5.0}, "phường không có dân số thì không ghi tỷ lệ"
+    tong = dan["phuong hai chau"] * 0.1 + dan["phuong thanh khe"] * 0.05
+    assert phu["chung"] == round(tong * 100 / (dan["phuong hai chau"] + dan["phuong thanh khe"]), 1), "mức chung tính trên tổng, không lấy trung bình các tỷ lệ"
+    assert tl.cua(phu, "Phường Hải Châu") == 10.0 and tl.cua(phu, "Xã Núi Thành") is None and tl.tinh(None) is None
+
+
+def test_trang_pop_hien_ty_le_phu_khi_co_va_giu_o_cu_khi_khong():
+    from app.ui.pages import thitruong_ho_so as ve
+
+    h = {"phuong": "Phường Hải Châu", "phu_phuong": 7.2, "phu": {"chung": 10.7, "ngay": date(2026, 10, 21)}, "kd": {"ngoai_pct": 5.4, "ngoai_so": 7}}
+    assert "Phủ ở Phường Hải Châu" in repr(ve._o_phu(h)) and "thấp hơn Đà Nẵng (10,7%)" in repr(ve._o_phu(h)) and "21/10/2026" in repr(ve._chu_phu(h))
+    h["phu_phuong"] = None
+    assert "Nơi khác bán vào" in repr(ve._o_phu(h)) and ve._chu_phu(h) is None

@@ -42,6 +42,23 @@ def _o(nhan: str, so: str, phu: str = "", mau: str = "") -> html.Div:
     return html.Div([html.Small(nhan), html.B(so), html.Span(phu, className=mau) if phu else None], className="hs-o")
 
 
+def _o_phu(h: dict) -> html.Div:
+    """Tỷ lệ phủ của phường chính; không có số khách (Quảng Nam, hoặc không được xem số DVKH) thì giữ ô nơi khác bán vào."""
+    if h.get("phu_phuong") is None:
+        k = h["kd"]
+        return _o("Nơi khác bán vào", _pct(k["ngoai_pct"]), f"{so_vn(k['ngoai_so'])} hợp đồng trong 90 ngày")
+    phu, chung = h["phu_phuong"], h["phu"]["chung"]
+    so = "thấp hơn" if phu < chung else "cao hơn" if phu > chung else "bằng"
+    return _o(f"Phủ ở {h['phuong']}", _pct(phu), f"{so} Đà Nẵng ({_pct(chung)})", "tang" if phu < chung else "")          # thấp = còn nhiều chỗ
+
+
+def _chu_phu(h: dict) -> html.Div | None:
+    if h.get("phu_phuong") is None:
+        return None
+    return html.Div(f"Phủ = khách đang dùng FPT (file Dịch vụ khách hàng chốt {h['phu']['ngay']:%d/%m/%Y}) chia dân số phường. "
+                    "Một khách thường là một hộ, nên con số này thấp hơn nhiều so với tỷ lệ hộ đã dùng.", className="desc hs-chu-phu")
+
+
 def _so_chinh(h: dict) -> html.Div:
     k, r, p, lan = h["kd"], h["roi"], h["port"], h.get("lan_di")
     doi = k["doi_pct"]
@@ -50,7 +67,7 @@ def _so_chinh(h: dict) -> html.Div:
         _o("Bán 30 ngày qua", so_vn(k["ban_30"]), f"30 ngày trước đó: {so_vn(k['ban_30_truoc'])}", "tang" if k["ban_30"] >= k["ban_30_truoc"] else "giam"),
         _o("Bán 90 ngày", so_vn(k["ban_90"]), f"90 ngày trước đó: {so_vn(k['ban_truoc'])}" if doi is None else f"{'▲ tăng' if doi >= 0 else '▼ giảm'} {abs(doi)}%",
            "" if doi is None else "tang" if doi >= 0 else "giam"),
-        _o("Nơi khác bán vào", _pct(k["ngoai_pct"]), f"{so_vn(k['ngoai_so'])} hợp đồng trong 90 ngày"),
+        _o_phu(h),
         _o(f"Rời mạng năm {r['nam']}" if r else "Rời mạng", so_vn(r["tong"]) if r else "chưa có", "lượt" if r else ""),
         _o("Port còn trống", so_vn(p["trong"]) if p else "chưa có", f"{p['trong'] * 100 / p['tong']:.0f}% của {so_vn(p['tong'])} port" if p and p["tong"] else ""),
         _o("Đội đi gần nhất", "chưa đi" if chua_di else f"{lan['so_ngay']} ngày", "chưa ghi nhận lần nào" if chua_di else "trước · " + ", ".join(lan["phong"])),
@@ -85,9 +102,10 @@ def _phuong(ds: list[dict]) -> html.Div | None:
     """Đi phường nào trong POP: chỉ hiện khi POP có từ hai phường đủ số."""
     if len(ds) < 2:
         return None
-    dau = ["Phường", "30 ngày qua", "30 ngày trước", "90 ngày", "Gói chọn nhiều", "Kèm truyền hình", "Trả từng tháng"]
-    dong = [html.Tr([html.Td(p["phuong"]), html.Td(html.B(so_vn(p["ban_30"]))), html.Td(so_vn(p["ban_30_truoc"])), html.Td(so_vn(p["ban_90"])), html.Td(p["goi"]),
-                     html.Td(_pct(p["play_pct"])), html.Td(_pct(p["thang_pct"]))]) for p in ds]
+    co_phu = any(p.get("phu_pct") is not None for p in ds)
+    dau = ["Phường", "30 ngày qua", "30 ngày trước", "90 ngày", *(["Phủ"] if co_phu else []), "Gói chọn nhiều", "Kèm truyền hình", "Trả từng tháng"]
+    dong = [html.Tr([html.Td(p["phuong"]), html.Td(html.B(so_vn(p["ban_30"]))), html.Td(so_vn(p["ban_30_truoc"])), html.Td(so_vn(p["ban_90"])),
+                     *([html.Td(_pct(p.get("phu_pct")))] if co_phu else []), html.Td(p["goi"]), html.Td(_pct(p["play_pct"])), html.Td(_pct(p["thang_pct"]))]) for p in ds]
     return _khoi("Đi phường nào trong POP", html.Div(html.Table([html.Thead(html.Tr([html.Th(x) for x in dau])), html.Tbody(dong)], className="hs-bang"), className="hs-bang-cuon"))
 
 
@@ -219,6 +237,7 @@ def ve_ho_so(h: dict) -> list:
     ], className="hs-them")
     return [
         _so_chinh(h),
+        _chu_phu(h),
         html.Div([html.H3("Việc nên làm, tính từ số liệu"), viec], className="hs-khoi hs-viec-khoi"),
         *_khach_moi(h),
         _phuong(h["kd"]["cac_phuong"]),

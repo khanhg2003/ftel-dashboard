@@ -17,7 +17,7 @@ from sqlalchemy import text
 from app.bo_nho import nho
 from app.db import engine
 from app.phan_tich import ten_xa
-from app.thi_truong import diem_den, ha_tang, khach_moi, nang_luc, nhat_ky, roi_pop
+from app.thi_truong import diem_den, ha_tang, khach_moi, nang_luc, nhat_ky, roi_pop, ty_le_phu
 from app.thi_truong import diem_phuong as dp
 from app.thi_truong import dia_ban as db
 from app.thi_truong import nguon_dvkh as dv
@@ -260,8 +260,16 @@ def _thieu(h: dict) -> list[str]:
         ra.append("Phiếu triển khai, bảo trì và lực lượng kỹ thuật.")
     if h["doi_thu"] is None:
         ra.append("Thị phần đối thủ: chưa có ai hỏi hộ dân và ghi nhật ký ở phường này.")
-    ra.append("Số hộ dân của phường (để biết FPT đang phủ bao nhiêu).")
+    if not h.get("phu_phuong"):
+        ra.append("Số khách đang dùng theo phường này (để biết FPT đang phủ bao nhiêu).")
     return ra
+
+
+def _gan_phu(h: dict, phu: dict | None) -> None:
+    """Tỷ lệ phủ của phường chính và của từng phường trong POP."""
+    h["phu"], h["phu_phuong"] = phu, ty_le_phu.cua(phu, h["phuong"])
+    for p in h["kd"]["cac_phuong"]:
+        p["phu_pct"] = ty_le_phu.cua(phu, p["phuong"])
 
 
 def ds_pop(den: date) -> list[tuple[str, str]]:
@@ -309,6 +317,7 @@ def ho_so(pop: str, now: datetime, xem_dvkh: bool = False) -> dict | None:
          "ky_thuat": {"nhan": nl["nhan"], "ly_do": kt["ly_do"]} if kt else None, "nang_luc": nl["tt"] if nl else None, "doi_thu": _doi_thu(chinh, now.date()) if chinh else None,
          "het_han": sap_het_han(x, den), "trang_thai": tinh_trang_khach(x, tat), "canh_bao": canh_bao_khach(x), "dvkh_chung": dvkh["tb"] if dvkh else None,
          "lan_di": lan_di_cua(db.ten_dep(chinh), now) if chinh else None}
+    _gan_phu(h, ty_le_phu.tinh(dvkh) if xem_dvkh else None)          # số khách đang dùng là số DVKH
     h["thieu"] = _thieu(h)
     if not xem_dvkh:
         h.update(yeu_cau=None, canh_bao=None, dvkh_phuong=None, an_dvkh=True)
