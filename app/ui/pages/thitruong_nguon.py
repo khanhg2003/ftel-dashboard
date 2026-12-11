@@ -46,8 +46,9 @@ def vung() -> html.Div:
                            "Bảng port nạp tay: mỗi dòng một POP hoặc tập điểm với tổng port, đã dùng, còn trống.", className="desc"),
                   dcc.Download(id="dtt-nd-tai")], title="Nạp port hạ tầng"),
         ], className="dtt-doi"),
-        card([_nut_tai("dtt-nd-roi", "Chọn file rời mạng theo POP", False, ".xlsx"),
-              html.Div("File Excel tổng hợp của khối Dịch vụ khách hàng, gồm bảng đếm theo POP và tháng và bảng đếm theo POP và lý do. "
+        card([_nut_tai("dtt-nd-roi", "Chọn file rời mạng theo POP (.xlsx hoặc .csv)", False, ".xlsx,.csv"),
+              html.Div("File Excel hoặc CSV tổng hợp của khối Dịch vụ khách hàng, gồm bảng đếm theo POP và tháng và bảng đếm theo POP và lý do "
+                       "(nếu file gốc >10MB, chỉ cần lưu riêng sheet tổng hợp sang .csv hoặc .xlsx là nạp được ngay). "
                        "Tên file ghi năm của số liệu. Nạp lại thì thay toàn bộ số của năm đó. Ban Giám đốc và trưởng phòng xem ở tab Phân tích POP.", className="desc")], title="Nạp rời mạng theo POP"),
         dcc.Loading(html.Div(id="dtt-nd-tb"), type="dot"),
         card([bang("dtt-nd-ls", COT_NAP, cao=300, tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),

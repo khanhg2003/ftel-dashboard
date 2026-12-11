@@ -2749,3 +2749,28 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 @media (max-width: 700px) { .hs-so-chinh { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hs-the { grid-template-columns: 1fr; } }
 @media (min-width: 1300px) { .hs-viec { columns: 2; column-gap: 40px; } .hs-viec li { break-inside: avoid; } }
 .hs-chu-phu { margin: 0 0 12px; }
+
+/* ---- Bản đồ toàn cảnh & Xếp hạng điều quân (Đi thị trường) ---- */
+.dtt-pop-cham.uu_tien { background: #04843F; }
+.dtt-pop-cham.giu_khach { background: #D97706; }
+.dtt-pop-cham.tam_tranh { background: #B42318; }
+.dtt-pop-cham.dang-chon { outline: 3px solid #0F2742; outline-offset: 2px; transform: scale(1.15); }
+.tc-khung { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
+.tc-map-cot { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); }
+.dtt-map.dtt-map-toan-canh { height: 610px; border-radius: 10px; }
+.tc-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: 655px; overflow-y: auto; box-shadow: var(--shadow); }
+.tc-stats-luoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tc-stat-o { background: #F8FAFC; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+.tc-ds-the { display: flex; flex-direction: column; gap: 8px; }
+.tc-the-pop { background: #FFFFFF; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .12s; }
+.tc-the-pop:hover { border-color: var(--fpt-blue); box-shadow: 0 4px 12px rgba(0, 114, 188, .10); transform: translateY(-1px); }
+.tc-hang { display: inline-flex; align-items: center; justify-content: center; background: #EFF8FF; color: #175CD3; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-right: 6px; }
+.tc-lenh { border-radius: 10px; padding: 10px 12px; border-left: 4px solid #175CD3; background: #EFF8FF; }
+.tc-lenh-uu_tien { border-left-color: #027A48; background: #ECFDF3; }
+.tc-lenh-giu_khach { border-left-color: #B54708; background: #FFFAEB; }
+.tc-lenh-tam_tranh { border-left-color: #B42318; background: #FEF3F2; }
+.tc-hop-dong { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; background: #FAFCFF; }
+.tc-xh-khung { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
+.tc-xh-trai, .tc-xh-phai { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
+.dtt-map.dtt-map-xh { height: 470px; border-radius: 10px; }
+@media (max-width: 1050px) { .tc-khung, .tc-xh-khung { grid-template-columns: 1fr; } .dtt-map.dtt-map-toan-canh { height: 420px; } .tc-panel { max-height: none; } }

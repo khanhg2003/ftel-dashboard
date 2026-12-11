@@ -26,7 +26,7 @@ from app.thoi_gian import LECH_GIO_VN
 MAY_CHU = "map.fpt.net"
 DUONG = "/PON/LoadObjectPONByBranch"
 HOP_CAP = "3"                       # "type" của hộp cáp; 1 và 2 là thiết bị cấp trên, không phải chỗ cắm khách
-TEN_NHANH = {"12": "Đà Nẵng 1"}     # mã chi nhánh của map.fpt.net đã gặp; mã khác hiện nguyên số
+TEN_NHANH = {"12": "Đà Nẵng 1", "492": "Đà Nẵng 2"}     # mã chi nhánh của map.fpt.net đã gặp; mã khác hiện nguyên số
 TOI_DA_VE = 3000                    # quá chừng này hộp trong khung đang xem thì yêu cầu phóng to
 O_CUM = 112.5                       # cạnh ô gộp cụm (độ) = O_CUM / 2 ** mức phóng, tức khoảng 80 px trên màn hình
 CUM_TU = 3                          # ô có từ chừng này hộp thì gộp thành một vòng có số, ít hơn thì hiện từng hộp
@@ -164,3 +164,26 @@ def trong_khung(nam: float, tay: float, bac: float, dong: float, phong: int | No
     c = nang_luc.cai()
     hop = [[round(r.lat, 6), round(r.lon, 6), int(r.trong), int(r.tong), nang_luc.xet_port(r.tong, r.trong, c)["muc"], r.ten] for r in x.itertuples()]
     return {"hop": hop, "nhieu": False, "den": f"{den:%d/%m/%Y}", **them}
+
+
+def tom_tat_theo_pop(df: pd.DataFrame | None = None) -> dict[str, dict]:
+    """{mã POP: {tong, trong, so_hop, hop_het, lat, lon, nhanh}} từ bảng hộp cáp."""
+    df = doc_hop() if df is None else df
+    if df.empty:
+        return {}
+    g = df.groupby("pop").agg(tong=("tong", "sum"), trong=("trong", "sum"), so_hop=("ten", "size"),
+                              hop_het=("trong", lambda s: int((s <= 0).sum())),
+                              lat=("lat", "median"), lon=("lon", "median"), nhanh=("nhanh", "first"))
+    return {str(pop): {"tong": int(r.tong), "trong": int(r.trong), "so_hop": int(r.so_hop), "hop_het": int(r.hop_het),
+                       "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6), "nhanh": str(r.nhanh)}
+            for pop, r in g.iterrows() if pop}
+
+
+def top_hop_pop(pop: str, df: pd.DataFrame | None = None, top: int = 6) -> list[dict]:
+    """Top hộp cáp còn nhiều port trống nhất của một POP (dùng cho ngăn chi tiết bản đồ)."""
+    df = doc_hop() if df is None else df
+    if df.empty or not pop:
+        return []
+    sub = df[(df["pop"] == pop) & (df["trong"] > 0)].sort_values(["trong", "tong"], ascending=[False, False]).head(top)
+    return [{"ten": r.ten, "trong": int(r.trong), "tong": int(r.tong), "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6)}
+            for r in sub.itertuples()]

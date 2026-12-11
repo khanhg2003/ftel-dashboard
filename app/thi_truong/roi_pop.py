@@ -76,14 +76,31 @@ def _mot_bang(dong: list[list], i: int, cot: dict) -> tuple[list[tuple], int]:
     raise LoiNguon(_SAI_FILE)
 
 
-def doc_file(du_lieu: bytes) -> dict:
+def _doc_csv(du_lieu: bytes) -> list[list]:
+    """Đọc file CSV (UTF-8 / UTF-8-SIG / CP1258 / CP1252) thành danh sách dòng tương thích `_doc_xlsx`."""
+    import csv
+    import io
+    text_data = None
+    for enc in ("utf-8-sig", "utf-8", "cp1258", "cp1252"):
+        try:
+            text_data = du_lieu.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    if text_data is None:
+        raise LoiNguon("Không đọc được bảng chữ trong file CSV. Hãy lưu lại dạng CSV UTF-8 hoặc .xlsx.")
+    return list(csv.reader(io.StringIO(text_data)))
+
+
+def doc_file(du_lieu: bytes, ten_file: str = "") -> dict:
     """{thang: DataFrame(pop, thang, tinh_trang, so), ly_do: DataFrame(pop, ly_do, so), tong}."""
     try:
-        dong = doc_nguon._doc_xlsx(du_lieu)
+        la_csv = ten_file.lower().endswith(".csv") or not du_lieu.startswith(b"PK")
+        dong = _doc_csv(du_lieu) if la_csv else doc_nguon._doc_xlsx(du_lieu)
     except LoiNguon:
         raise
     except Exception as e:                                                   # noqa: BLE001 - mọi kiểu hỏng file đều báo một câu dễ hiểu
-        raise LoiNguon("Không mở được file. Lưu lại dạng .xlsx rồi thử lại.") from e
+        raise LoiNguon("Không mở được file. Lưu lại dạng .xlsx hoặc .csv rồi thử lại.") from e
     theo_thang = theo_ly_do = None
     for i, r in enumerate(dong):
         if _o(r, 0) != "POP" or i == 0:
@@ -115,7 +132,7 @@ def nam_cua(ten_file: str, nay) -> int:
 @ghi(nang_luc.NHOM)
 def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
     models.dam_bao_bang()
-    kq, nam = doc_file(du_lieu), nam_cua(ten_file, now)
+    kq, nam = doc_file(du_lieu, ten_file), nam_cua(ten_file, now)
     thang, ly_do = kq["thang"], kq["ly_do"]
     dau, cuoi = int(thang.thang[thang.thang > 0].min()), int(thang.thang.max())
     if (nam, cuoi) > (now.year, now.month):
