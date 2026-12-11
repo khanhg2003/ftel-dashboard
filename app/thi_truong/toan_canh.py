@@ -4,6 +4,7 @@ Lọc hợp đồng Internet có `cn_quan_ly` là DNG (theo yêu cầu chỉ l�
 - Hạ tầng từ map.fpt.net (.har): tọa độ chính xác, port trống, top hộp cáp còn nhiều port nhất.
 - Rời mạng theo POP (Excel/CSV DVKH): xu hướng tháng gần nhất, lý do rời mạng chính.
 - Năng lực kỹ thuật & lịch sử đi thực địa: tránh bán ở nơi kỹ thuật quá tải / vừa có đội đi.
+- Phân tích 2 chiều cho từng POP: Vì sao nên đi vs Điểm cản / Rủi ro & dữ liệu còn thiếu.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from datetime import date, datetime
 import pandas as pd
 
 from app.bo_nho import nho
-from app.thi_truong import ban_do_nhiet, ha_tang, nang_luc, roi_pop, vi_tri_pop
+from app.thi_truong import ban_do_nhiet, ha_tang, nang_luc, roi_pop, ty_le_phu, vi_tri_pop
 from app.thi_truong import dia_ban as db
 from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import nguon_dvkh as dv
@@ -25,7 +26,7 @@ NHAN_MUC = {
     "tam_tranh": "Tạm tránh",
 }
 CHUC_NANG_THEO_LY_DO = (
-    ("chuyển viettel", "giu", "Giành lại khách từ Viettel"),
+    ("chuyển viettel", "giu", "Giữ khách & phản công Viettel"),
     ("người thuê nhà", "tro", "Đón khách thuê trọ mới"),
     ("chất lượng", "kt", "Kiểm tuyến trước khi bán"),
     ("cước cao", "gia", "Chào gói tối ưu chi phí"),
@@ -37,7 +38,6 @@ def _so(n) -> str:
 
 
 def _nhom_roi(ly_do_list: list[tuple[str, int, float]]) -> tuple[str, str]:
-    """(nhóm ngắn, tên lý do số 1 dễ hiểu) từ bảng lý do rời mạng."""
     if not ly_do_list:
         return "", ""
     top_ten, top_so, top_pct = ly_do_list[0]
@@ -47,68 +47,104 @@ def _nhom_roi(ly_do_list: list[tuple[str, int, float]]) -> tuple[str, str]:
     return nhom, f"{ten_ngan} ({_so(top_so)} ca, {round(top_pct)}%)"
 
 
-def _danh_gia_pop(r: dict) -> tuple[str, int, str, str]:
-    """Trả về (muc, diem, nhiem_vu, ly_do) bằng tiếng Việt dễ hiểu, có số liệu cụ thể."""
-    ly_do, diem = [], 0
+def _danh_gia_pop(r: dict, phu_chung: float | None) -> tuple[str, int, str, str, list[str], list[str], list[str]]:
+    """Trả về (muc, diem, nhiem_vu, ly_do_tom_tat, ly_do_nen, ly_do_can, thieu_so)."""
+    nen, can, thieu = [], [], []
+    diem = 0
+
+    # 1. Các lý do NÊN ĐI (dựa trên sức bán thật, độ phủ, port, lâu chưa đi, khu trọ)
+    if r["ban_90"] >= 60:
+        diem += 3
+        nen.append(f"Nhu cầu thị trường rất tốt: {_so(r['ban_90'])} hợp đồng trong 90 ngày (30 ngày gần nhất {_so(r['ban_30'])} ca).")
+    elif r["ban_90"] >= 25:
+        diem += 2
+        nen.append(f"Có sức mua ổn định: {_so(r['ban_90'])} hợp đồng trong 90 ngày.")
+    elif r["ban_90"] > 0:
+        can.append(f"Sức bán 90 ngày còn mỏng ({_so(r['ban_90'])} hợp đồng).")
+    else:
+        can.append("Chưa phát sinh hợp đồng mới nào trong 90 ngày.")
+
+    if r["phu_phuong"] is not None and phu_chung is not None:
+        if r["phu_phuong"] < phu_chung:
+            diem += 2
+            nen.append(f"Dư địa còn rộng: tỷ lệ phủ ở {r['phuong']} mới đạt {r['phu_phuong']:.1f}% (thấp hơn mức chung Đà Nẵng {phu_chung:.1f}%).")
+        else:
+            can.append(f"Tỷ lệ phủ ở {r['phuong']} đã cao ({r['phu_phuong']:.1f}%, chung ĐN {phu_chung:.1f}%): khó tìm khách chưa dùng FPT hơn.")
+
+    if r["port_tong"]:
+        if r["port_pct"] >= 20 and r["port_trong"] >= 100:
+            diem += 2
+            nen.append(f"Hạ tầng thoải mái: còn trống {_so(r['port_trong'])}/{_so(r['port_tong'])} port ({r['port_pct']:.0f}%).")
+        elif r["port_pct"] < 10:
+            can.append(f"Port sắp chạm ngưỡng: chỉ còn {_so(r['port_trong'])}/{_so(r['port_tong'])} port ({r['port_pct']:.0f}%).")
+
+    if r["so_ngay_di"] is None:
+        diem += 1
+        nen.append("Chưa ghi nhận đội thị trường nào xuống phường này.")
+    elif r["so_ngay_di"] >= 21:
+        diem += 1
+        nen.append(f"Đã {r['so_ngay_di']} ngày chưa có đội nào đi lại khu này.")
+
+    if r["nhom_roi"] == "tro":
+        diem += 1
+        nen.append(f"Đặc thù khu nhà trọ thay người liên tục ({r['roi_ly_do']}): phù hợp đi đón khách thuê mới.")
+
+    # 2. Các điểm CẢN / KHÔNG NÊN ĐI
     if r["qua_tai"]:
-        return "tam_tranh", -50, "Tạm tránh · Kỹ thuật quá tải", "Kỹ thuật đang báo quá tải tại POP này, tránh đẩy bán gây kẹt tồn."
+        can.insert(0, "Kỹ thuật đang báo QUÁ TẢI tại POP này, bán thêm dễ bị kẹt tồn không lắp được.")
+        return "tam_tranh", -50, "Tạm tránh · Kỹ thuật quá tải", can[0], nen, can, thieu
     if r["het_port"]:
-        return "tam_tranh", -40, "Tạm tránh · Gần hết port", f"Chỉ còn {_so(r['port_trong'])} / {_so(r['port_tong'])} port trống, cần đề xuất mở rộng hạ tầng."
+        msg = f"Gần hết chỗ lắp: chỉ còn {_so(r['port_trong'])}/{_so(r['port_tong'])} port."
+        can.insert(0, msg)
+        return "tam_tranh", -40, "Tạm tránh · Gần hết port", msg, nen, can, thieu
     if r["so_ngay_di"] is not None and r["so_ngay_di"] <= 7:
         who = ", ".join(r["phong_di"]) or "một đội"
-        return "tam_tranh", -30, "Tạm tránh · Vừa có đội đi", f"{who} vừa đi khu {r['phuong']} cách đây {r['so_ngay_di']} ngày."
-
-    # Ưu tiên bán mới & giữ địa bàn
-    if r["port_tong"] and r["port_pct"] >= 20 and r["port_trong"] >= 100:
-        diem += 3
-        ly_do.append(f"còn trống {_so(r['port_trong'])} port ({r['port_pct']:.0f}%)")
-    if r["ngoai_so"] >= 3 and (r["ngoai_pct"] or 0) >= 10:
-        diem += 3
-        ly_do.append(f"tỉnh/CN khác đang bán vào {_so(r['ngoai_so'])} ca ({r['ngoai_pct']:.0f}%)")
-    if r["ban_30"] > r["ban_30_truoc"] and r["ban_30"] >= 5:
-        diem += 2
-        ly_do.append(f"nhu cầu đang lên ({_so(r['ban_30'])} ca / 30 ngày)")
-    elif r["ban_90"] >= 20:
-        diem += 1
-        ly_do.append(f"{_so(r['ban_90'])} ca bán trong 90 ngày")
-    if r["so_ngay_di"] is None or r["so_ngay_di"] >= 21:
-        diem += 2
-        ly_do.append("chưa có đội đi gần đây" if r["so_ngay_di"] is None else f"{r['so_ngay_di']} ngày chưa đội nào xuống")
-
-    # Tín hiệu rời mạng từ DVKH
-    roi_tang = r["roi_thang_gan"] >= 15 and r["roi_thang_gan"] >= r["roi_thang_truoc"] + 5
-    if r["nhom_roi"] == "tro":
-        diem += 2
-        ly_do.append(f"khu trọ biến động ({r['roi_ly_do']})")
-    elif r["nhom_roi"] == "giu" or roi_tang:
-        diem += 1
-        ly_do.append(f"rời mạng tháng gần nhất {_so(r['roi_thang_gan'])} ca" + (f" · {r['roi_ly_do']}" if r["roi_ly_do"] else ""))
+        msg = f"{who} vừa đi khu {r['phuong']} cách đây {r['so_ngay_di']} ngày (tránh giẫm chân)."
+        can.insert(0, msg)
+        return "tam_tranh", -30, "Tạm tránh · Vừa có đội đi", msg, nen, can, thieu
 
     if r["ton_qua_7"] >= 8:
         diem -= 1
-        ly_do.append(f"lưu ý {_so(r['ton_qua_7'])} ca tồn chưa online >7 ngày")
+        can.append(f"Đang có {_so(r['ton_qua_7'])} hợp đồng chờ lắp quá 7 ngày chưa online.")
+    if r["ngoai_so"] >= 3 and (r["ngoai_pct"] or 0) >= 15:
+        can.append(f"Đơn vị/tỉnh khác đang bán vào {_so(r['ngoai_so'])} ca ({r['ngoai_pct']:.0f}%): cần chú ý phủ lại thông tin sale địa bàn.")
+
+    roi_tang = r["roi_thang_gan"] >= 15 and r["roi_thang_gan"] >= r["roi_thang_truoc"] + 5
+    if r["nhom_roi"] == "giu" or roi_tang:
+        can.append(f"Rời mạng tháng gần nhất {_so(r['roi_thang_gan'])} ca" + (f" (nhiều nhất: {r['roi_ly_do']})" if r["roi_ly_do"] else "") + ": cần ưu tiên giữ chân khách.")
+    elif r["nhom_roi"] == "kt":
+        can.append(f"Có phản ánh chất lượng ({r['roi_ly_do']}): nên kiểm tra tuyến trước khi chào mới.")
+
+    # 3. Dữ liệu còn thiếu khiến nhận định chưa chắc tuyệt đối
+    if not r["port_tong"]:
+        thieu.append("Chưa có số port/hộp cáp (cần nạp file .har DNG1/DNG2)")
+    if not r["roi_tong"]:
+        thieu.append("Chưa có số rời mạng theo POP")
+    if not r["co_ky_thuat"]:
+        thieu.append("Chưa nạp báo cáo quá tải Kỹ thuật")
+    if not r["co_nhat_ky"]:
+        thieu.append("Chưa có nhật ký thị trường ở phường này (giá đối thủ, lý do khách từ chối)")
 
     if r["nhom_roi"] in ("giu", "kt") or roi_tang:
         muc = "giu_khach"
-        nv = "Phản công Viettel & giữ khách" if r["nhom_roi"] == "giu" else "Giữ khách & kiểm chất lượng"
+        nv = "Giữ khách & phản công đối thủ" if r["nhom_roi"] == "giu" else "Kiểm chất lượng & giữ khách"
     elif diem >= 5:
         muc = "uu_tien"
-        if r["ngoai_so"] >= 3 and (r["ngoai_pct"] or 0) >= 10:
-            nv = "Giành lại sân nhà từ tỉnh khác"
-        elif r["nhom_roi"] == "tro":
+        if r["nhom_roi"] == "tro":
             nv = "Đón khách thuê trọ mới"
+        elif r["phu_phuong"] is not None and phu_chung is not None and r["phu_phuong"] < phu_chung:
+            nv = "Khai thác khu độ phủ thấp"
         else:
-            nv = "Cắm cờ phủ mới"
+            nv = "Đẩy mạnh phủ bán mới"
     else:
         muc = "can_nhac"
-        nv = "Khảo sát & bán mở rộng"
+        nv = "Khảo sát & bán bổ sung"
 
-    cau = ", ".join(ly_do[:3]).capitalize() + "." if ly_do else "Có dữ liệu theo dõi tại DNG."
-    return muc, diem, nv, cau
+    tom_tat = nen[0] if nen else (can[0] if can else "Có dữ liệu theo dõi tại DNG.")
+    return muc, diem, nv, tom_tat, nen, can, thieu
 
 
 def _roi_theo_pop() -> dict[str, dict]:
-    """Tóm tắt rời mạng năm mới nhất theo từng POP từ `tt_roi_pop`."""
     df = roi_pop.doc()
     if df.empty:
         return {}
@@ -140,7 +176,7 @@ def _roi_theo_pop() -> dict[str, dict]:
 
 @nho("so_lieu", 180)
 def tat_ca_pop_dng(den_iso: str, chi_nhanh: str = "") -> list[dict]:
-    """Danh sách tất cả POP ở Đà Nẵng (`cn_quan_ly` là DNG_01 / DNG_02), xếp hạng sẵn cho Bản đồ toàn cảnh & Xếp hạng."""
+    """Danh sách tất cả POP ở Đà Nẵng (`cn_quan_ly` là DNG_01 / DNG_02), kèm lập luận 2 chiều & dữ liệu còn thiếu."""
     den = date.fromisoformat(den_iso)
     df_all = hs.hop_dong(den_iso)
     df = df_all[df_all["cn_quan_ly"].fillna("").str.startswith("DNG")].copy()
@@ -150,13 +186,17 @@ def tat_ca_pop_dng(den_iso: str, chi_nhanh: str = "") -> list[dict]:
     hop_df = ha_tang.doc_hop()
     ht_map = ha_tang.tom_tat_theo_pop(hop_df)
     nl_bang = nang_luc.bang(den, den, "pop")
+    co_kt = not nang_luc.doc_viec().empty
     port_tay = nang_luc.doc_port_moi()
     port_tay_map = {str(r.pop): {"tong": int(r.tong), "trong": int(r.trong)} for r in port_tay.itertuples()} if len(port_tay) else {}
     roi_map = _roi_theo_pop()
     ranh = ban_do_nhiet.doc_ranh()
     now_iso = datetime.combine(den, datetime.min.time()).isoformat()
-    lan_di_map = {dv.khoa(db.ten_dep(p["phuong"])): {"so_ngay": p["so_ngay"], "phong": p["phong_cuoi"]}
-                  for p in hs._diem_phuong(now_iso)}
+    diem_phuong = hs._diem_phuong(now_iso)
+    lan_di_map = {dv.khoa(db.ten_dep(p["phuong"])): {"so_ngay": p["so_ngay"], "phong": p["phong_cuoi"], "co_nk": bool(p.get("ho"))}
+                  for p in diem_phuong}
+    phu_data = ty_le_phu.tinh(dv.bang(den))
+    phu_chung = phu_data.get("chung") if phu_data else None
 
     pops = set(df.loc[df["pop"] != "", "pop"].unique())
     if not chi_nhanh:
@@ -210,10 +250,11 @@ def tat_ca_pop_dng(den_iso: str, chi_nhanh: str = "") -> list[dict]:
         lan = lan_di_map.get(phuong_key) if phuong_key else None
         so_ngay_di = lan.get("so_ngay") if lan else None
         phong_di = lan.get("phong", []) if lan else []
+        phu_p = ty_le_phu.cua(phu_data, phuong_chinh) if phuong_chinh else None
 
         item = {
             "pop": pop, "cn": cn_pop, "phuong": phuong_chinh or "Chưa rõ phường",
-            "lat": lat, "lon": lon, "chac": chac,
+            "lat": lat, "lon": lon, "chac": chac, "phu_phuong": phu_p, "phu_chung": phu_chung,
             "ban_30": len(g30), "ban_30_truoc": len(g30_tr), "ban_90": len(g90), "ban_truoc": len(g90_tr),
             "ngoai_so": ngoai_so, "ngoai_pct": ngoai_pct, "ton_qua_7": ton_qua_7,
             "vvip_pct": round(float(g90.vvip.mean()) * 100) if len(g90) else 0,
@@ -225,12 +266,16 @@ def tat_ca_pop_dng(den_iso: str, chi_nhanh: str = "") -> list[dict]:
             "qua_tai": nl.get("tt") == "qua_tai",
             "het_port": (nl.get("tt") == "het_port") or (port_tong > 0 and (port_pct < 5 or port_trong < 20)),
             "so_ngay_di": so_ngay_di, "phong_di": phong_di,
+            "co_ky_thuat": co_kt, "co_nhat_ky": bool(lan and lan.get("co_nk")) or so_ngay_di is not None,
         }
-        muc, diem, nhiem_vu, ly_do = _danh_gia_pop(item)
-        item.update({"muc": muc, "nhan_muc": NHAN_MUC[muc], "diem": diem, "nhiem_vu": nhiem_vu, "ly_do": ly_do})
+        muc, diem, nhiem_vu, tom_tat, nen, can, thieu = _danh_gia_pop(item, phu_chung)
+        item.update({
+            "muc": muc, "nhan_muc": NHAN_MUC[muc], "diem": diem, "nhiem_vu": nhiem_vu,
+            "ly_do": tom_tat, "ly_do_nen": nen, "ly_do_can": can, "thieu_so": thieu,
+        })
         ra.append(item)
 
-    ra.sort(key=lambda x: (MUC_THU_TU[x["muc"]], -x["diem"], -x["port_trong"], -x["ban_90"]))
+    ra.sort(key=lambda x: (MUC_THU_TU[x["muc"]], -x["diem"], -x["ban_90"], -x["port_trong"]))
     for idx, item in enumerate(ra, 1):
         item["hang"] = idx
     return ra

@@ -1,7 +1,7 @@
 """Thành phần giao diện Bản đồ toàn cảnh (kiểu Grab / Google Maps) và Bảng xếp hạng điều quân cho trang Đi thị trường."""
 from __future__ import annotations
 
-from dash import html
+from dash import dcc, html
 
 from app.thi_truong import ha_tang
 from app.ui.components import so_vn
@@ -31,8 +31,73 @@ def _stat_o(nhan: str, gia_tri: str, phu: str = "") -> html.Div:
     ], className="tc-stat-o")
 
 
-def panel_tong_quan(pops: list[dict], chi_nhanh: str) -> list:
-    """Ngăn phải khi chưa chọn POP: thống kê nhanh DNG + Top 6 khu đáng đi nhất."""
+def _hai_chieu(nen: list[str], can: list[str], thieu: list[str] | None = None, toi_da: int = 3) -> html.Div:
+    """Hiển thị rõ 2 chiều: Vì sao nên đi vs Điểm cản / Rủi ro + Dữ liệu còn thiếu."""
+    khoi = []
+    if nen:
+        khoi.append(html.Div([
+            html.Div("Vì sao nên đi:", style={"fontSize": "12px", "fontWeight": "700", "color": "#027A48"}),
+            html.Ul([html.Li(x) for x in nen[:toi_da]], className="tc-ul"),
+        ], className="tc-chieu tc-chieu-nen"))
+    if can:
+        khoi.append(html.Div([
+            html.Div("Điểm cản / Rủi ro cần lưu ý:", style={"fontSize": "12px", "fontWeight": "700", "color": "#B42318"}),
+            html.Ul([html.Li(x) for x in can[:toi_da]], className="tc-ul"),
+        ], className="tc-chieu tc-chieu-can"))
+    if thieu:
+        khoi.append(html.Div(
+            "Thiếu số để chắc hơn: " + "; ".join(thieu) + ".",
+            style={"fontSize": "11.5px", "color": "#667085", "marginTop": "4px"},
+        ))
+    return html.Div(khoi, style={"marginTop": "6px"})
+
+
+def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
+    """Khung nút bấm gọi AI thật + kết quả phân tích của AI (đọc cả Nhật ký thị trường)."""
+    nut = html.Div([
+        html.Button("Hỏi AI đề xuất Top 5 khu nên đi", id="dtt-tc-ai-chay", n_clicks=0, className="btn primary", type="button"),
+        html.Span("AI đọc toàn bộ số bán, port, rời mạng & Nhật ký thị trường 180 ngày để chọn.", className="desc", style={"fontSize": "11.5px"}),
+    ], style={"display": "flex", "flexDirection": "column", "gap": "4px", "marginBottom": "10px"})
+
+    if loi_ai:
+        return html.Div([nut, html.Div(loi_ai, className="desc", style={"color": "#B42318"})])
+    if not bai:
+        return html.Div([nut])
+
+    the_ai = []
+    for i, m in enumerate(bai.get("chon") or [], 1):
+        the_ai.append(html.Div([
+            html.Div([
+                html.Div([html.Span(f"AI #{i}", className="tc-hang"), html.B(m["pop"], style={"fontSize": "14px"})]),
+                badge_muc("uu_tien", "AI chọn"),
+            ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"}),
+            html.Div(m.get("tieu_de", ""), style={"fontWeight": "700", "fontSize": "13px", "color": "#0F2742", "marginTop": "4px"}),
+            html.Ul([html.Li(c) for c in (m.get("diem") or [])], className="tc-ul", style={"marginTop": "4px"}),
+            html.Div([html.B("Đến đó làm gì: "), m.get("viec", "")], style={"fontSize": "12px", "marginTop": "4px"}),
+            html.Div([html.B("Lưu ý / Điểm cản: "), m.get("luu_y", "")],
+                     style={"fontSize": "12px", "color": "#B42318", "marginTop": "3px"}) if m.get("luu_y") else None,
+        ], id={"type": "dtt-cp-mo", "pop": m["pop"]}, n_clicks=0, className="tc-the-pop", style={"borderColor": "#84CAFF", "background": "#F5FAFF"}))
+
+    bo_qua = [html.Li([html.B(f"{b['pop']}: "), b["vi_sao"]]) for b in (bai.get("bo_qua") or [])]
+    return html.Div([
+        nut,
+        html.Div([
+            html.Div("Nhận định của AI Thị trường", style={"fontWeight": "700", "fontSize": "13px", "color": "#175CD3"}),
+            html.Div(bai.get("tom_tat", ""), style={"fontSize": "12.5px", "marginTop": "4px", "lineHeight": "1.45"}),
+        ], className="tc-lenh", style={"marginBottom": "10px"}),
+        html.Div(the_ai, className="tc-ds-the", style={"marginBottom": "10px"}),
+        html.Div([
+            html.Div("POP AI loại (nhìn tưởng đáng đi nhưng chưa chọn):", style={"fontSize": "12px", "fontWeight": "700", "color": "#475467"}),
+            html.Ul(bo_qua, className="tc-ul"),
+        ], style={"marginBottom": "8px"}) if bo_qua else None,
+        html.Div([html.B("Để AI học tốt hơn: "), bai.get("nen_ghi_them", "")],
+                 style={"fontSize": "11.5px", "color": "#475467", "background": "#F8FAFC", "padding": "7px 10px", "borderRadius": "8px"})
+        if bai.get("nen_ghi_them") else None,
+    ], style={"marginBottom": "12px"})
+
+
+def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None, loi_ai: str = "") -> list:
+    """Ngăn phải khi chưa chọn POP: Nút AI thật + Thống kê nhanh DNG + Danh sách POP 2 chiều."""
     if not pops:
         return [html.Div("Chưa có dữ liệu POP của chi nhánh Đà Nẵng. Hãy nạp file bán hàng hoặc file .har hạ tầng.", className="desc")]
     dem = {k: sum(1 for p in pops if p["muc"] == k) for k in ("uu_tien", "giu_khach", "can_nhac", "tam_tranh")}
@@ -51,13 +116,8 @@ def panel_tong_quan(pops: list[dict], chi_nhanh: str) -> list:
                 ]),
                 badge_muc(p["muc"], p["nhan_muc"]),
             ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "8px"}),
-            html.Div(p["nhiem_vu"], style={"fontSize": "13px", "fontWeight": "600", "color": "#0F2742", "marginTop": "5px"}),
-            html.Div(p["ly_do"], style={"fontSize": "12px", "color": "var(--text-muted)", "marginTop": "2px", "lineHeight": "1.4"}),
-            html.Div([
-                html.Span(f"Trống {so_vn(p['port_trong'])} port" if p["port_tong"] else "Chưa có port"),
-                html.Span(f" · Bán 30n: {so_vn(p['ban_30'])}"),
-                html.Span(f" · Tỉnh khác: {so_vn(p['ngoai_so'])}" if p["ngoai_so"] else ""),
-            ], style={"fontSize": "11px", "color": "#475467", "marginTop": "6px"}),
+            html.Div(p["nhiem_vu"], style={"fontSize": "13px", "fontWeight": "600", "color": "#0F2742", "marginTop": "4px"}),
+            _hai_chieu(p["ly_do_nen"], p["ly_do_can"], toi_da=2),
         ], id={"type": "dtt-cp-mo", "pop": p["pop"]}, n_clicks=0, className="tc-the-pop"))
 
     return [
@@ -71,7 +131,8 @@ def panel_tong_quan(pops: list[dict], chi_nhanh: str) -> list:
                 _stat_o("Port trống DNG", so_vn(tong_trong), "cổng còn lắp được"),
             ], className="tc-stats-luoi"),
         ], style={"marginBottom": "12px"}),
-        html.Div("Gợi ý đi hôm nay (bấm để soi bản đồ & hộp cáp)", style={"fontSize": "13px", "fontWeight": "700", "margin": "6px 0 8px"}),
+        dcc.Loading(_khoi_ai(bai_ai, loi_ai), type="dot"),
+        html.Div("Chi tiết từng khu theo số liệu (bấm để soi hộp cáp)", style={"fontSize": "13px", "fontWeight": "700", "margin": "8px 0 8px"}),
         html.Div(the_top, className="tc-ds-the"),
     ]
 
@@ -105,7 +166,7 @@ def panel_chi_tiet(p: dict, hop_df) -> list:
         ], style={"marginBottom": "10px"}),
         html.Div([
             html.Div(p["nhiem_vu"], style={"fontWeight": "700", "fontSize": "14px", "color": "#0F2742"}),
-            html.Div(p["ly_do"], style={"fontSize": "13px", "marginTop": "4px", "lineHeight": "1.45"}),
+            _hai_chieu(p["ly_do_nen"], p["ly_do_can"], p["thieu_so"], toi_da=4),
         ], className=f"tc-lenh tc-lenh-{p['muc']}"),
         html.Div([
             _stat_o("Port còn trống", so_vn(p["port_trong"]) if p["port_tong"] else "Chưa có",

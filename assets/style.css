@@ -2774,3 +2774,6 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .tc-xh-trai, .tc-xh-phai { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
 .dtt-map.dtt-map-xh { height: 470px; border-radius: 10px; }
 @media (max-width: 1050px) { .tc-khung, .tc-xh-khung { grid-template-columns: 1fr; } .dtt-map.dtt-map-toan-canh { height: 420px; } .tc-panel { max-height: none; } }
+.tc-chieu { margin-top: 5px; font-size: 12px; line-height: 1.45; }
+.tc-ul { margin: 3px 0 2px; padding-left: 16px; }
+.tc-ul li { margin-bottom: 2px; color: #344054; }
