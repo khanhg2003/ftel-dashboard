@@ -2754,6 +2754,7 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 /* ---- Bản đồ toàn cảnh & Xếp hạng điều quân (Đi thị trường) ---- */
 .dtt-pop-cham.uu_tien { background: #04843F; }
 .dtt-pop-cham.giu_khach { background: #D97706; }
+.dtt-pop-cham.can_nhac { background: #2563EB; }
 .dtt-pop-cham.tam_tranh { background: #B42318; }
 .dtt-pop-cham.dang-chon { outline: 3px solid #0F2742; outline-offset: 2px; transform: scale(1.15); }
 .tc-khung { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
