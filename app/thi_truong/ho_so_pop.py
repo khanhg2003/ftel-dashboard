@@ -113,6 +113,7 @@ def gia_dang_mua(gan: pd.DataFrame) -> dict:
     theo_thang = ten.str.extract(rf"(?i){so}\s*/\s*T\b")[0]
     gia = pd.to_numeric(goi[0], errors="coerce") / pd.to_numeric(goi[1], errors="coerce").where(lambda s: s > 0)
     gia = (gia.fillna(pd.to_numeric(theo_thang, errors="coerce")).dropna() * 10).round().astype(int) * 100        # đồng, làm tròn tới 100 đ
+    gia = gia.where(gia.isin([195_000, 205_000]), gia + 88_000)                                                  # giữ 195k, 205k; các gói còn lại +88k cho đúng giá thực tế
     phi = pd.to_numeric(gan.tien_hoa_mang, errors="coerce").dropna()
     phi = phi.where(phi >= PHI_THEO_NGHIN, phi * 1000).round().astype(int)               # file cũ ghi 300, file mới ghi 300000
 

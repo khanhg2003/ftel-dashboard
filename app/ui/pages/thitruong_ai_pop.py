@@ -156,6 +156,9 @@ def hop_ai_pop(kq: dict) -> html.Div | None:
     cot = lambda ten, muc: html.Div([html.H5(ten), html.Ul([html.Li(x) for x in muc])]) if muc else None                                          # noqa: E731
     return html.Div([
         html.P(bai["tom_tat"], className="ai-tom"),
+        html.Div([html.B("Nhận định khu vực (Sale đọc nhanh): "), bai["chan_dung_khu"]],
+                 style={"background": "#F5FAFF", "borderLeft": "4px solid #175CD3", "padding": "8px 12px", "borderRadius": "8px", "marginBottom": "10px", "fontSize": "13px", "lineHeight": "1.5"})
+        if bai.get("chan_dung_khu") else None,
         html.Div([cot("Cơ hội", bai["co_hoi"]), cot("Rủi ro", bai["rui_ro"])], className="kl-hai"),
         html.H5("Kế hoạch cho cả phòng"),
         html.Div([html.Div([html.Span(m["khi"], className="ai-khi"), html.Span(m["viec"])], className="ai-viec") for m in bai["ke_hoach"]]),

@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 7                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 8                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -33,10 +33,20 @@ LOI_CHUNG = ("Bạn là chuyên gia thị trường của chi nhánh viễn thô
 KIEM_LAI = ("Chi nhánh đã kiểm lại trên số cũ của chính mình: sức bán 90 ngày và 30 ngày đoán tốt nơi tháng sau còn bán nhiều, phường đang bán nhiều thì tháng sau vẫn bán nhiều. "
             "Đà 30 ngày tăng hay giảm, phần nơi khác bán vào, tỷ lệ kèm truyền hình, cách trả tiền, tự đăng ký online KHÔNG đoán được nơi sẽ bán thêm: "
             "đừng nêu chúng làm lý do khu này đáng đi, chỉ dùng để gợi cách chào. Tỷ lệ phủ (phần trăm dân số đang dùng FPT) thấp nghĩa là còn nhiều người chưa dùng. ")
-HE_THONG_POP = LOI_CHUNG + KIEM_LAI + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
-                            "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
-                            "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
-                            "co_hoi và rui_ro là MẢNG các câu. Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm, việc đăng ký đi là do từng phòng tự chủ động.")
+HE_THONG_POP = LOI_CHUNG + KIEM_LAI + (
+    "Quy tắc suy luận chân dung khu vực từ số liệu (viết bằng chữ tự nhiên): "
+    "- Phí hòa mạng 300.000 đ nhiều nghĩa là khách ký gói một thiết bị nhiều (nhà cấp bốn, phòng trọ, diện tích nhỏ); "
+    "500.000 đ nhiều là gói hai thiết bị (nhà hai tầng, nhà ống rộng); 700.000 đ nhiều là gói ba thiết bị (nhà ba tầng trở lên, biệt thự, quán hoặc văn phòng lớn). "
+    "- Trả từng tháng cao là khu nhiều khách ở trọ hoặc thuê ngắn hạn, ngại đóng cục tiền lớn; trả trước 3, 6, 12 tháng cao là dân cư ổn định hoặc văn phòng sẵn sàng chi dài hạn. "
+    "- Lý do rời mạng 'Chuyển đến nơi có sẵn đường truyền' cao chứng tỏ nhiều người ở trọ hủy ở chỗ cũ chuyển sang trọ mới; "
+    "'Người thuê nhà không sử dụng' cao là khu nhiều dãy trọ, nhà cho thuê biến động; 'Ngưng kinh doanh' cao là tuyến mặt bằng buôn bán. "
+    "Kết hợp thêm số khách đang dùng, kỹ thuật, hạ tầng và các phòng đang bán để viết nhận định để sale đọc qua là nắm ngay khu này. "
+    "Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, "
+    "\"chan_dung_khu\": 2-3 câu nhận định chân dung dân cư & đặc điểm khu vực (kiểu nhà, trọ hay dân ổn định, khả năng chi trả, cạnh tranh) để sale đọc là hiểu ngay, "
+    "\"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
+    "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
+    "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
+    "co_hoi và rui_ro là MẢNG các câu. Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm, việc đăng ký đi là do từng phòng tự chủ động.")
 
 
 def _gon(d: dict) -> dict:
@@ -66,7 +76,14 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
         "các phường trong POP": [{"phường": p["phuong"], "bán 90 ngày": p["ban_90"], "bán 30 ngày": p["ban_30"], "30 ngày trước đó": p["ban_30_truoc"],
                                  "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"], **({"tỷ lệ phủ": p["phu_pct"]} if p.get("phu_pct") is not None else {})}
                                 for p in kd.get("cac_phuong") or []],
-        "lắp đặt": _gon({"số ngày thường lắp xong": lap.get("trung_vi"), "phần trăm lắp chậm": lap.get("cham_pct")}),
+        "lắp đặt": _gon({"số ngày thường lắp xong": lap.get("trung_vi"), "phần trăm lắp chậm": lap.get("cham_pct"), "hợp đồng đang chờ lắp": lap.get("cho")}),
+        "kỹ thuật": h.get("ky_thuat"),
+        "khách đang dùng": _gon({"đã lắp 13 tháng": (h.get("trang_thai") or {}).get("da_lap"),
+                                 "sắp hết hạn trả trước 60 ngày": (h.get("het_han") or {}).get("so"),
+                                 "tình trạng": [(r[0], r[1]) for r in ((h.get("trang_thai") or {}).get("dong") or [])[:3]]}),
+        "ai đang bán ở POP": _gon({"phòng bán 90 ngày": dict(kd.get("phong") or []),
+                                    "nơi khác bán vào": kd.get("ngoai_so"),
+                                    "phần trăm nơi khác bán vào": kd.get("ngoai_pct")}),
         "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],
                           "hộp còn nhiều chỗ": [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
         "rời mạng năm nay": roi and {"số lượt": roi["tong"], "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
@@ -120,7 +137,9 @@ def kiem_pop(j: dict | None, bang: list) -> dict | None:
     bo = sum(not dung(c, bang) for ds in cau.values() for c in ds) + sum(not dung(m["viec"], bang, ke_hoach=True) for m in ke)
     ke = sorted((m for m in ke if dung(m["viec"], bang, ke_hoach=True)), key=lambda m: KHI.index(m["khi"]))[:7]
     chao = cat(j.get("loi_chao"), 360)
-    return {"tom_tat": cat(j["tom_tat"], 600), "co_hoi": loc("co_hoi", 4), "rui_ro": loc("rui_ro", 3), "ke_hoach": ke, "loi_chao": chao if dung(chao, bang) else "", "bo": bo}
+    chan_dung = cat(j.get("chan_dung_khu"), 600)
+    return {"tom_tat": cat(j["tom_tat"], 600), "chan_dung_khu": chan_dung if dung(chan_dung, bang) else "",
+            "co_hoi": loc("co_hoi", 4), "rui_ro": loc("rui_ro", 3), "ke_hoach": ke, "loi_chao": chao if dung(chao, bang) else "", "bo": bo}
 
 
 def khoa_nho(*phan) -> str:

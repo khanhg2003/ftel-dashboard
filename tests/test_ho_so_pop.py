@@ -40,7 +40,7 @@ def test_hop_dong_huy_truoc_lap_khong_tinh_la_ban_va_gia_doc_tu_ten_chinh_sach()
     k = hs.kinh_doanh(df, df, DEN, {})
     assert (k["ban_90"], k["ban_truoc"], k["doi_pct"]) == (4, 10, -60), "đếm cả hợp đồng huỷ trước lắp thì thành -20%, che mất mức giảm thật"
     assert (k["tao_90"], k["huy_lap"], k["huy_lap_pct"]) == (8, 4, 50.0)
-    assert k["gia"] == [("110.000 đ/tháng", 75.0), ("195.000 đ/tháng", 25.0)] and k["phi"] == [("300.000 đ", 100.0)]
+    assert k["gia"] == [("198.000 đ/tháng", 75.0), ("195.000 đ/tháng", 25.0)] and k["phi"] == [("300.000 đ", 100.0)]
 
 
 def test_gia_dang_mua_chi_lay_hop_dong_30_ngay_gan_nhat():
@@ -48,7 +48,7 @@ def test_gia_dang_mua_chi_lay_hop_dong_30_ngay_gan_nhat():
     dong += [{"ngay_tao_hd": "2026-08-01", "chinh_sach_ban": "Basic Net 1T 120k/1T, 500k PHM"}] * 5      # giá cũ, quá 30 ngày
     df = _df(dong)
     k = hs.kinh_doanh(df, df, DEN, {})
-    assert k["ban_90"] == 6 and k["gia"] == [("132.000 đ/tháng", 100.0)] and k["phi"] == [("300.000 đ", 100.0)]
+    assert k["ban_90"] == 6 and k["gia"] == [("220.000 đ/tháng", 100.0)] and k["phi"] == [("300.000 đ", 100.0)]
 
 
 def test_phi_hoa_mang_ghi_theo_nghin_hay_theo_dong_deu_ra_mot_muc():
@@ -58,7 +58,7 @@ def test_phi_hoa_mang_ghi_theo_nghin_hay_theo_dong_deu_ra_mot_muc():
 
 def test_gia_co_so_le_trong_ten_chinh_sach_phai_doc_du():
     df = _df([{"ngay_tao_hd": "2026-09-20", "chinh_sach_ban": "Basic Net 1T 92.4k/1T, 300k PHM"}, {"ngay_tao_hd": "2026-09-20", "chinh_sach_ban": "Tra truoc 6T 673.2k/6T"}])
-    assert sorted(g for g, _ in hs.gia_dang_mua(df)["gia"]) == ["112.200 đ/tháng", "92.400 đ/tháng"], "từng đọc nhầm thành 4.000 đ"
+    assert sorted(g for g, _ in hs.gia_dang_mua(df)["gia"]) == ["180.400 đ/tháng", "200.200 đ/tháng"], "từng đọc nhầm thành 4.000 đ"
 
 
 def test_khach_sap_het_tra_truoc_va_tinh_trang_khach_da_lap():
