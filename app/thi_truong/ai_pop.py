@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 8                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 9                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -34,19 +34,23 @@ KIEM_LAI = ("Chi nhánh đã kiểm lại trên số cũ của chính mình: s�
             "Đà 30 ngày tăng hay giảm, phần nơi khác bán vào, tỷ lệ kèm truyền hình, cách trả tiền, tự đăng ký online KHÔNG đoán được nơi sẽ bán thêm: "
             "đừng nêu chúng làm lý do khu này đáng đi, chỉ dùng để gợi cách chào. Tỷ lệ phủ (phần trăm dân số đang dùng FPT) thấp nghĩa là còn nhiều người chưa dùng. ")
 HE_THONG_POP = LOI_CHUNG + KIEM_LAI + (
-    "Quy tắc suy luận chân dung khu vực từ số liệu (viết bằng chữ tự nhiên): "
-    "- Phí hòa mạng 300.000 đ nhiều nghĩa là khách ký gói một thiết bị nhiều (nhà cấp bốn, phòng trọ, diện tích nhỏ); "
-    "500.000 đ nhiều là gói hai thiết bị (nhà hai tầng, nhà ống rộng); 700.000 đ nhiều là gói ba thiết bị (nhà ba tầng trở lên, biệt thự, quán hoặc văn phòng lớn). "
-    "- Trả từng tháng cao là khu nhiều khách ở trọ hoặc thuê ngắn hạn, ngại đóng cục tiền lớn; trả trước 3, 6, 12 tháng cao là dân cư ổn định hoặc văn phòng sẵn sàng chi dài hạn. "
-    "- Lý do rời mạng 'Chuyển đến nơi có sẵn đường truyền' cao chứng tỏ nhiều người ở trọ hủy ở chỗ cũ chuyển sang trọ mới; "
-    "'Người thuê nhà không sử dụng' cao là khu nhiều dãy trọ, nhà cho thuê biến động; 'Ngưng kinh doanh' cao là tuyến mặt bằng buôn bán. "
-    "Kết hợp thêm số khách đang dùng, kỹ thuật, hạ tầng và các phòng đang bán để viết nhận định để sale đọc qua là nắm ngay khu này. "
-    "Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, "
-    "\"chan_dung_khu\": 2-3 câu nhận định chân dung dân cư & đặc điểm khu vực (kiểu nhà, trọ hay dân ổn định, khả năng chi trả, cạnh tranh) để sale đọc là hiểu ngay, "
-    "\"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
-    "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
-    "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
-    "co_hoi và rui_ro là MẢNG các câu. Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm, việc đăng ký đi là do từng phòng tự chủ động.")
+    "NGUYÊN TẮC BẮT BUỘC KHI PHÂN TÍCH SỐ LIỆU:\n"
+    "1. KHÔNG ĐƯỢC NÓI NGƯỢC SỐ SO SÁNH: Hãy đọc kỹ các mục so sánh trong du_lieu:\n"
+    "   - Nếu tỷ lệ phủ của phường CAO HƠN mức chung Đà Nẵng (ví dụ 12,4% > 10,1%), phải nói rõ là 'đã phủ khá dày so với mặt bằng chung, không còn quá trống', CẤM khen là 'tỷ lệ phủ còn thấp / nhiều khách chưa dùng'.\n"
+    "   - Nếu tỷ lệ kèm FPT Play hoặc Camera THẤP HƠN mức toàn chi nhánh (ví dụ 54,7% < 68,8% hoặc 37,1% < 61,8%), phải chỉ thẳng đây là 'điểm yếu cần đẩy mạnh kèm combo', CẤM khen là 'điểm cộng'.\n"
+    "2. CẤM VIẾT CHUNG CHUNG (như 'giá vừa phải, thu nhập đa dạng'): Phải trích đúng con số thật (ví dụ gói 195.000 đ chiếm 20%, 230.000 đ chiếm 12%).\n"
+    "3. SUY LUẬN CHÂN DUNG KHU VỰC TỪ DATA THẬT (viết vào 'chan_dung_khu'):\n"
+    "   - Từ Phí hòa mạng (300.000 đ = gói 1 thiết bị / nhà cấp 4, trọ, nhỏ; 500.000 đ = gói 2 thiết bị / nhà 2 tầng, rộng; 700.000 đ = gói 3 thiết bị / nhà 3 tầng trở lên, biệt thự, quán/văn phòng).\n"
+    "   - Từ Cách trả tiền (trả từng tháng cao = dân ở trọ/thuê ngắn hạn, ngại đóng cục lớn; trả trước 3/6/12 tháng cao = dân cư ổn định hoặc văn phòng).\n"
+    "   - Từ Lý do rời mạng ('Chuyển đến nơi có sẵn đường truyền' = dân trọ hủy chỗ cũ chuyển sang trọ mới; 'Người thuê nhà không sử dụng' = dãy trọ đang trống khách; 'Ngưng kinh doanh' = tuyến mặt bằng buôn bán).\n"
+    "   - Kết hợp thêm số khách đang dùng, kỹ thuật (chờ lắp/lắp chậm) và các phòng đang bán để ra nhận định thực tế.\n"
+    "Khuôn JSON: {\"tom_tat\": 2 câu tổng kết cơ hội thực sự và vướng mắc lớn nhất của POP, "
+    "\"chan_dung_khu\": 2-3 câu phân tích sâu chân dung khu vực dựa trên PHM (300k/500k/700k), cách trả tiền và lý do rời mạng (kèm số % thật), "
+    "\"co_hoi\": tối đa 4 câu (CHỈ nêu điểm thực sự tốt theo số liệu), "
+    "\"rui_ro\": tối đa 3 câu (phải nêu rõ điểm yếu: độ phủ cao, bán kèm kém chi nhánh, chờ lắp >7 ngày, nơi khác bán vào...), "
+    "\"ke_hoach\": 4-6 mục {\"khi\": 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
+    "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với chân dung khu này, tối đa 2 câu, không nêu giá}. "
+    "Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm.")
 
 
 def _gon(d: dict) -> dict:
@@ -68,10 +72,17 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
                 "phí hòa mạng khách đã đóng (phần trăm)": dict(kd.get("phi") or []), "cách khách mới trả tiền (phần trăm)": dict(kd.get("tra_tien") or []),
                 "combo khách mới chọn (phần trăm)": dict(kd.get("combo") or []), "phần trăm tự đăng ký online": kd.get("dkol_pct"),
                 "bán 30 ngày gần nhất": kd.get("ban_30"), "30 ngày trước đó": kd.get("ban_30_truoc"), "bán theo tháng": dict(kd.get("theo_thang") or [])})
+    phu_p, phu_c = h.get("phu_phuong"), (h.get("phu") or {}).get("chung")
+    so_phu = None if phu_p is None or phu_c is None else ("cao hơn mức chung Đà Nẵng (đã phủ dày)" if phu_p > phu_c else "thấp hơn mức chung Đà Nẵng (còn nhiều chỗ trống)")
+    so_play = None if kd.get("play_pct") is None or kd.get("play_chung") is None else ("cao hơn chi nhánh" if kd["play_pct"] >= kd["play_chung"] else "thấp hơn chi nhánh (đang yếu)")
+    so_cam = None if kd.get("cam_pct") is None or kd.get("cam_chung") is None else ("cao hơn chi nhánh" if kd["cam_pct"] >= kd["cam_chung"] else "thấp hơn chi nhánh (đang yếu)")
     return _gon({
         "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"],
         "điều cần lưu ý": kl["can"],
-        "tỷ lệ phủ của phường": h.get("phu_phuong"), "tỷ lệ phủ chung của Đà Nẵng": (h.get("phu") or {}).get("chung"),
+        "tỷ lệ phủ của phường": phu_p, "tỷ lệ phủ chung của Đà Nẵng": phu_c,
+        "so sánh độ phủ với Đà Nẵng": so_phu,
+        "so sánh FPT Play với chi nhánh": so_play,
+        "so sánh Camera với chi nhánh": so_cam,
         "bán 90 ngày của cả POP": ban,
         "các phường trong POP": [{"phường": p["phuong"], "bán 90 ngày": p["ban_90"], "bán 30 ngày": p["ban_30"], "30 ngày trước đó": p["ban_30_truoc"],
                                  "gói chọn nhiều nhất": p["goi"], "phần trăm kèm truyền hình": p["play_pct"], "phần trăm trả từng tháng": p["thang_pct"], **({"tỷ lệ phủ": p["phu_pct"]} if p.get("phu_pct") is not None else {})}
@@ -109,7 +120,8 @@ def bang_so(du_lieu) -> list:
                 quet(v)
 
     quet(du_lieu)
-    return [json.loads(json.dumps(du_lieu, default=str)), tron, nao.KHUNG_SO]
+    quy_uoc = "1 thiết bị, 2 thiết bị, 3 thiết bị, nhà cấp 4, 2 tầng, 3 tầng, 3 tháng, 6 tháng, 12 tháng, 7 ngày"
+    return [json.loads(json.dumps(du_lieu, default=str)), tron, nao.KHUNG_SO, quy_uoc]
 
 
 def dung(chu: str, bang: list, ke_hoach: bool = False) -> bool:
