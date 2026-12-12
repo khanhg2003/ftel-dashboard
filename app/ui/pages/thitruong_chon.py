@@ -161,10 +161,6 @@ def _ai_da_chon(da: dict | None, pop: str) -> tuple[int, dict] | None:
 def cb_xem(_mo, tra, _ve, _ve_tc, pin, tab):
     """POP đang xem: bấm thẻ/bản đồ, tra ở ô tìm, hoặc quay lại toàn cảnh."""
     t = ctx.triggered_id
-    if t == "dtt-tc-ve":
-        if not ctx.triggered[0]["value"]:
-            raise PreventUpdate
-        return None, None, None
     if t == "dtt-cp-pin":
         if not pin or pin.get("tab") == "dtt-map-xh":
             raise PreventUpdate
@@ -175,7 +171,7 @@ def cb_xem(_mo, tra, _ve, _ve_tc, pin, tab):
         return tra, no_update, None
     if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
         raise PreventUpdate
-    return (None, None, None) if t["type"] == "dtt-cp-ve" else (t["pop"], no_update, None)
+    return (None, None, None) if t["type"] in ("dtt-cp-ve", "dtt-tc-ve") else (t["pop"], no_update, None)
 
 
 def cb_soi_hop(_bam):
@@ -294,7 +290,7 @@ def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
     cb(Output("dtt-cp-xem", "data"), Output("dtt-cp-tra", "value"), Output("dtt-tc-soi", "data", allow_duplicate=True),
        Input({"type": "dtt-cp-mo", "pop": ALL}, "n_clicks"), Input("dtt-cp-tra", "value"),
-       Input({"type": "dtt-cp-ve", "i": ALL}, "n_clicks"), Input("dtt-tc-ve", "n_clicks"), Input("dtt-cp-pin", "data"),
+       Input({"type": "dtt-cp-ve", "i": ALL}, "n_clicks"), Input({"type": "dtt-tc-ve", "i": ALL}, "n_clicks"), Input("dtt-cp-pin", "data"),
        State("dtt-tab", "value"), prevent_initial_call=True)(cb_xem)
     cb(Output("dtt-tc-soi", "data"), Input({"type": "dtt-tc-soi-hop", "lat": ALL, "lon": ALL, "ten": ALL}, "n_clicks"),
        prevent_initial_call=True)(cb_soi_hop)
