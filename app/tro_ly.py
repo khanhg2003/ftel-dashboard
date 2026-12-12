@@ -27,7 +27,7 @@ from app.thoi_gian import gio_viet_nam, LECH_GIO_VN
 
 API = "https://api.openai.com/v1"
 HAN_GIAY = 50                     # Vercel cắt yêu cầu ở 60 giây
-MAC_DINH = {"bat": False, "ten": "Mây", "model_chat": "gpt-5-mini", "model_nhan_xet": "gpt-5",
+MAC_DINH = {"bat": False, "ten": "Mây", "model_chat": "gpt-4.1-mini", "model_nhan_xet": "gpt-4.1",
             # nhập Báo cáo ngày bằng giọng nói: "trinh_duyet" = nhận dạng có sẵn của trình duyệt (miễn phí),
             # "openai" = gửi ghi âm cho OpenAI chuyển thành chữ (chính xác hơn, tính tiền)
             "giong": "trinh_duyet", "model_giong": "gpt-4o-mini-transcribe",
@@ -297,8 +297,12 @@ def hoi(messages: list[dict], model: str, key: str, username: str, loai: str,
         try:
             kq = _goi_api("chat/completions", key, body, con)
         except LoiAI as e:
-            if getattr(e, "ma", None) == 400 and muc == "minimal" and "reasoning" in (getattr(e, "chi_tiet", "") or ""):
+            ct = (getattr(e, "chi_tiet", "") or "").lower()
+            if getattr(e, "ma", None) == 400 and muc == "minimal" and "reasoning" in ct:
                 muc = "low"
+                continue
+            if getattr(e, "ma", None) in (400, 404) and ("deprecated" in ct or "does not exist" in ct) and model != "gpt-4.1-mini":
+                model, muc = "gpt-4.1-mini", None
                 continue
             raise
         dung = kq.get("usage") or {}

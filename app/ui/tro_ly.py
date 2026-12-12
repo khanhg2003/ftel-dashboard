@@ -20,7 +20,7 @@ from app.ui.icons import icon
 
 AN = {"display": "none"}
 MAU_DANH_GIA = {AN_TOAN: "ok", TANG_TOC: "warn", RUI_RO: "bad"}
-MODEL_GOI_Y = ["gpt-5-mini", "gpt-5", "gpt-5-nano", "gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"]
+MODEL_GOI_Y = ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "gpt-4o", "gpt-4.1-nano"]
 
 
 # Con cáo cam - hình đại diện của trợ lý. Con ngươi (.cao-nguoi) nhìn theo chuột: assets/cao_nhin_theo.js
