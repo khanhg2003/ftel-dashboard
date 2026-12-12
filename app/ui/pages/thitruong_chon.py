@@ -75,6 +75,7 @@ def vung() -> html.Div:
             html.Div(id="dtt-tc-panel", className="tc-panel"),
         ], className="tc-khung"),
         dcc.Store(id="dtt-tc-ai-loi", data=""),
+        dcc.Store(id="dtt-tc-ai-pop-cache", data={}),
         html.Div(id="dtt-cp-dau", style={"marginTop": "14px"}),
         va.khoi_agent("pop"),
         html.Div(id="dtt-cp-ho-so"),
@@ -185,7 +186,7 @@ def cb_khu(phong):
     return _khu_cua(phong or "")
 
 
-def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai=""):
+def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai="", pop_ai_cache=None):
     """Cập nhật bản đồ toàn cảnh + ngăn chi tiết bên phải + hồ sơ sâu bên dưới."""
     if tab != "cp":
         raise PreventUpdate
@@ -202,7 +203,8 @@ def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai=""):
             tat_ca = tc.tat_ca_pop_dng(den.isoformat(), "")
             p_info = next((x for x in tat_ca if x["pop"] == pop), None)
         x = _ho_so(pop, phong or "")
-        panel = tc_ui.panel_chi_tiet(p_info, hop_df) if p_info else [html.Div(f"Không có dữ liệu chi tiết cho {pop}.", className="desc")]
+        bai_pop = (pop_ai_cache or {}).get(pop)
+        panel = tc_ui.panel_chi_tiet(p_info, hop_df, bai_pop=bai_pop) if p_info else [html.Div(f"Không có dữ liệu chi tiết cho {pop}.", className="desc")]
         if not x:
             bd = _ban_do([(pop, {"muc": p_info["muc"] if p_info else "can_nhac", "ten": pop}, None)], den, True) if p_info else None
             if bd and soi:
@@ -214,8 +216,7 @@ def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai=""):
         if bd and soi:
             bd["phong_hop"] = soi
             bd["khoa"] = f"soi|{pop}|{soi['lat']}|{soi['lon']}"
-        dau = [*ve.ve_dau(h), va.hop_ket_luan(h, kl)]
-        return panel, dau, ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien, va.kich_ban_pop(h), hien
+        return panel, [], ve.ve_ho_so(h), bd, _ghi_ban_do(bd), hien, va.kich_ban_pop(h), hien
 
     bai_ai = (da or {}).get(f"{phong or ''}|DNG")
     bd = _ban_do_toan_canh(pops, bai_ai)
@@ -265,14 +266,15 @@ def cb_xh_chon(chon, tab):
     return bd, chu
 
 
-def cb_ai_pop(n, pop, phong, tab):
+def cb_ai_pop(n, pop, phong, tab, cache):
     if ctx.triggered_id != "dtt-ag-pop-chay" or not n or tab != "cp" or not pop:
-        return [], None
+        return [], None, no_update
     x = _ho_so(pop, phong or "")
     if not x:
-        return [], None
+        return [], None, no_update
     kq = ai.phan_tich_pop(*x, current_user)
-    return va.hop_ai_pop(kq), va.ket_thuc("pop", pop, kq, n)
+    moi = {**(cache or {}), pop: kq["kq"]} if kq.get("kq") else no_update
+    return va.hop_ai_pop(kq, gon=True), va.ket_thuc("pop", pop, kq, n), moi
 
 
 def cb_dang_ky(_n):
@@ -300,15 +302,16 @@ def register(app):
        Output("dtt-ag-pop-kb", "data"), Output("dtt-ag-pop", "style"),
        Input("dtt-tab", "value"), Input("dtt-cp-phong", "value"), Input("dtt-cp-xem", "data"),
        Input("dtt-tc-cn", "value"), Input("dtt-tc-muc", "value"), Input("dtt-tc-soi", "data"),
-       Input("dtt-cp-kq", "data"), Input("dtt-tc-ai-loi", "data"))(cb_ve)
+       Input("dtt-cp-kq", "data"), Input("dtt-tc-ai-loi", "data"), Input("dtt-tc-ai-pop-cache", "data"))(cb_ve)
     cb(Output("dtt-cp-kq", "data"), Output("dtt-tc-ai-loi", "data"),
        Input("dtt-tc-ai-chay", "n_clicks"), State("dtt-cp-phong", "value"), State("dtt-cp-kq", "data"),
        prevent_initial_call=True, running=[(Output("dtt-tc-ai-chay", "disabled"), True, False)])(cb_tc_ai_chay)
     cb(Output("dtt-xh-bang", "rowData"), Input("dtt-tab", "value"), Input("dtt-tc-cn", "value"), Input("dtt-tc-muc", "value"))(cb_xep_hang)
     cb(Output("dtt-xh-bd", "data"), Output("dtt-xh-tom-tat", "children"),
        Input("dtt-xh-bang", "selectedRows"), State("dtt-tab", "value"), prevent_initial_call=True)(cb_xh_chon)
-    cb(Output("dtt-ag-pop-kq", "children"), Output("dtt-ag-pop-xong", "data"), Input("dtt-ag-pop-chay", "n_clicks"),
-       Input("dtt-cp-xem", "data"), Input("dtt-cp-phong", "value"), State("dtt-tab", "value"), prevent_initial_call=True)(cb_ai_pop)
+    cb(Output("dtt-ag-pop-kq", "children"), Output("dtt-ag-pop-xong", "data"), Output("dtt-tc-ai-pop-cache", "data"),
+       Input("dtt-ag-pop-chay", "n_clicks"), Input("dtt-cp-xem", "data"), Input("dtt-cp-phong", "value"),
+       State("dtt-tab", "value"), State("dtt-tc-ai-pop-cache", "data"), prevent_initial_call=True)(cb_ai_pop)
     app.clientside_callback(ClientsideFunction("dtt", "vePop"), Output("dtt-map-pop", "title"), Input("dtt-cp-bd", "data"), State("dtt-tab", "value"))
     app.clientside_callback(ClientsideFunction("dtt", "veXh"), Output("dtt-map-xh", "title"), Input("dtt-xh-bd", "data"), State("dtt-tab", "value"))
     app.clientside_callback(ClientsideFunction("dtt_ag", "datPop"), Output("dtt-ag-pop-man", "title"), Input("dtt-ag-pop-kb", "data"))

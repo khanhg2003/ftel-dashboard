@@ -32,16 +32,16 @@ def _stat_o(nhan: str, gia_tri: str, phu: str = "") -> html.Div:
 
 
 def _hai_chieu(nen: list[str], can: list[str], thieu: list[str] | None = None, toi_da: int = 3) -> html.Div:
-    """Hiển thị rõ 2 chiều: Vì sao nên đi vs Điểm cản / Rủi ro + Dữ liệu còn thiếu."""
+    """Hiển thị rõ 2 chiều: Cơ hội (Vì sao nên đi) vs Rủi ro / Điểm cản + Dữ liệu còn thiếu."""
     khoi = []
     if nen:
         khoi.append(html.Div([
-            html.Div("Vì sao nên đi:", style={"fontSize": "12px", "fontWeight": "700", "color": "#027A48"}),
+            html.Div("Cơ hội (Vì sao nên đi):", style={"fontSize": "12px", "fontWeight": "700", "color": "#027A48"}),
             html.Ul([html.Li(x) for x in nen[:toi_da]], className="tc-ul"),
         ], className="tc-chieu tc-chieu-nen"))
     if can:
         khoi.append(html.Div([
-            html.Div("Điểm cản / Rủi ro cần lưu ý:", style={"fontSize": "12px", "fontWeight": "700", "color": "#B42318"}),
+            html.Div("Rủi ro / Điểm cản:", style={"fontSize": "12px", "fontWeight": "700", "color": "#B42318"}),
             html.Ul([html.Li(x) for x in can[:toi_da]], className="tc-ul"),
         ], className="tc-chieu tc-chieu-can"))
     if thieu:
@@ -124,8 +124,8 @@ def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None
     ]
 
 
-def panel_chi_tiet(p: dict, hop_df) -> list:
-    """Ngăn phải kiểu Google Maps / Grab khi bấm vào 1 POP."""
+def panel_chi_tiet(p: dict, hop_df, bai_pop: dict | None = None) -> list:
+    """Ngăn phải kiểu Google Maps / Grab khi bấm vào 1 POP. Nếu đã chạy AI POP thì gộp Nhận định, Cơ hội, Rủi ro vào đây."""
     top_hop = ha_tang.top_hop_pop(p["pop"], hop_df, top=5)
     hop_items = []
     for h in top_hop:
@@ -153,7 +153,12 @@ def panel_chi_tiet(p: dict, hop_df) -> list:
         ], style={"marginBottom": "10px"}),
         html.Div([
             html.Div(p["nhiem_vu"], style={"fontWeight": "700", "fontSize": "14px", "color": "#0F2742"}),
-            _hai_chieu(p["ly_do_nen"], p["ly_do_can"], p["thieu_so"], toi_da=4),
+            html.Div([html.B("Nhận định khu vực (AI): "), bai_pop["chan_dung_khu"]],
+                     style={"fontSize": "12.5px", "marginTop": "5px", "color": "#175CD3", "lineHeight": "1.45"})
+            if bai_pop and bai_pop.get("chan_dung_khu") else None,
+            _hai_chieu((bai_pop.get("co_hoi") or p["ly_do_nen"]) if bai_pop else p["ly_do_nen"],
+                       (bai_pop.get("rui_ro") or p["ly_do_can"]) if bai_pop else p["ly_do_can"],
+                       p["thieu_so"], toi_da=4),
         ], className=f"tc-lenh tc-lenh-{p['muc']}"),
         html.Div([
             _stat_o("Port còn trống", so_vn(p["port_trong"]) if p["port_tong"] else "Chưa có",

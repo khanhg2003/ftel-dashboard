@@ -229,7 +229,6 @@ def ve_dau(h: dict) -> list:
 
 
 def ve_ho_so(h: dict) -> list:
-    viec = html.Ol([html.Li([html.B(v["viec"]), html.Div(v["co_so"], className="hs-co-so")]) for v in gy.viec_can_lam(h)], className="hs-viec")
     them = html.Details([
         html.Summary("Xem thêm: khách đang dùng, kỹ thuật, hạ tầng, ai đang bán"),
         html.Div([_khach_dang_dung(h), _ai_ban(h), _ky_thuat(h), _ha_tang(h)], className="hs-luoi"),
@@ -238,7 +237,6 @@ def ve_ho_so(h: dict) -> list:
     return [
         _so_chinh(h),
         _chu_phu(h),
-        html.Div([html.H3("Việc nên làm, tính từ số liệu"), viec], className="hs-khoi hs-viec-khoi"),
         *_khach_moi(h),
         _phuong(h["kd"]["cac_phuong"]),
         _xu_huong(h),

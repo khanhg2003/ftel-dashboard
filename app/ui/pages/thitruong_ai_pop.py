@@ -149,17 +149,17 @@ def ket_thuc(ma: str, khoa: str, kq: dict, lan: int) -> dict:
     return {"ma": ma, "khoa": khoa, "lan": lan, "dong": dong, "loi": not kq["kq"]}
 
 
-def hop_ai_pop(kq: dict) -> html.Div | None:
+def hop_ai_pop(kq: dict, gon: bool = False) -> html.Div | None:
     bai = kq["kq"]
     if not bai:
         return None
     cot = lambda ten, muc: html.Div([html.H5(ten), html.Ul([html.Li(x) for x in muc])]) if muc else None                                          # noqa: E731
     return html.Div([
         html.P(bai["tom_tat"], className="ai-tom"),
-        html.Div([html.B("Nhận định khu vực (Sale đọc nhanh): "), bai["chan_dung_khu"]],
-                 style={"background": "#F5FAFF", "borderLeft": "4px solid #175CD3", "padding": "8px 12px", "borderRadius": "8px", "marginBottom": "10px", "fontSize": "13px", "lineHeight": "1.5"})
-        if bai.get("chan_dung_khu") else None,
-        html.Div([cot("Cơ hội", bai["co_hoi"]), cot("Rủi ro", bai["rui_ro"])], className="kl-hai"),
+        None if gon else html.Div([html.B("Nhận định khu vực (Sale đọc nhanh): "), bai["chan_dung_khu"]],
+                                  style={"background": "#F5FAFF", "borderLeft": "4px solid #175CD3", "padding": "8px 12px", "borderRadius": "8px", "marginBottom": "10px", "fontSize": "13px", "lineHeight": "1.5"})
+        if bai.get("chan_dung_khu") and not gon else None,
+        None if gon else html.Div([cot("Cơ hội", bai["co_hoi"]), cot("Rủi ro", bai["rui_ro"])], className="kl-hai"),
         html.H5("Kế hoạch cho cả phòng"),
         html.Div([html.Div([html.Span(m["khi"], className="ai-khi"), html.Span(m["viec"])], className="ai-viec") for m in bai["ke_hoach"]]),
         html.Div([html.H5("Lời mở đầu khi gõ cửa"), html.Blockquote(bai["loi_chao"], className="ai-chao")]) if bai["loi_chao"] else None,
