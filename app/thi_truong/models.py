@@ -276,10 +276,22 @@ class TtNhac(Base):
     ly_do: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
+class TtKinhNghiem(Base):
+    """Trí nhớ tích lũy của AI thị trường theo POP / Phường / Toàn DNG (từ BGĐ/TP dạy trực tiếp và tự học từ Nhật ký)."""
+    __tablename__ = "tt_kinh_nghiem"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pham_vi: Mapped[str] = mapped_column(String(80), index=True)         # "CHUNG" | mã POP | tên phường
+    loai: Mapped[str] = mapped_column(String(16), default="day_ai")      # day_ai | tu_hoc
+    noi_dung: Mapped[str] = mapped_column(String(400))
+    nguoi: Mapped[str] = mapped_column(String(60))
+    luc: Mapped[datetime] = mapped_column(DateTime, index=True)
+    hieu_luc: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+
+
 def dam_bao_bang() -> None:
     """Tạo các bảng `tt_*` nếu chưa có (mỗi tiến trình kiểm một lần)."""
     global _da_tao
     if not _da_tao:
-        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi, TtNhac):
+        for bang in (TtBuoi, TtKhu, TtO, TtThanhVien, TtLink, TtDiem, TtNguonNap, TtKtViec, TtPort, TtHaTang, TtRoiPop, TtQuyet, TtNhatKy, TtDoiAi, TtDoiAiNk, TtDoiAiLenh, TtDoiAiPhanHoi, TtNhac, TtKinhNghiem):
             bang.__table__.create(engine, checkfirst=True)
         _da_tao = True

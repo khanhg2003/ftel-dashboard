@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dash import dcc, html
 
-from app.thi_truong import ha_tang
+from app.thi_truong import ha_tang, tri_nho_pop
 from app.ui.components import so_vn
 from app.ui.luoi import SO, bang
 
@@ -29,6 +29,46 @@ def _stat_o(nhan: str, gia_tri: str, phu: str = "") -> html.Div:
         html.Div(gia_tri, style={"fontSize": "17px", "fontWeight": "700", "color": "var(--text)", "margin": "2px 0"}),
         html.Div(phu, style={"fontSize": "11px", "color": "var(--text-muted)"}) if phu else None,
     ], className="tc-stat-o")
+
+
+def _khoi_tri_nho(pop: str, phuong: str) -> html.Div:
+    """Hiển thị kinh nghiệm tích lũy & ô để BGĐ/TP dạy AI cho khu vực này."""
+    ds = tri_nho_pop.doc_kinh_nghiem(pop, phuong, toi_da=6)
+    items = [
+        html.Div([
+            html.Span(
+                "Tự học" if r["loai"] == "tu_hoc" else "Đã dạy",
+                style={
+                    "fontSize": "10px", "fontWeight": "600", "padding": "1px 6px", "borderRadius": "999px",
+                    "background": "#EFF8FF" if r["loai"] == "tu_hoc" else "#ECFDF3",
+                    "color": "#175CD3" if r["loai"] == "tu_hoc" else "#027A48",
+                    "flexShrink": "0", "marginTop": "2px",
+                },
+            ),
+            html.Span(r["noi_dung"], style={"fontSize": "12px", "flex": "1", "lineHeight": "1.35"}),
+            html.Button(
+                "✕", id={"type": "dtt-tc-kn-xoa", "id": r["id"]}, n_clicks=0, type="button",
+                title="Bỏ ghi nhớ này",
+                style={"border": "none", "background": "transparent", "color": "#98A2B3", "cursor": "pointer", "fontSize": "12px", "padding": "0 4px"},
+            ),
+        ], style={"display": "flex", "alignItems": "flex-start", "gap": "6px", "padding": "4px 0", "borderBottom": "1px dashed #EAECF0"})
+        for r in ds
+    ]
+    return html.Div([
+        html.Div("Trí nhớ tích lũy & Dạy AI khu này", style={"fontSize": "12.5px", "fontWeight": "700", "marginBottom": "4px"}),
+        html.Div(
+            items if items else html.Div("Chưa có kinh nghiệm nào cho khu này. Nhập đặc thù địa bàn bên dưới để AI ghi nhớ.", className="desc"),
+            style={"marginBottom": "6px"},
+        ),
+        html.Div([
+            dcc.Input(
+                id={"type": "dtt-tc-kn-inp", "pop": pop}, type="text",
+                placeholder=f"Dạy AI về {pop} (vd: khu nhiều nhà trọ, hay chạy gói 1 thiết bị...)",
+                style={"flex": "1", "fontSize": "12px", "padding": "5px 8px", "borderRadius": "6px", "border": "1px solid #D0D5DD"},
+            ),
+            html.Button("Lưu cho AI", id={"type": "dtt-tc-kn-luu", "pop": pop}, n_clicks=0, className="btn nho", type="button"),
+        ], style={"display": "flex", "gap": "6px", "alignItems": "center"}),
+    ], style={"marginBottom": "12px", "padding": "8px 10px", "background": "#F9FAFB", "borderRadius": "8px", "border": "1px solid #EAECF0"})
 
 
 def _hai_chieu(nen: list[str], can: list[str], thieu: list[str] | None = None, toi_da: int = 3) -> html.Div:
@@ -172,6 +212,7 @@ def panel_chi_tiet(p: dict, hop_df, bai_pop: dict | None = None) -> list:
             html.Div("Top hộp cáp nhiều port trống nhất (đến tận hẻm)", style={"fontSize": "12.5px", "fontWeight": "700", "marginBottom": "6px"}),
             html.Div(hop_items if hop_items else html.Div("Chưa có tọa độ hộp cáp cho POP này (cần nạp file .har từ map.fpt.net).", className="desc")),
         ], style={"marginBottom": "12px"}),
+        _khoi_tri_nho(p["pop"], p["phuong"]),
         html.Div([
             html.Button("Nhận đi khu này", id={"type": "dtt-cp-dk", "pop": p["pop"]}, n_clicks=0, className="btn primary", type="button"),
             html.Button("Ghi nhật ký", id={"type": "dtt-tc-nk", "pop": p["pop"]}, n_clicks=0, className="btn", type="button"),

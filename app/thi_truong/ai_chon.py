@@ -27,6 +27,8 @@ from app.thi_truong import ha_tang, khach_moi, nang_luc, nhat_ky, ty_le_phu
 from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import nguon_dvkh as dv
 from app.thi_truong import nhat_ky_tong_hop as nkth
+from app.thi_truong import tri_nho_pop
+from app.thoi_gian import gio_viet_nam
 
 SO_CHON = 5
 HAN_GIAY = 120
@@ -44,6 +46,9 @@ HE_THONG = ai.LOI_CHUNG + (
     "Người đọc phải hiểu ngay vì sao chỗ đó đáng đi: nói kết luận trước rồi mới đưa số, mỗi số kèm ý nghĩa của nó với việc kiếm khách mới. "
     "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng mức chung cả khu. "
     "Viết thành câu nói tự nhiên, viết hoa chữ đầu câu, phần trăm kèm dấu %; không chép tên mục kiểu \"bán mới 90 ngày: 244\" mà viết \"90 ngày qua bán 244 hợp đồng\". "
+    "Không tự chỉ định phòng nào đi khi không được hỏi. "
+    "Nếu có mục 'kinh nghiệm tích lũy Đà Nẵng' (quy tắc do Ban Giám đốc / Trưởng phòng dạy hoặc bài học tự rút ra), "
+    "PHẢI tuân thủ khi chọn POP và đưa vào nhận định. "
     f"Khuôn: {{\"tom_tat\": 2 câu nói đợt này tìm khách mới ở đâu và vì sao, \"chon\": đúng {SO_CHON} mục {{\"pop\": mã POP, "
     "\"tieu_de\": một câu ngắn tối đa 12 chữ, không có số, trả lời vì sao chỗ này kiếm được khách mới, "
     "\"diem\": mảng 2-3 câu ngắn, mỗi câu một căn cứ gồm số và ý nghĩa, "
@@ -67,6 +72,7 @@ TEN = {                       # tên trong code -> tên AI đọc (và chép l�
     "thi_phan_phan_tram": "thị phần nhà mạng (phần trăm)", "hop_dong_phong_tao_14_ngay_sau_di": "hợp đồng phòng tạo trong 14 ngày sau buổi đi", "gia_doi_thu": "giá đối thủ",
     "mang": "nhà mạng", "toc_do_mbps": "tốc độ Mbps", "gia_nghin_dong": "giá (nghìn đồng)", "cach_da_lam": "cách đội đã làm", "khach_than_phien": "khách than phiền",
     "ly_do_chua_chon_fpt": "lý do chưa chọn FPT", "vuong_ha_tang": "vướng hạ tầng",
+    "kinh_nghiem": "kinh nghiệm tích lũy Đà Nẵng",
 }
 
 
@@ -185,8 +191,13 @@ def bang_pop(khu: str, phong: str, gio_iso: str, xem_dvkh: bool) -> tuple[dict, 
     for r in dong:
         r["hang_theo_ban"] = 1 + sum(1 for k in dong if k["ban_90_ngay"] > r["ban_90_ngay"])
     phong_di = {"ten": db.ten_phong().get(phong, phong), "so_nguoi_dang_ban": len(dd.nguoi_dang_ban(tat, phong, den))} if phong else None
+    try:
+        tri_nho_pop.tu_hoc_tu_nhat_ky(den, gio_viet_nam())
+    except Exception:
+        pass
+    kn = tri_nho_pop.tom_tat_cho_ai(toi_da=10)
     chung = {**_muc_chung(x, dong, den), **({"phu_chung_pct": phu["chung"]} if any("phu_pct" in r for r in dong) else {})}
-    du_lieu = _gon({"khu": KHU[khu], "so_toi_ngay": f"{den:%d/%m/%Y}", "phong_di": phong_di, "muc_chung_ca_khu": chung, "pop": dong})
+    du_lieu = _gon({"khu": KHU[khu], "so_toi_ngay": f"{den:%d/%m/%Y}", "phong_di": phong_di, "muc_chung_ca_khu": chung, "kinh_nghiem": kn, "pop": dong})
     dem = {"hop_dong": len(x), "pop": len(dong), "den": f"{den:%d/%m/%Y}", "pop_co_port": sum(1 for r in dong if "port_tong" in r),
            "pop_co_roi": sum(1 for r in dong if "roi_mang_nam_nay" in r), "pop_co_phu": sum(1 for r in dong if "phu_pct" in r), "nhat_ky": so_buoi, "dvkh": xem_dvkh}
     return du_lieu, dem
@@ -230,7 +241,7 @@ def _mot(pop: str, m: dict, dong: dict, bang: list, phu_chung: float | None) -> 
 def kiem_chon(j: dict | None, du_lieu: dict) -> dict | None:
     """Giữ POP có thật, bỏ câu sai số. None khi không còn POP nào dùng được."""
     dong = {r["pop"]: r for r in du_lieu.get("pop", [])}
-    chung = [du_lieu.get("muc_chung_ca_khu"), du_lieu.get("phong_di"), KHUNG]
+    chung = [du_lieu.get("muc_chung_ca_khu"), du_lieu.get("phong_di"), du_lieu.get("kinh_nghiem"), KHUNG]
     chon, bo_qua, bo, co = [], [], 0, set()
     for nhom, ra in (("chon", chon), ("bo_qua", bo_qua)):
         for m in _muc(j, nhom):
@@ -251,5 +262,5 @@ def kiem_chon(j: dict | None, du_lieu: dict) -> dict | None:
 
 def chon(du_lieu: dict, user) -> dict:
     """Gọi AI chọn POP (cùng một bộ số thì dùng lại bài đã viết). Trả như `ai_pop.hoi_ai`."""
-    khoa = ai.khoa_nho("chon_pop", json.dumps(du_lieu, ensure_ascii=False, sort_keys=True, default=str))
+    khoa = ai.khoa_nho("chon_pop", tri_nho_pop.chu_ky_nho(), json.dumps(du_lieu, ensure_ascii=False, sort_keys=True, default=str))
     return ai.hoi_ai(user, khoa, HE_THONG, cho_ai(du_lieu), lambda j, _bang: kiem_chon(j, du_lieu), han=HAN_GIAY, toi_da=14000)

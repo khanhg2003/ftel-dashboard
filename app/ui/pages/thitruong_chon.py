@@ -21,6 +21,7 @@ from app.thi_truong import ho_so_pop as hs
 from app.thi_truong import ket_luan_pop as klp
 from app.thi_truong import quyen
 from app.thi_truong import toan_canh as tc
+from app.thi_truong import tri_nho_pop
 from app.thi_truong import vi_tri_pop as vt
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import callback_can_quyen
@@ -76,6 +77,7 @@ def vung() -> html.Div:
         ], className="tc-khung"),
         dcc.Store(id="dtt-tc-ai-loi", data=""),
         dcc.Store(id="dtt-tc-ai-pop-cache", data={}),
+        dcc.Store(id="dtt-tc-kn-moi", data=0),
         html.Div(id="dtt-cp-dau", style={"marginTop": "14px"}),
         va.khoi_agent("pop"),
         html.Div(id="dtt-cp-ho-so"),
@@ -186,7 +188,7 @@ def cb_khu(phong):
     return _khu_cua(phong or "")
 
 
-def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai="", pop_ai_cache=None):
+def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai="", pop_ai_cache=None, _kn_moi=0):
     """Cập nhật bản đồ toàn cảnh + ngăn chi tiết bên phải + hồ sơ sâu bên dưới."""
     if tab != "cp":
         raise PreventUpdate
@@ -277,6 +279,32 @@ def cb_ai_pop(n, pop, phong, tab, cache):
     return va.hop_ai_pop(kq, gon=True), va.ket_thuc("pop", pop, kq, n), moi
 
 
+def cb_kn_luu(_n, inps, ids, cur, pop_cache):
+    """Lưu ghi nhớ do BGĐ/TP dạy cho AI ở POP đang mở."""
+    t = ctx.triggered_id
+    if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
+        raise PreventUpdate
+    pop = t["pop"]
+    txt = next((v for v, i in zip(inps or [], ids or []) if i.get("pop") == pop), "")
+    if not txt or not txt.strip():
+        raise PreventUpdate
+    tri_nho_pop.luu_kinh_nghiem(pop, txt.strip(), getattr(current_user, "username", ""), gio_viet_nam())
+    moi = {k: v for k, v in (pop_cache or {}).items() if k != pop}
+    return (cur or 0) + 1, moi
+
+
+def cb_kn_xoa(_n, cur, pop, pop_cache):
+    """Bỏ một ghi nhớ trong Trí nhớ tích lũy."""
+    t = ctx.triggered_id
+    if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
+        raise PreventUpdate
+    ok = tri_nho_pop.xoa_kinh_nghiem(int(t["id"]), getattr(current_user, "username", ""), quyen.la_bgd(current_user))
+    if not ok:
+        raise PreventUpdate
+    moi = {k: v for k, v in (pop_cache or {}).items() if k != pop}
+    return (cur or 0) + 1, moi
+
+
 def cb_dang_ky(_n):
     t = ctx.triggered_id
     if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
@@ -302,7 +330,17 @@ def register(app):
        Output("dtt-ag-pop-kb", "data"), Output("dtt-ag-pop", "style"),
        Input("dtt-tab", "value"), Input("dtt-cp-phong", "value"), Input("dtt-cp-xem", "data"),
        Input("dtt-tc-cn", "value"), Input("dtt-tc-muc", "value"), Input("dtt-tc-soi", "data"),
-       Input("dtt-cp-kq", "data"), Input("dtt-tc-ai-loi", "data"), Input("dtt-tc-ai-pop-cache", "data"))(cb_ve)
+       Input("dtt-cp-kq", "data"), Input("dtt-tc-ai-loi", "data"), Input("dtt-tc-ai-pop-cache", "data"),
+       Input("dtt-tc-kn-moi", "data"))(cb_ve)
+    cb(Output("dtt-tc-kn-moi", "data"), Output("dtt-tc-ai-pop-cache", "data", allow_duplicate=True),
+       Input({"type": "dtt-tc-kn-luu", "pop": ALL}, "n_clicks"),
+       State({"type": "dtt-tc-kn-inp", "pop": ALL}, "value"),
+       State({"type": "dtt-tc-kn-inp", "pop": ALL}, "id"),
+       State("dtt-tc-kn-moi", "data"), State("dtt-tc-ai-pop-cache", "data"), prevent_initial_call=True)(cb_kn_luu)
+    cb(Output("dtt-tc-kn-moi", "data", allow_duplicate=True), Output("dtt-tc-ai-pop-cache", "data", allow_duplicate=True),
+       Input({"type": "dtt-tc-kn-xoa", "id": ALL}, "n_clicks"),
+       State("dtt-tc-kn-moi", "data"), State("dtt-cp-xem", "data"), State("dtt-tc-ai-pop-cache", "data"),
+       prevent_initial_call=True)(cb_kn_xoa)
     cb(Output("dtt-cp-kq", "data"), Output("dtt-tc-ai-loi", "data"),
        Input("dtt-tc-ai-chay", "n_clicks"), State("dtt-cp-phong", "value"), State("dtt-cp-kq", "data"),
        prevent_initial_call=True, running=[(Output("dtt-tc-ai-chay", "disabled"), True, False)])(cb_tc_ai_chay)

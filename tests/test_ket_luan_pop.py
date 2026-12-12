@@ -140,3 +140,20 @@ def test_vi_tri_lay_tu_hop_cap_khong_co_thi_uoc_theo_phuong_va_noi_ro():
         that = vt.vi_tri(pop, den, hop)
     assert (that["chac"], round(that["lat"], 3), len(that["hop"])) == (True, 16.061, 3)
     assert uoc is None or (uoc["chac"] is False and uoc["hop"] == [] and 14 < uoc["lat"] < 17)
+
+
+def test_tri_nho_pop_luu_doc_xoa_va_doi_chu_ky():
+    from app.thi_truong import tri_nho_pop
+
+    _bat()
+    pop = _pop_cua(_phong())
+    ck_truoc = tri_nho_pop.chu_ky_nho(pop, "Phường Ngũ Hành Sơn")
+    kn_id = tri_nho_pop.luu_kinh_nghiem(pop, "Khu này nhiều nhà trọ, ưu tiên chào gói 1 thiết bị", "tester", NAY)
+    assert kn_id > 0
+    ds = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
+    assert any(r["id"] == kn_id and "nhà trọ" in r["noi_dung"] for r in ds)
+    ck_sau = tri_nho_pop.chu_ky_nho(pop, "Phường Ngũ Hành Sơn")
+    assert ck_sau != ck_truoc
+    assert tri_nho_pop.xoa_kinh_nghiem(kn_id, "tester", la_bgd=False)
+    ds_sau = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
+    assert all(r["id"] != kn_id for r in ds_sau)

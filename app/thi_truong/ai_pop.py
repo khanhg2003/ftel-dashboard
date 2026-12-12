@@ -18,6 +18,7 @@ from app.db import session_scope
 from app.models import AiNhanXet, AiSuDung
 from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
+from app.thi_truong import tri_nho_pop
 from app.thoi_gian import gio_viet_nam
 
 PHIEN = 9                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
@@ -50,7 +51,9 @@ HE_THONG_POP = LOI_CHUNG + KIEM_LAI + (
     "\"rui_ro\": tối đa 3 câu (phải nêu rõ điểm yếu: độ phủ cao, bán kèm kém chi nhánh, chờ lắp >7 ngày, nơi khác bán vào...), "
     "\"ke_hoach\": 4-6 mục {\"khi\": 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
     "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với chân dung khu này, tối đa 2 câu, không nêu giá}. "
-    "Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm.")
+    "Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm. "
+    "Nếu có mục 'kinh nghiệm tích lũy của chi nhánh' (bài học do Ban Giám đốc / Trưởng phòng dạy hoặc tự học từ thực tế), "
+    "PHẢI tuân thủ và lồng ghép sát sao vào nhận định và kế hoạch hành động.")
 
 
 def _gon(d: dict) -> dict:
@@ -100,7 +103,8 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
         "rời mạng năm nay": roi and {"số lượt": roi["tong"], "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
                                      "lý do": [{"lý do": gy.ly_do_ngan(n), "số lượt": s, "phần trăm": round(p)} for n, s, p in roi["ly_do"]]},
         "đối thủ ở phường": dt and {"số hộ đã hỏi": dt["ho"], "thị phần phần trăm": dict(dt["phan"])},
-        "còn thiếu số": h["thieu"], "việc theo số liệu": [{"việc": v["viec"], "cơ sở": v["co_so"]} for v in gy.viec_can_lam(h)]})
+        "còn thiếu số": h["thieu"], "việc theo số liệu": [{"việc": v["viec"], "cơ sở": v["co_so"]} for v in gy.viec_can_lam(h)],
+        "kinh nghiệm tích lũy của chi nhánh": tri_nho_pop.tom_tat_cho_ai(h["pop"], h["phuong"])})
 
 
 def bang_so(du_lieu) -> list:
@@ -195,5 +199,9 @@ def hoi_ai(user, khoa: str, he_thong: str, du_lieu, kiem, han: int = HAN_GIAY, t
 
 
 def phan_tich_pop(h: dict, kl: dict, user) -> dict:
-    khoa = khoa_nho("pop", h["pop"], h["den"], "an" if h.get("an_dvkh") else "du", kl["muc"], (h.get("doi") or {}).get("phong"))
+    khoa = khoa_nho(
+        "pop", h["pop"], h["den"], "an" if h.get("an_dvkh") else "du",
+        kl["muc"], (h.get("doi") or {}).get("phong"),
+        tri_nho_pop.chu_ky_nho(h["pop"], h["phuong"]),
+    )
     return hoi_ai(user, khoa, HE_THONG_POP, du_lieu_pop(h, kl), kiem_pop)

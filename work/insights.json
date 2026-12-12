@@ -1,0 +1,80 @@
+{
+  "headline": "Vấn đề của tài khoản không phải giá tin nhắn, mà là chất lượng người nhắn: cùng mức CPM, tỷ lệ lead đạt chất lượng chênh nhau 7 lần giữa các tỉnh.",
+  "summary": "Trong 6 ngày, 232 USD tạo ra 95 tin nhắn nhưng chỉ 35 lead đạt chất lượng, tức CPA thực tế là 6.64 USD/lead chứ không phải 2.45 USD/tin nhắn như Ads Manager hiển thị. Khoảng cách giữa campaign tốt nhất và tệ nhất gần như hoàn toàn do tầng L2: Cần Thơ và Phan Thiết đạt 57–69% lead chất lượng, trong khi Quảng Nam, Vĩnh Phúc và Gia Lai chỉ 10–14% — dù CPM của chúng không đắt hơn đáng kể. Riêng Vĩnh Phúc có CTR cao nhất tài khoản (1.12%) nhưng chất lượng gần thấp nhất, dấu hiệu creative đang hút click tò mò thay vì người có nhu cầu thật. Rủi ro lớn thứ hai là ngân sách bị rải quá mỏng: 45% chi phí nằm ở campaign chưa đạt 5 kết quả, nên phần lớn tài khoản không thể kết luận gì.",
+  "actions": [
+    {
+      "priority": 1,
+      "entity": "20/11_QUANGNAM",
+      "action": "Tắt campaign này, không sửa từng phần",
+      "why": "Tiêu 35.57 USD — nhiều nhất tài khoản — ra đúng 1 lead chất lượng. Hai tầng cùng hỏng: L2 10% đẩy CPA lên 3.68 lần và CTR 0.35% (nửa mức chung 0.75%) đẩy thêm 2.13 lần. Khi cả creative và đối tượng đều sai thì sửa một tầng không cứu được campaign.",
+      "expected": "Giải phóng 5.93 USD/ngày, tương đương 36 USD/tuần đang gần như mất trắng",
+      "effort": "2 phút",
+      "confidence": "cao"
+    },
+    {
+      "priority": 2,
+      "entity": "20/11_CANTHO + 20/11_PHANTHIET",
+      "action": "Tăng ngân sách 20–30%: Cần Thơ 4.38 → 5.70 USD/ngày, Phan Thiết 5.53 → 7.19 USD/ngày",
+      "why": "Đây là hai campaign duy nhất mà khoảng tin cậy 95% vẫn nằm dưới hoặc chạm mức chung 6.64 — tức hiệu quả có bằng chứng, không phải may mắn. Cần Thơ CPA 2.39 với L2 69%, Phan Thiết 2.76 với L2 57%, đều do chất lượng đối tượng tốt chứ không do giá hiển thị rẻ, nên lợi thế này bền hơn.",
+      "expected": "Thêm khoảng 1.1 lead chất lượng/ngày ở cùng tổng ngân sách",
+      "effort": "5 phút",
+      "confidence": "cao"
+    },
+    {
+      "priority": 3,
+      "entity": "21/11_VINHPHUC",
+      "action": "Giữ ngân sách nhưng đổi creative: thêm điều kiện lọc ngay trong nội dung (nêu khoảng giá, nêu khu vực phục vụ)",
+      "why": "CTR 1.12% là cao nhất tài khoản nhưng L2 chỉ 13% — quảng cáo đang thu hút rất nhiều click từ người không phải khách. CPM 5.11 cũng gấp đôi mức chung 2.60, nghĩa là đang trả giá cao để mua sai người. Đây là lỗi nội dung quảng cáo, không phải lỗi targeting.",
+      "expected": "Nếu L2 lên được mức chung 37%, CPA giảm từ 16.93 xuống khoảng 6",
+      "effort": "1–2 giờ làm creative",
+      "confidence": "trung bình"
+    },
+    {
+      "priority": 4,
+      "entity": "25/11_GIALAI + 09/10_NINHBINH",
+      "action": "Đặt mốc cắt rõ ràng: giảm 50% ngân sách nếu sau 48h L2 không vượt 25%",
+      "why": "Gia Lai CPA 15.96 với L2 14%, Ninh Bình 8.54 với L2 21% — cùng một kiểu bệnh với Vĩnh Phúc nhưng ở mức nhẹ hơn và quy mô nhỏ hơn. Cả hai đã qua ngưỡng đủ dữ liệu nên không còn lý do chờ thêm, nhưng cũng chưa xấu tới mức tắt ngay.",
+      "expected": "Giải phóng thêm khoảng 4 USD/ngày nếu không cải thiện",
+      "effort": "10 phút đặt lịch kiểm tra",
+      "confidence": "trung bình"
+    },
+    {
+      "priority": 5,
+      "entity": "16 campaign chi 0 đồng",
+      "action": "Xoá hoặc gộp, đừng để tồn trong tài khoản",
+      "why": "09/10_QUANGNAM, 11/11_DANANG, 16/12-VUNGTAU và 13 campaign khác đang bật mà không phân phối. Chúng không tốn tiền nhưng cạnh tranh đối tượng với campaign đang chạy và làm mọi báo cáo khó đọc. Đây là vấn đề cấu trúc tài khoản, không phải vấn đề hiệu quả.",
+      "expected": "Hết chồng chéo đối tượng, báo cáo tuần sau sạch hơn",
+      "effort": "15 phút",
+      "confidence": "cao"
+    },
+    {
+      "priority": 6,
+      "entity": "Toàn tài khoản",
+      "action": "Gom về tối đa 6 campaign đang chạy thay vì rải ra 11",
+      "why": "45% chi phí nằm ở campaign chưa đạt 5 kết quả, nên gần nửa ngân sách đang tạo ra dữ liệu không dùng được để quyết định. Bốn campaign ở nhóm chưa đủ dữ liệu (hai Quảng Ninh, Cần Thơ 23/11, Gia Lai 23/11) mỗi cái chỉ có 1–2 tin nhắn sau 6 ngày — đó là hệ quả của chia nhỏ ngân sách, không phải của đối tượng kém.",
+      "expected": "Mỗi campaign đạt đủ dữ liệu trong 5–7 ngày thay vì không bao giờ đạt",
+      "effort": "30 phút tái cấu trúc",
+      "confidence": "trung bình"
+    },
+    {
+      "priority": 7,
+      "entity": "Quy trình đo lường",
+      "action": "Bật breakdown theo ngày và theo vị trí hiển thị cho lần export tới",
+      "why": "Dữ liệu hiện tại chỉ là tổng 6 ngày ở cấp campaign, nên không thể biết Quảng Nam hỏng từ đầu hay xấu dần (bão hoà creative), cũng không biết có placement nào như Audience Network đang ăn chi phí mà không ra tin nhắn. Hai câu hỏi này thường giải thích phần lớn chênh lệch còn lại.",
+      "expected": "Lần phân tích sau chẩn đoán được cả fatigue và placement",
+      "effort": "5 phút khi export",
+      "confidence": "cao"
+    }
+  ],
+  "watchlist": [
+    "Cần Thơ và Phan Thiết sau khi tăng ngân sách: nếu CPA vượt 4.0 USD hoặc L2 tụt dưới 45% trong 3 ngày thì dừng tăng, giữ ở mức cũ — đó là dấu hiệu đã khai thác hết đối tượng chất lượng.",
+    "Vĩnh Phúc sau khi đổi creative: chỉ cần theo L2, không theo số tin nhắn. Tin nhắn giảm mà L2 tăng là thành công.",
+    "CPM toàn tài khoản (hiện 2.60): nếu tuần sau tăng trên 3.5 ở hầu hết campaign thì là áp lực đấu giá cuối năm, không phải lỗi creative — lúc đó đừng đổi nội dung mà hãy nới đối tượng."
+  ],
+  "assumptions": [
+    "Cột L2 được hiểu là tỷ lệ lead đủ điều kiện trên tổng tin nhắn, theo xác nhận của người dùng. Toàn bộ xếp hạng dựa trên chi phí mỗi lead chất lượng, không phải chi phí mỗi tin nhắn.",
+    "Chỉ số kết quả được quy thống nhất về số tin nhắn cho mọi campaign, vì cột Kết quả gốc lẫn hai loại chuyển đổi khác nhau (messaging và lead_grouped) nên không so sánh trực tiếp được.",
+    "Ngưỡng xếp loại suy từ chính tập dữ liệu: mức chung 6.64 USD/lead chất lượng, ngưỡng cắt 16.45. Nếu công ty có KPI riêng thì chạy lại với --target-cpa để có kết luận theo chuẩn đó.",
+    "Chi phí mỗi ngày tính bằng tổng chi chia 6 ngày, nên campaign không chạy đủ 6 ngày sẽ bị ước lượng thấp hơn thực tế."
+  ]
+}
