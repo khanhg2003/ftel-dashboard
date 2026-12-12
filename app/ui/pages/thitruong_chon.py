@@ -121,16 +121,13 @@ def _ban_do_toan_canh(pops: list[dict], bai_ai: dict | None = None) -> dict | No
     diem = []
     for p in pops:
         if p["pop"] in ai_thu:
-            muc, nhan, chon = "uu_tien", str(ai_thu[p["pop"]]), True
+            muc, nhan, chon = "ai", str(ai_thu[p["pop"]]), True
             chu = f"★ AI chọn #{ai_thu[p['pop']]}: {p['pop']} ({p['phuong']})"
-        elif ai_thu:
-            muc = "tam_tranh" if p["muc"] == "tam_tranh" else ("giu_khach" if p["muc"] == "giu_khach" else "can_nhac")
-            nhan, chon = "•", False
-            chu = f"{p['pop']} ({p['phuong']}) · {p['nhan_muc']}"
         else:
-            muc = "tam_tranh" if p["muc"] == "tam_tranh" else ("giu_khach" if p["muc"] == "giu_khach" else "can_nhac")
+            muc = "tam_tranh" if p["muc"] == "tam_tranh" else ("giu_khach" if p["muc"] == "giu_khach" else "uu_tien")
             nhan, chon = "•", False
-            chu = f"{p['pop']} ({p['phuong']}) · Trống {p['port_trong']} port · Bán 30n: {p['ban_30']}"
+            chu = (f"{p['pop']} ({p['phuong']}) · {p['nhan_muc']}" if ai_thu
+                   else f"{p['pop']} ({p['phuong']}) · Trống {p['port_trong']} port · Bán 30n: {p['ban_30']}")
         diem.append({
             "pop": p["pop"], "lat": p["lat"], "lon": p["lon"], "chac": p["chac"],
             "muc": muc, "so": p["hang"], "nhan": nhan, "dang_chon": chon, "chon_duoc": True, "chu": chu,
@@ -144,8 +141,8 @@ def _ghi_ban_do(du_lieu: dict | None) -> str:
         return ""
     if not du_lieu["mot"]:
         if du_lieu.get("co_ai"):
-            return "Chấm xanh có số 1–5 là Top 5 POP AI chọn. Bấm vào một chấm bất kỳ để xem hồ sơ và soi hộp cáp."
-        return ("Chấm xanh dương: đủ điều kiện xét · vàng: cần giữ khách · đỏ: đang bị chặn. Bấm 'Hỏi AI đề xuất Top 5' ở bên phải hoặc bấm trực tiếp một chấm."
+            return "Chấm xanh dương đậm có số 1–5 là Top 5 POP AI chọn. Bấm vào một chấm bất kỳ để xem hồ sơ và soi hộp cáp."
+        return ("Chấm xanh lá: đủ điều kiện xét · vàng: cần giữ khách · đỏ: đang bị chặn. Bấm 'Hỏi AI đề xuất Top 5' ở bên phải hoặc bấm trực tiếp một chấm."
                 + (" (Viền đứt là vị trí ước theo phường)" if any(not d["chac"] for d in du_lieu["diem"]) else ""))
     if du_lieu["diem"][0]["chac"]:
         return "Vị trí lấy từ hộp cáp của POP: xanh còn port, vàng còn ít, đỏ hết. Vùng tô là các phường có hợp đồng của POP."
