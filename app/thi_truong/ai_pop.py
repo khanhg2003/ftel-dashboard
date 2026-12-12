@@ -20,7 +20,7 @@ from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 6                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 7                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -36,8 +36,7 @@ KIEM_LAI = ("Chi nhánh đã kiểm lại trên số cũ của chính mình: s�
 HE_THONG_POP = LOI_CHUNG + KIEM_LAI + ("Khuôn: {\"tom_tat\": 2-3 câu nói khu này kiếm được khách mới nhờ đâu và khó ở đâu, \"co_hoi\": tối đa 4 câu, \"rui_ro\": tối đa 3 câu, "
                             "\"ke_hoach\": 4-7 mục {\"khi\": một trong 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, ai làm, mang gì}, "
                             "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với khu này, tối đa 2 câu, không nêu giá}. Phải nối số của nhiều khối với nhau, không đọc lại từng số. "
-                            "co_hoi và rui_ro là MẢNG các câu. Kế hoạch là của CẢ MỘT PHÒNG KINH DOANH nhiều người do trưởng phòng điều hành, không phải của một người: mỗi việc ghi rõ ai làm "
-                            "(trưởng phòng, nhóm số mấy theo bảng chia nhóm, hay cả phòng) và làm ở đâu.")
+                            "co_hoi và rui_ro là MẢNG các câu. Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm, việc đăng ký đi là do từng phòng tự chủ động.")
 
 
 def _gon(d: dict) -> dict:
@@ -60,7 +59,7 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
                 "combo khách mới chọn (phần trăm)": dict(kd.get("combo") or []), "phần trăm tự đăng ký online": kd.get("dkol_pct"),
                 "bán 30 ngày gần nhất": kd.get("ban_30"), "30 ngày trước đó": kd.get("ban_30_truoc"), "bán theo tháng": dict(kd.get("theo_thang") or [])})
     return _gon({
-        "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"], "phòng đi": _phong_di(h.get("doi")),
+        "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"],
         "điều cần lưu ý": kl["can"],
         "tỷ lệ phủ của phường": h.get("phu_phuong"), "tỷ lệ phủ chung của Đà Nẵng": (h.get("phu") or {}).get("chung"),
         "bán 90 ngày của cả POP": ban,

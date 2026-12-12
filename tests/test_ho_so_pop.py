@@ -94,7 +94,8 @@ def _h(**them) -> dict:
 
 def test_viec_can_lam_di_tu_so_va_moi_viec_deu_co_co_so():
     ra = gy.viec_can_lam(_h(doi=DOI))
-    assert ra[0]["viec"].startswith("IBB1 đi cả phòng, chia 3 nhóm") and all(v["viec"] and v["co_so"] for v in ra)
+    assert all(v["viec"] and v["co_so"] for v in ra)
+    assert not any("đi cả phòng" in v["viec"] for v in ra)
     chu = " ".join(v["viec"] + v["co_so"] for v in ra)
     assert "A/HO" in chu and "chủ trọ" in chu and "gói thấp hơn" in chu and "FPT Play" in chu and "18%" in chu
     assert "31% hợp đồng huỷ" in chu and "110.000 đ/tháng" in chu
@@ -121,8 +122,8 @@ def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
         h = hs.ho_so(pop, NAY)
         assert h["kd"]["tao_90"] > 0 and h["het_han"]["so"] >= 0 and h["thieu"] and hs.ho_so("DNGP999", NAY) is None
         login_user(_tk("phong", [_phong()]))
-        rong, dau, ve, bd, ghi, _, kb, kb_pop, _, _ = man.cb_ve("cp", _phong(), pop, khu)
-        assert rong == [] and kb is None and kb_pop["ma"] == "pop" and pop in kb_pop["lenh"] and "Phòng đi" in repr(dau)
+        panel, dau, ve, bd, ghi, _, kb_pop, _ = man.cb_ve("cp", _phong(), pop, "", "", None)
+        assert panel and kb_pop["ma"] == "pop" and pop in kb_pop["lenh"] and "Phòng đi" in repr(dau)
         assert "Việc nên làm, tính từ số liệu" in repr(ve) and "Còn thiếu số" in repr(ve) and "Chấm nhanh theo số (AI chưa chọn POP này)" in repr(dau)
         assert "Vì sao nên đi" in repr(dau) and "Điều cản" in repr(dau) and "Đăng ký đi POP này" in repr(dau)
         assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [pop] and ghi
@@ -131,7 +132,7 @@ def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
         assert an["yeu_cau"] is None and an["canh_bao"] is None and an["dvkh_phuong"] is None, "mặc định là ẩn"
     with app.server.test_request_context():
         login_user(_tk("admin"))
-        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", pop, "DNG")[2])
+        assert "chỉ Ban Giám đốc xem" not in repr(man.cb_ve("cp", "", pop, "", "", None)[2])
 
 
 def test_khach_moi_tach_theo_phuong_da_30_ngay_va_cach_tra_tien():

@@ -60,9 +60,8 @@ def viec_can_lam(h: dict) -> list[dict]:
     ra: list[dict] = []
     them = lambda viec, co_so: ra.append({"viec": viec, "co_so": co_so})                                # noqa: E731
     lap, kd, port, roi = h["lap"], h["kd"], h["port"], h["roi"]
-    _viec_cua_phong(h, them)
     _phuong_va_cach_tra(kd, them)
-    if port and port["cum"] and not (h.get("doi") or {}).get("phan_cong"):
+    if port and port["cum"]:
         them("Ưu tiên gõ cửa quanh các hộp còn nhiều port: " + ", ".join(f"{c['hop']} (còn {_so(c['trong'])})" for c in port["cum"][:3]) + ".",
              f"POP còn {_so(port['trong'])} / {_so(port['tong'])} port, {port['het']} hộp đã hết chỗ.")
     elif not port:
