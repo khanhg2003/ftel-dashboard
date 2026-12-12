@@ -144,7 +144,7 @@ def panel_chi_tiet(p: dict, hop_df) -> list:
 
     return [
         html.Div([
-            html.Button("← Toàn cảnh", id={"type": "dtt-cp-ve", "i": 0}, n_clicks=0, className="btn nho", type="button"),
+            html.Button("← Toàn cảnh", id="dtt-tc-ve", n_clicks=0, className="btn nho", type="button"),
             badge_muc(p["muc"], p["nhan_muc"]),
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "marginBottom": "8px"}),
         html.Div([
