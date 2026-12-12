@@ -226,8 +226,8 @@
   var MAU_KL = { nen: "#04843F", can_nhac: "#B54708", chua: "#B42318", uu_tien: "#04843F", giu_khach: "#D97706", tam_tranh: "#B42318" };
   function chamPop(b, d) {
     var lop = "dtt-pop-cham " + d.muc + (d.chac ? "" : " uoc") + (d.dang_chon ? " dang-chon" : "");
-    var chu = d.nhan != null ? d.nhan : (d.so == null ? "POP" : d.so);
-    var m = L.marker([d.lat, d.lon], { icon: L.divIcon({ className: lop, html: chuAnToan(chu), iconSize: [32, 32] }), zIndexOffset: d.dang_chon ? 1200 : 800 });
+    var chu = d.nhan != null ? d.nhan : (d.so == null ? "•" : d.so);
+    var m = L.marker([d.lat, d.lon], { icon: L.divIcon({ className: lop, html: "<span>" + chuAnToan(chu) + "</span>", iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: d.dang_chon ? 1200 : 800 });
     m.bindTooltip(chuAnToan(d.chu + (d.chac ? "" : " (vị trí ước theo phường)")), { direction: "top", offset: [0, -16] });
     m.on("click", function () {
       if (d.so != null || d.chon_duoc) window.dash_clientside.set_props("dtt-cp-pin", { data: { pop: d.pop, tab: b.el.id, lan: Date.now() } });

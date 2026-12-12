@@ -111,18 +111,31 @@ def _ban_do(pops: list[tuple[str, dict, int | None]], den, chi_tiet: bool) -> di
 
 
 def _ban_do_toan_canh(pops: list[dict], bai_ai: dict | None = None) -> dict | None:
-    """Dữ liệu vẽ toàn bộ POP DNG lên bản đồ toàn cảnh (nếu đã chạy AI thì đánh dấu Top 5 AI chọn)."""
+    """Dữ liệu vẽ toàn bộ POP DNG lên bản đồ toàn cảnh.
+    Trước khi bấm AI: chấm hiện khách quan theo trạng thái (không đánh số #1, #2 giả tạo).
+    Sau khi AI chọn: 5 POP AI chọn hiện số 1..5 màu xanh nổi bật.
+    """
     if not pops:
         return None
     ai_thu = {m["pop"]: i for i, m in enumerate((bai_ai or {}).get("chon") or [], 1)}
-    diem = [{
-        "pop": p["pop"], "lat": p["lat"], "lon": p["lon"], "chac": p["chac"],
-        "muc": p["muc"], "so": p["hang"], "nhan": f"AI{ai_thu[p['pop']]}" if p["pop"] in ai_thu else p["hang"],
-        "dang_chon": p["pop"] in ai_thu, "chon_duoc": True,
-        "chu": f"#{p['hang']} {p['pop']} ({p['phuong']}) · {p['nhan_muc']} · {p['nhiem_vu']}"
-               + (f" · ★ AI chọn #{ai_thu[p['pop']]}" if p["pop"] in ai_thu else ""),
-    } for p in pops]
-    return {"diem": diem, "hop": [], "phuong": {}, "mot": False,
+    diem = []
+    for p in pops:
+        if p["pop"] in ai_thu:
+            muc, nhan, chon = "uu_tien", str(ai_thu[p["pop"]]), True
+            chu = f"★ AI chọn #{ai_thu[p['pop']]}: {p['pop']} ({p['phuong']})"
+        elif ai_thu:
+            muc = "tam_tranh" if p["muc"] == "tam_tranh" else ("giu_khach" if p["muc"] == "giu_khach" else "can_nhac")
+            nhan, chon = "•", False
+            chu = f"{p['pop']} ({p['phuong']}) · {p['nhan_muc']}"
+        else:
+            muc = "tam_tranh" if p["muc"] == "tam_tranh" else ("giu_khach" if p["muc"] == "giu_khach" else "can_nhac")
+            nhan, chon = "•", False
+            chu = f"{p['pop']} ({p['phuong']}) · Trống {p['port_trong']} port · Bán 30n: {p['ban_30']}"
+        diem.append({
+            "pop": p["pop"], "lat": p["lat"], "lon": p["lon"], "chac": p["chac"],
+            "muc": muc, "so": p["hang"], "nhan": nhan, "dang_chon": chon, "chon_duoc": True, "chu": chu,
+        })
+    return {"diem": diem, "hop": [], "phuong": {}, "mot": False, "co_ai": bool(ai_thu),
             "khoa": f"tc|{len(ai_thu)}|" + ",".join(d["pop"] for d in diem[:15]) + f"|{len(diem)}"}
 
 
@@ -130,7 +143,9 @@ def _ghi_ban_do(du_lieu: dict | None) -> str:
     if not du_lieu:
         return ""
     if not du_lieu["mot"]:
-        return ("Chấm xanh: nên đi · vàng: giữ khách · xanh dương: cân nhắc · đỏ: tạm tránh. Bấm vào một chấm để xem chi tiết và soi hộp cáp."
+        if du_lieu.get("co_ai"):
+            return "Chấm xanh có số 1–5 là Top 5 POP AI chọn. Bấm vào một chấm bất kỳ để xem hồ sơ và soi hộp cáp."
+        return ("Chấm xanh dương: đủ điều kiện xét · vàng: cần giữ khách · đỏ: đang bị chặn. Bấm 'Hỏi AI đề xuất Top 5' ở bên phải hoặc bấm trực tiếp một chấm."
                 + (" (Viền đứt là vị trí ước theo phường)" if any(not d["chac"] for d in du_lieu["diem"]) else ""))
     if du_lieu["diem"][0]["chac"]:
         return "Vị trí lấy từ hộp cáp của POP: xanh còn port, vàng còn ít, đỏ hết. Vùng tô là các phường có hợp đồng của POP."

@@ -97,43 +97,30 @@ def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
 
 
 def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None, loi_ai: str = "") -> list:
-    """Ngăn phải khi chưa chọn POP: Nút AI thật + Thống kê nhanh DNG + Danh sách POP 2 chiều."""
+    """Ngăn phải khi chưa chọn POP: thống kê khách quan + Nút hỏi AI thật (không tự xếp hạng #1, #2 trước khi AI chạy)."""
     if not pops:
         return [html.Div("Chưa có dữ liệu POP của chi nhánh Đà Nẵng. Hãy nạp file bán hàng hoặc file .har hạ tầng.", className="desc")]
     dem = {k: sum(1 for p in pops if p["muc"] == k) for k in ("uu_tien", "giu_khach", "can_nhac", "tam_tranh")}
     tong_trong = sum(p["port_trong"] for p in pops)
     ten_cn = "toàn Đà Nẵng" if not chi_nhanh else chi_nhanh.replace("_", " ")
-    top = [p for p in pops if p["muc"] in ("uu_tien", "giu_khach")][:6] or pops[:6]
-
-    the_top = []
-    for p in top:
-        the_top.append(html.Div([
-            html.Div([
-                html.Div([
-                    html.Span(f"#{p['hang']}", className="tc-hang"),
-                    html.B(p["pop"], style={"fontSize": "14px"}),
-                    html.Span(f" · {p['phuong']}", style={"fontSize": "13px", "color": "var(--text-muted)"}),
-                ]),
-                badge_muc(p["muc"], p["nhan_muc"]),
-            ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "8px"}),
-            html.Div(p["nhiem_vu"], style={"fontSize": "13px", "fontWeight": "600", "color": "#0F2742", "marginTop": "4px"}),
-            _hai_chieu(p["ly_do_nen"], p["ly_do_can"], toi_da=2),
-        ], id={"type": "dtt-cp-mo", "pop": p["pop"]}, n_clicks=0, className="tc-the-pop"))
 
     return [
         html.Div([
             html.Div([html.B(f"Toàn cảnh {ten_cn}"), html.Span(f" ({len(pops)} POP)", className="desc")],
                      style={"fontSize": "15px", "marginBottom": "8px"}),
             html.Div([
-                _stat_o("Nên đi ngay", str(dem["uu_tien"]), "khu vực màu xanh"),
-                _stat_o("Đi giữ khách", str(dem["giu_khach"]), "rời mạng / Viettel"),
-                _stat_o("Tạm tránh", str(dem["tam_tranh"]), "quá tải / mới đi"),
+                _stat_o("Đủ điều kiện xét", str(dem["uu_tien"] + dem["can_nhac"]), "còn port, không quá tải"),
+                _stat_o("Cần giữ khách", str(dem["giu_khach"]), "rời mạng / Viettel"),
+                _stat_o("Đang bị chặn", str(dem["tam_tranh"]), "quá tải / hết port / mới đi"),
                 _stat_o("Port trống DNG", so_vn(tong_trong), "cổng còn lắp được"),
             ], className="tc-stats-luoi"),
         ], style={"marginBottom": "12px"}),
         dcc.Loading(_khoi_ai(bai_ai, loi_ai), type="dot"),
-        html.Div("Chi tiết từng khu theo số liệu (bấm để soi hộp cáp)", style={"fontSize": "13px", "fontWeight": "700", "margin": "8px 0 8px"}),
-        html.Div(the_top, className="tc-ds-the"),
+        html.Div(
+            "Mẹo: Bấm trực tiếp vào bất kỳ chấm nào trên bản đồ (hoặc chọn ở ô Tìm nhanh POP phía trên) để soi hộp cáp và hồ sơ chi tiết của khu đó.",
+            className="desc",
+            style={"background": "#F8FAFC", "padding": "10px 12px", "borderRadius": "8px", "border": "1px solid var(--border)"},
+        ) if not bai_ai else None,
     ]
 
 

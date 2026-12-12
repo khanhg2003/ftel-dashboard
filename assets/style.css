@@ -2695,7 +2695,8 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .kl-nguon { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
 .ai-pop { border: 0; background: none; padding: 0; margin-right: 8px; font-weight: 700; color: var(--fpt-blue-700); text-decoration: underline; cursor: pointer; }
 .dtt-map.dtt-map-pop { height: 360px; margin: 6px 0 14px; }
-.dtt-pop-cham { display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #fff; color: #fff; font-weight: 800; font-size: 12px; box-shadow: 0 1px 6px rgba(15, 39, 66, .45); }
+.dtt-pop-cham { display: flex !important; align-items: center !important; justify-content: center !important; box-sizing: border-box !important; padding: 0 !important; margin: 0; line-height: 1 !important; text-align: center !important; border-radius: 50%; border: 3px solid #fff; color: #fff; font-weight: 800; font-size: 11.5px; box-shadow: 0 1px 6px rgba(15, 39, 66, .45); }
+.dtt-pop-cham span { display: block; line-height: 1; }
 .dtt-pop-cham.ai { background: #0F5FA8; }
 .dtt-pop-cham.nen { background: #04843F; }
 .dtt-pop-cham.can_nhac { background: #B54708; }
