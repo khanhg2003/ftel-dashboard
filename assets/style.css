@@ -2603,7 +2603,6 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 /* POP nên đi trước: dòng đếm theo mục đích */
 
 /* ===== Đi thị trường: tab Chọn POP và hồ sơ POP (10/12/2026) ===== */
-.dtt-nav.nhom-0 .dtt-tabs { display: none !important; }
 .cp-loc { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
 .cp-loc-o label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
 .cp-tra { flex: 1 1 220px; max-width: 340px; margin-left: auto; }
