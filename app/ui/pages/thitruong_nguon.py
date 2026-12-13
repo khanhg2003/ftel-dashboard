@@ -11,7 +11,7 @@ from flask_login import current_user
 
 from app.thi_truong import doc_nguon, ha_tang, nang_luc, nguon, quyen, roi_pop
 from app.thoi_gian import gio_viet_nam
-from app.ui.components import alert, callback_can_quyen, card, field
+from app.ui.components import alert, callback_can_quyen, card, field, tip
 from app.ui.icons import icon
 from app.ui.luoi import SO, bang
 
@@ -33,27 +33,24 @@ def _khung_dong_bo() -> html.Div:
     goc = dia_chi_goc() or "https://ftel-dng.duckdns.org"
     api = f"{goc.rstrip('/')}/api/thi-truong/dong-bo-ha-tang"
     token = ha_tang.tao_ma_dong_bo(getattr(current_user, "username", ""))
-    ma_bm = ha_tang.ma_js_dong_bo(goc, token)
+    huong_dan = (
+        "Cài tiện ích cầu nối 1 lần duy nhất (dùng được cho Microsoft Edge và Chrome):\n"
+        "1. Bấm 'Tải tiện ích (.zip)' rồi giải nén ra 1 thư mục.\n"
+        "2. Trên Edge gõ edge://extensions (hoặc chrome://extensions trên Chrome) → bật 'Chế độ nhà phát triển' (Developer mode).\n"
+        "3. Bấm 'Tải giải nén' (Load unpacked) → chọn thư mục vừa giải nén.\n"
+        "Từ sau chỉ cần mở máy đang đăng nhập http://map.fpt.net rồi bấm 'Đồng bộ ngay' là tự cập nhật cả DNG 1 + DNG 2."
+    )
     return html.Div([
-        html.Div("Đồng bộ 1 nút ngay trên App (lấy cả Đà Nẵng 1 + Đà Nẵng 2 từ map.fpt.net)", style={"fontSize": "12.5px", "fontWeight": "700", "color": "#175CD3", "marginBottom": "6px"}),
         html.Div([
-            html.Button("⚡ Đồng bộ ngay từ map.fpt.net", id="dtt-nd-sync-now", n_clicks=0, className="btn primary", type="button",
+            html.Span("Đồng bộ trực tiếp từ map.fpt.net", style={"fontSize": "12.5px", "fontWeight": "700", "color": "#175CD3"}),
+            tip(huong_dan),
+        ], style={"display": "flex", "alignItems": "center", "gap": "6px", "marginBottom": "6px"}),
+        html.Div([
+            html.Button("⚡ Đồng bộ ngay", id="dtt-nd-sync-now", n_clicks=0, className="btn primary", type="button",
                         **{"data-api": api, "data-token": token}),
-            html.A("Tải tiện ích cầu nối (.zip)", href="/api/thi-truong/tai-tien-ich-map", target="_blank", className="btn"),
-        ], style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "alignItems": "center", "marginBottom": "6px"}),
-        html.Div(id="dtt-nd-sync-tb", style={"marginBottom": "6px"}),
-        html.Div(
-            "Cài cầu nối 1 lần (10 giây): Tải file .zip → giải nén → mở Chrome gõ chrome://extensions → bật 'Chế độ cho nhà phát triển' → bấm 'Tải tiện ích đã giải nén' chọn thư mục vừa giải nén. "
-            "Từ sau chỉ cần mở máy (đã đăng nhập http://map.fpt.net) và bấm nút xanh phía trên là tự đồng bộ.",
-            className="desc",
-        ),
-        html.Details([
-            html.Summary("Hoặc dùng dấu trang Chrome (nếu không muốn cài tiện ích)", style={"cursor": "pointer", "fontSize": "11.5px", "color": "#475467", "marginTop": "4px"}),
-            html.Div([
-                dcc.Clipboard(content=ma_bm, title="Chép mã đồng bộ", className="dtt-chep"),
-                html.Span("Chép mã dấu trang: Ctrl+Shift+O → thêm dấu trang dán vào URL, khi ở http://map.fpt.net bấm 1 cái.", className="desc"),
-            ], style={"display": "flex", "alignItems": "center", "gap": "8px", "marginTop": "4px"}),
-        ]),
+            html.A("Tải tiện ích (.zip)", href="/api/thi-truong/tai-tien-ich-map", target="_blank", className="btn"),
+        ], style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "alignItems": "center"}),
+        html.Div(id="dtt-nd-sync-tb", style={"marginTop": "6px"}),
     ], style={"marginTop": "10px", "padding": "10px 12px", "background": "#F5FAFF", "border": "1px solid #B2DDFF", "borderRadius": "8px"})
 
 

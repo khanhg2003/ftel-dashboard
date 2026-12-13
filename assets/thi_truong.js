@@ -316,7 +316,7 @@
       choSync = setTimeout(function () {
         choSync = null;
         nut.disabled = false;
-        hienSyncTb("Chưa thấy tiện ích cầu nối trên Chrome. Hãy bấm 'Tải tiện ích cầu nối (.zip)' bên cạnh để cài 1 lần (10 giây), hoặc mở mục Dấu trang ngay bên dưới.", "bad");
+        hienSyncTb("Chưa thấy tiện ích cầu nối trên Edge/Chrome. Bấm 'Tải tiện ích (.zip)' bên cạnh và rê vào biểu tượng ⓘ để xem cách cài (1 lần).", "bad");
       }, 2500);
       window.postMessage({ type: "FTEL_DONG_BO_MAP", api: api, token: token }, window.location.origin);
     });
