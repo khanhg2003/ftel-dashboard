@@ -28,6 +28,25 @@ def _nut_tai(id_: str, chu: str, nhieu: bool, loai_file: str = ".xlsx,.csv") -> 
     return dcc.Upload(id=id_, multiple=nhieu, accept=loai_file, children=html.Button([icon("upload", 15), html.Span(chu)], className="btn", type="button"))
 
 
+def _khung_dong_bo() -> html.Div:
+    from app.ui.pages.thitruong_theo_doi import dia_chi_goc
+    goc = dia_chi_goc() or "https://ftel-dng.duckdns.org"
+    token = ha_tang.tao_ma_dong_bo(getattr(current_user, "username", ""))
+    ma_bm = ha_tang.ma_js_dong_bo(goc, token)
+    return html.Div([
+        html.Div("Đồng bộ trực tiếp từ map.fpt.net (không cần xuất file .har)", style={"fontSize": "12.5px", "fontWeight": "700", "color": "#175CD3", "marginBottom": "4px"}),
+        html.Div([
+            dcc.Clipboard(content=ma_bm, title="Chép mã đồng bộ", className="dtt-chep"),
+            html.Span("Chép mã Đồng bộ 1-chạm (lấy đủ Đà Nẵng 1 + Đà Nẵng 2)", style={"fontSize": "12.5px", "fontWeight": "600"}),
+        ], style={"display": "flex", "alignItems": "center", "gap": "8px", "marginBottom": "4px"}),
+        html.Div(
+            "Cách dùng: (1) Bấm biểu tượng Chép ở trên → (2) Mở Chrome, bấm Ctrl+Shift+O → Thêm dấu trang mới tên 'Đồng bộ FTEL' và dán vào ô URL (làm 1 lần duy nhất). "
+            "Từ sau cứ bật máy, vào http://map.fpt.net rồi bấm dấu trang 'Đồng bộ FTEL' là tự đẩy cả DNG 1 + DNG 2 lên app ngay.",
+            className="desc",
+        ),
+    ], style={"marginTop": "10px", "padding": "8px 10px", "background": "#F5FAFF", "border": "1px solid #B2DDFF", "borderRadius": "8px"})
+
+
 def vung() -> html.Div:
     an = {"display": "none"}
     if not quyen.la_bgd(current_user):
@@ -44,6 +63,7 @@ def vung() -> html.Div:
                             html.Button("Tải file mẫu", id="dtt-nd-mau", n_clicks=0, className="btn")], className="dtt-hang"),
                   html.Div("File .har xuất từ map.fpt.net (bản sanitized): app chỉ lấy hộp cáp, số port và vị trí, không lưu file. Mỗi chi nhánh giữ bản mới nhất. "
                            "Bảng port nạp tay: mỗi dòng một POP hoặc tập điểm với tổng port, đã dùng, còn trống.", className="desc"),
+                  _khung_dong_bo(),
                   dcc.Download(id="dtt-nd-tai")], title="Nạp port hạ tầng"),
         ], className="dtt-doi"),
         card([_nut_tai("dtt-nd-roi", "Chọn file rời mạng theo POP (.xlsx hoặc .csv)", False, ".xlsx,.csv"),

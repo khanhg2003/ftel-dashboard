@@ -134,3 +134,17 @@ def test_hai_cum_sat_nhau_don_vao_cum_lon_va_khong_mat_hop():
                      + [_dong(f"DNGP002.{i:04d}/HW", 8, 1, ria + 0.0002, 108.2201) for i in range(1, 4)]), "map.har", "kiemthu", NAY)
     kq = ha_tang.trong_khung(16.0, 108.1, 16.2, 108.3, 13)
     assert [c[2] for c in kq["cum"]] == [10] and kq["cum"][0][0] == round(ria - 0.0002, 6) and not kq["hop"] and kq["so"] == 10
+
+
+def test_dong_bo_truc_tiep_tu_map_fpt(may, monkeypatch):
+    from app import auth
+    assert may.post("/api/thi-truong/dong-bo-ha-tang", json={"nhanh": {"492": DONG}}).status_code == 403
+    tai_khoan = {"u": _tk("admin")}
+    monkeypatch.setattr(auth.login_manager, "_user_callback", lambda uid: tai_khoan["u"])
+    with may.session_transaction() as phien:
+        phien["_user_id"] = "1"
+    r = may.post("/api/thi-truong/dong-bo-ha-tang", json={"nhanh": {"492": DONG}}, headers={"Origin": "http://map.fpt.net"})
+    assert r.status_code == 200 and r.get_json()["ok"] and "Đà Nẵng 2: 3 hộp cáp" in r.get_json()["thong_bao"]
+    assert r.headers["Access-Control-Allow-Origin"] == "http://map.fpt.net"
+    tok = ha_tang.tao_ma_dong_bo("khong_ton_tai")
+    assert ha_tang.kiem_ma_dong_bo(tok) is None and ha_tang.kiem_ma_dong_bo(tok + "x") is None

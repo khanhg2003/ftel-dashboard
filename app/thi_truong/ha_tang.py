@@ -6,6 +6,8 @@ mọi thứ khác trong file bị bỏ qua và file không được lưu. Mỗi 
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import re
 from datetime import date, datetime, timedelta
@@ -13,13 +15,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import delete, insert, text
+from sqlalchemy import delete, insert, select, text
 
 from app.bo_nho import ghi, nho
+from app.config import SECRET_KEY
 from app.db import engine, session_scope
-from app.models import AuditLog
+from app.models import AuditLog, User
 from app.thi_truong import dia_ban as db
-from app.thi_truong import models, nang_luc, o_luoi
+from app.thi_truong import models, nang_luc, o_luoi, quyen
 from app.thi_truong.doc_nguon import LoiNguon
 from app.thoi_gian import LECH_GIO_VN
 
@@ -93,11 +96,8 @@ def doc_har(du_lieu: bytes) -> list[dict]:
     return list(theo_nhanh.values())
 
 
-@ghi(nang_luc.NHOM)
-def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
-    """Thay ảnh chụp của đúng những chi nhánh có trong file."""
-    models.dam_bao_bang()
-    cac = doc_har(du_lieu)
+def _luu_cac_nhanh(cac: list[dict], ten_nguon: str, nguoi: str, now) -> str:
+    """Lưu danh sách [{nhanh, ngay, hop}] vào `tt_ha_tang`, xoá bản cũ cùng chi nhánh."""
     if any(c["ngay"] > now.date() + timedelta(days=1) for c in cac):
         raise LoiNguon("Ngày trong file nằm ở tương lai, kiểm tra lại giờ của máy đã xuất file.")
     T, cau = models.TtHaTang, []
@@ -105,15 +105,91 @@ def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
         for c in cac:
             s.execute(delete(T).where(T.nhanh == c["nhanh"]))
             nang_luc._bo_lan_nap_rong(s, "ha_tang", T)
-            nap = models.TtNguonNap(loai="ha_tang", ten_file=f"{ten_file} ({ten_nhanh(c['nhanh'])})"[:200], nap_luc=now, nap_boi=nguoi, so_dong=len(c["hop"]),
+            nap = models.TtNguonNap(loai="ha_tang", ten_file=f"{ten_nguon} ({ten_nhanh(c['nhanh'])})"[:200], nap_luc=now, nap_boi=nguoi, so_dong=len(c["hop"]),
                                     so_khop=len(c["hop"]), tu=c["ngay"], den=c["ngay"])
             s.add(nap)
             s.flush()
             s.execute(insert(T), [{"nap_id": nap.id, "nhanh": c["nhanh"], "ngay": c["ngay"], **h} for h in c["hop"]])
             so, trong, tong = len(c["hop"]), sum(h["trong"] for h in c["hop"]), sum(h["tong"] for h in c["hop"])
-            s.add(AuditLog(username=nguoi, action="di_thi_truong_nap", detail=f"{ten_file}: hạ tầng {ten_nhanh(c['nhanh'])}, {so} hộp ngày {c['ngay']}"))
+            s.add(AuditLog(username=nguoi, action="di_thi_truong_nap", detail=f"{ten_nguon}: hạ tầng {ten_nhanh(c['nhanh'])}, {so} hộp ngày {c['ngay']}"))
             cau.append(f"{ten_nhanh(c['nhanh'])}: {_so(so)} hộp cáp, còn trống {_so(trong)} / {_so(tong)} port, chụp ngày {c['ngay']:%d/%m/%Y}")
     return "Hạ tầng từ map.fpt.net. " + "; ".join(cau) + "."
+
+
+@ghi(nang_luc.NHOM)
+def luu(du_lieu: bytes, ten_file: str, nguoi: str, now) -> str:
+    """Thay ảnh chụp của đúng những chi nhánh có trong file .har."""
+    models.dam_bao_bang()
+    return _luu_cac_nhanh(doc_har(du_lieu), ten_file, nguoi, now)
+
+
+@ghi(nang_luc.NHOM)
+def dong_bo_bang(theo_nhanh: dict, nguoi: str, now) -> str:
+    """Nhận bảng thiết bị PON gửi thẳng từ trình duyệt đang mở map.fpt.net (`{nhanh: [row...]}`)."""
+    models.dam_bao_bang()
+    if not isinstance(theo_nhanh, dict) or not theo_nhanh:
+        raise LoiNguon("Chưa nhận được dữ liệu chi nhánh nào từ map.fpt.net.")
+    cac = []
+    ngay = now.date()
+    for nhanh, dong in theo_nhanh.items():
+        ma = str(nhanh or "").strip()
+        if not ma.isdigit() or len(ma) > 6 or not isinstance(dong, list):
+            continue
+        hop = {h["ten"]: h for h in map(_mot_hop, dong) if h}
+        if hop:
+            cac.append({"nhanh": ma, "ngay": ngay, "hop": list(hop.values()), "bo": len(dong) - len(hop)})
+    if not cac:
+        raise LoiNguon("Không có hộp cáp hợp lệ nào trong dữ liệu đồng bộ từ map.fpt.net.")
+    return _luu_cac_nhanh(cac, "Đồng bộ trực tiếp map.fpt.net", nguoi, now)
+
+
+def _ky_dong_bo(username: str) -> str:
+    khoa = hmac.new(SECRET_KEY.encode(), b"di-thi-truong-ha-tang", hashlib.sha256).digest()
+    return hmac.new(khoa, username.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def tao_ma_dong_bo(username: str) -> str:
+    """Mã xác thực HMAC để bookmarklet trên map.fpt.net gửi dữ liệu trực tiếp lên app."""
+    return f"{username}:{_ky_dong_bo(username)}"
+
+
+def kiem_ma_dong_bo(ma: str) -> str | None:
+    """Trả `username` nếu mã đồng bộ hợp lệ và tài khoản là Ban Giám đốc đang hoạt động."""
+    try:
+        user_ten, ky = str(ma or "").split(":", 1)
+    except ValueError:
+        return None
+    if not user_ten or not hmac.compare_digest(ky.encode(), _ky_dong_bo(user_ten).encode()):
+        return None
+    with session_scope() as s:
+        u = s.execute(select(User).where(User.username == user_ten, User.active.is_(True))).scalar_one_or_none()
+        if u is None or not quyen.la_bgd(u):
+            return None
+        return u.username
+
+
+def ma_js_dong_bo(goc_url: str, token: str) -> str:
+    """Mã JavaScript 1-chạm chạy trên trình duyệt đang mở http://map.fpt.net (kéo về DNG 1 + DNG 2 rồi đẩy lên app)."""
+    api = json.dumps(f"{goc_url.rstrip('/')}/api/thi-truong/dong-bo-ha-tang")
+    tok = json.dumps(token)
+    js = (
+        f"(async()=>{{if(location.hostname!=='map.fpt.net'){{alert('Hãy mở http://map.fpt.net và đăng nhập trước rồi bấm lại nút này.');return;}}"
+        f"const id='ftel-sync-msg';let d=document.getElementById(id);if(!d){{d=document.createElement('div');d.id=id;"
+        f"d.style.cssText='position:fixed;top:16px;right:16px;z-index:999999;background:#0F2742;color:#fff;padding:12px 16px;border-radius:10px;font:13px/1.45 sans-serif;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(d);}}"
+        f"d.textContent='Đang tải hạ tầng Đà Nẵng 1 & Đà Nẵng 2 từ map.fpt.net...';"
+        f"try{{const out={{}};for(const b of ['12','492']){{"
+        f"const r=await fetch('/PON/LoadObjectPONByBranch?branchId='+b+'&cabType=2',{{credentials:'include'}});"
+        f"if(!r.ok)throw new Error('HTTP '+r.status+' khi tải chi nhánh '+b);"
+        f"let j=await r.json();if(typeof j==='string')j=JSON.parse(j);"
+        f"out[b]=(j.table||[]).filter(x=>String(x.type)==='3').map(x=>({{type:x.type,name:x.name,latlng:x.latlng,porttotal:x.porttotal,portused:x.portused,portfree:x.portfree}}));}}"
+        f"d.textContent='Đang gửi dữ liệu lên App FTEL...';"
+        f"const p=await fetch({api},{{method:'POST',headers:{{'Content-Type':'application/json','Authorization':'Bearer '+{tok}}},body:JSON.stringify({{nhanh:out}})}});"
+        f"const res=await p.json();"
+        f"d.style.background=res.ok?'#027A48':'#B42318';"
+        f"d.textContent=res.ok?('✓ '+res.thong_bao):('Lỗi: '+(res.loi||p.status));"
+        f"}}catch(e){{d.style.background='#B42318';d.textContent='Lỗi đồng bộ: '+e.message;}}}})()"
+    )
+    return "javascript:" + js
 
 
 @nho(nang_luc.NHOM, 300)

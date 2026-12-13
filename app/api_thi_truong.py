@@ -61,6 +61,44 @@ def lop_ha_tang():
     return kq
 
 
+@bp.route("/api/thi-truong/dong-bo-ha-tang", methods=["POST", "OPTIONS"])
+def dong_bo_ha_tang():
+    """Nhận dữ liệu hộp cáp gửi trực tiếp từ trình duyệt đang mở http://map.fpt.net (chỉ BGĐ có mã hợp lệ)."""
+    from flask_login import current_user
+
+    from app.thi_truong import doc_nguon, ha_tang, quyen
+    from app.thoi_gian import gio_viet_nam
+
+    origin = request.headers.get("Origin", "")
+    cors = {
+        "Access-Control-Allow-Origin": origin if origin in ("http://map.fpt.net", "https://map.fpt.net") else "http://map.fpt.net",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    }
+    if request.method == "OPTIONS":
+        return Response(status=204, headers=cors)
+
+    auth = request.headers.get("Authorization", "")
+    token = auth[7:].strip() if auth.startswith("Bearer ") else ""
+    nguoi = ha_tang.kiem_ma_dong_bo(token)
+    if not nguoi and current_user.is_authenticated and quyen.la_bgd(current_user):
+        nguoi = current_user.username
+    if not nguoi:
+        return Response(jsonify({"ok": False, "loi": "Mã đồng bộ không hợp lệ hoặc không có quyền Ban Giám đốc."}).get_data(),
+                        status=403, mimetype="application/json", headers=cors)
+    if (request.content_length or 0) > 12 * 1024 * 1024:
+        return Response(jsonify({"ok": False, "loi": "Dữ liệu quá lớn (>12 MB)."}).get_data(),
+                        status=413, mimetype="application/json", headers=cors)
+    d = request.get_json(silent=True) or {}
+    try:
+        tb = ha_tang.dong_bo_bang(d.get("nhanh") or {}, nguoi, gio_viet_nam())
+        return Response(jsonify({"ok": True, "thong_bao": tb}).get_data(),
+                        status=200, mimetype="application/json", headers=cors)
+    except doc_nguon.LoiNguon as e:
+        return Response(jsonify({"ok": False, "loi": str(e)}).get_data(),
+                        status=400, mimetype="application/json", headers=cors)
+
+
 def _xac_thuc():
     """(dữ liệu gửi lên, link, giờ VN) hoặc (None, phản hồi lỗi, None)."""
     from app.thi_truong import cai_dat, danh_muc, link
