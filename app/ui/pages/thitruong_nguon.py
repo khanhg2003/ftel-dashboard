@@ -31,20 +31,30 @@ def _nut_tai(id_: str, chu: str, nhieu: bool, loai_file: str = ".xlsx,.csv") -> 
 def _khung_dong_bo() -> html.Div:
     from app.ui.pages.thitruong_theo_doi import dia_chi_goc
     goc = dia_chi_goc() or "https://ftel-dng.duckdns.org"
+    api = f"{goc.rstrip('/')}/api/thi-truong/dong-bo-ha-tang"
     token = ha_tang.tao_ma_dong_bo(getattr(current_user, "username", ""))
     ma_bm = ha_tang.ma_js_dong_bo(goc, token)
     return html.Div([
-        html.Div("Đồng bộ trực tiếp từ map.fpt.net (không cần xuất file .har)", style={"fontSize": "12.5px", "fontWeight": "700", "color": "#175CD3", "marginBottom": "4px"}),
+        html.Div("Đồng bộ 1 nút ngay trên App (lấy cả Đà Nẵng 1 + Đà Nẵng 2 từ map.fpt.net)", style={"fontSize": "12.5px", "fontWeight": "700", "color": "#175CD3", "marginBottom": "6px"}),
         html.Div([
-            dcc.Clipboard(content=ma_bm, title="Chép mã đồng bộ", className="dtt-chep"),
-            html.Span("Chép mã Đồng bộ 1-chạm (lấy đủ Đà Nẵng 1 + Đà Nẵng 2)", style={"fontSize": "12.5px", "fontWeight": "600"}),
-        ], style={"display": "flex", "alignItems": "center", "gap": "8px", "marginBottom": "4px"}),
+            html.Button("⚡ Đồng bộ ngay từ map.fpt.net", id="dtt-nd-sync-now", n_clicks=0, className="btn primary", type="button",
+                        **{"data-api": api, "data-token": token}),
+            html.A("Tải tiện ích cầu nối (.zip)", href="/api/thi-truong/tai-tien-ich-map", target="_blank", className="btn"),
+        ], style={"display": "flex", "flexWrap": "wrap", "gap": "8px", "alignItems": "center", "marginBottom": "6px"}),
+        html.Div(id="dtt-nd-sync-tb", style={"marginBottom": "6px"}),
         html.Div(
-            "Cách dùng: (1) Bấm biểu tượng Chép ở trên → (2) Mở Chrome, bấm Ctrl+Shift+O → Thêm dấu trang mới tên 'Đồng bộ FTEL' và dán vào ô URL (làm 1 lần duy nhất). "
-            "Từ sau cứ bật máy, vào http://map.fpt.net rồi bấm dấu trang 'Đồng bộ FTEL' là tự đẩy cả DNG 1 + DNG 2 lên app ngay.",
+            "Cài cầu nối 1 lần (10 giây): Tải file .zip → giải nén → mở Chrome gõ chrome://extensions → bật 'Chế độ cho nhà phát triển' → bấm 'Tải tiện ích đã giải nén' chọn thư mục vừa giải nén. "
+            "Từ sau chỉ cần mở máy (đã đăng nhập http://map.fpt.net) và bấm nút xanh phía trên là tự đồng bộ.",
             className="desc",
         ),
-    ], style={"marginTop": "10px", "padding": "8px 10px", "background": "#F5FAFF", "border": "1px solid #B2DDFF", "borderRadius": "8px"})
+        html.Details([
+            html.Summary("Hoặc dùng dấu trang Chrome (nếu không muốn cài tiện ích)", style={"cursor": "pointer", "fontSize": "11.5px", "color": "#475467", "marginTop": "4px"}),
+            html.Div([
+                dcc.Clipboard(content=ma_bm, title="Chép mã đồng bộ", className="dtt-chep"),
+                html.Span("Chép mã dấu trang: Ctrl+Shift+O → thêm dấu trang dán vào URL, khi ở http://map.fpt.net bấm 1 cái.", className="desc"),
+            ], style={"display": "flex", "alignItems": "center", "gap": "8px", "marginTop": "4px"}),
+        ]),
+    ], style={"marginTop": "10px", "padding": "10px 12px", "background": "#F5FAFF", "border": "1px solid #B2DDFF", "borderRadius": "8px"})
 
 
 def vung() -> html.Div:

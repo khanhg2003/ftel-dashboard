@@ -148,3 +148,5 @@ def test_dong_bo_truc_tiep_tu_map_fpt(may, monkeypatch):
     assert r.headers["Access-Control-Allow-Origin"] == "http://map.fpt.net"
     tok = ha_tang.tao_ma_dong_bo("khong_ton_tai")
     assert ha_tang.kiem_ma_dong_bo(tok) is None and ha_tang.kiem_ma_dong_bo(tok + "x") is None
+    z = may.get("/api/thi-truong/tai-tien-ich-map")
+    assert z.status_code == 200 and z.data[:2] == b"PK"

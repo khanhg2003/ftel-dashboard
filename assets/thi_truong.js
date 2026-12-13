@@ -292,6 +292,56 @@
   }
 
   if (typeof module !== "undefined" && module.exports) { module.exports = { chonMoi: chonMoi, chuHaTang: chuHaTang }; return; }
+  /* ---- đồng bộ 1 nút từ map.fpt.net qua tiện ích cầu nối ---- */
+  if (typeof document !== "undefined") {
+    var choSync = null;
+    function hienSyncTb(chu, kieu) {
+      var el = document.getElementById("dtt-nd-sync-tb");
+      if (!el) return;
+      var mau = kieu === "ok" ? ["#ECFDF3", "#027A48", "#A6F4C5"] : kieu === "bad" ? ["#FEF3F2", "#B42318", "#FECDCA"] : ["#EFF8FF", "#175CD3", "#B2DDFF"];
+      el.innerHTML = "";
+      var box = document.createElement("div");
+      box.style.cssText = "padding:8px 10px;border-radius:8px;font-size:12.5px;background:" + mau[0] + ";color:" + mau[1] + ";border:1px solid " + mau[2];
+      box.textContent = chu;
+      el.appendChild(box);
+    }
+    document.addEventListener("click", function (ev) {
+      var nut = ev.target && ev.target.closest ? ev.target.closest("#dtt-nd-sync-now") : null;
+      if (!nut) return;
+      var api = nut.getAttribute("data-api"), token = nut.getAttribute("data-token");
+      if (!api || !token) return;
+      nut.disabled = true;
+      hienSyncTb("Đang gọi tiện ích cầu nối lấy dữ liệu Đà Nẵng 1 & Đà Nẵng 2 từ map.fpt.net...", "info");
+      if (choSync) clearTimeout(choSync);
+      choSync = setTimeout(function () {
+        choSync = null;
+        nut.disabled = false;
+        hienSyncTb("Chưa thấy tiện ích cầu nối trên Chrome. Hãy bấm 'Tải tiện ích cầu nối (.zip)' bên cạnh để cài 1 lần (10 giây), hoặc mở mục Dấu trang ngay bên dưới.", "bad");
+      }, 2500);
+      window.postMessage({ type: "FTEL_DONG_BO_MAP", api: api, token: token }, window.location.origin);
+    });
+    window.addEventListener("message", function (ev) {
+      if (ev.source !== window || !ev.data) return;
+      if (ev.data.type === "FTEL_DONG_BO_MAP_ACK") {
+        if (choSync) { clearTimeout(choSync); choSync = null; }
+        hienSyncTb("Đã kết nối tiện ích. Đang tải hạ tầng DNG 1 & DNG 2 từ map.fpt.net và đẩy lên app...", "info");
+        return;
+      }
+      if (ev.data.type !== "FTEL_DONG_BO_MAP_KQ") return;
+      if (choSync) { clearTimeout(choSync); choSync = null; }
+      var nut = document.getElementById("dtt-nd-sync-now");
+      if (nut) nut.disabled = false;
+      if (ev.data.ok) {
+        hienSyncTb("✓ " + (ev.data.thong_bao || "Đã đồng bộ xong!"), "ok");
+        if (window.dash_clientside && window.dash_clientside.set_props) {
+          window.dash_clientside.set_props("dtt-nd-moi", { data: Date.now() });
+        }
+      } else {
+        hienSyncTb("Không đồng bộ được: " + (ev.data.loi || "kiểm tra lại đăng nhập http://map.fpt.net"), "bad");
+      }
+    });
+  }
+
   window.dash_clientside = Object.assign(window.dash_clientside || {}, {
     dtt: {
       // menu nhỏ hai tầng: bước đang mở suy ra từ tab đang mở, bấm bước khác thì mở tab đầu của bước đó

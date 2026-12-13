@@ -99,6 +99,22 @@ def dong_bo_ha_tang():
                         status=400, mimetype="application/json", headers=cors)
 
 
+@bp.get("/api/thi-truong/tai-tien-ich-map")
+def tai_tien_ich_map():
+    """Tải gói tiện ích Chrome cầu nối (chỉ Ban Giám đốc)."""
+    from flask_login import current_user
+
+    from app.thi_truong import ha_tang, quyen
+
+    if not current_user.is_authenticated or not quyen.la_bgd(current_user):
+        return jsonify({"ok": False}), 403
+    return Response(
+        ha_tang.dong_bo_extension_zip(),
+        mimetype="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="ftel_dong_bo_map.zip"', "Cache-Control": "no-store"},
+    )
+
+
 def _xac_thuc():
     """(dữ liệu gửi lên, link, giờ VN) hoặc (None, phản hồi lỗi, None)."""
     from app.thi_truong import cai_dat, danh_muc, link

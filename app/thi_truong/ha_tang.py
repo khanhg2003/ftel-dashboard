@@ -8,8 +8,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import json
 import re
+import zipfile
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -190,6 +192,78 @@ def ma_js_dong_bo(goc_url: str, token: str) -> str:
         f"}}catch(e){{d.style.background='#B42318';d.textContent='Lỗi đồng bộ: '+e.message;}}}})()"
     )
     return "javascript:" + js
+
+
+def dong_bo_extension_zip() -> bytes:
+    """Đóng gói tiện ích Chrome (Manifest V3) để nút 'Đồng bộ ngay từ map.fpt.net' trên App chạy 1-chạm."""
+    manifest = {
+        "manifest_version": 3,
+        "name": "FTEL - Cầu nối Đồng bộ map.fpt.net",
+        "version": "1.0",
+        "description": "Cho phép App Báo cáo FTEL đồng bộ dữ liệu hộp cáp từ map.fpt.net khi bấm 1 nút trên App.",
+        "permissions": [],
+        "host_permissions": [
+            "http://map.fpt.net/*",
+            "https://map.fpt.net/*",
+            "https://ftel-dng.duckdns.org/*",
+            "http://127.0.0.1/*",
+            "http://localhost/*",
+        ],
+        "background": {"service_worker": "background.js"},
+        "content_scripts": [{
+            "matches": ["https://ftel-dng.duckdns.org/*", "http://127.0.0.1/*", "http://localhost/*"],
+            "js": ["content.js"],
+        }],
+    }
+    content_js = (
+        'window.addEventListener("message", function (ev) {\n'
+        '  if (ev.source !== window || !ev.data || ev.data.type !== "FTEL_DONG_BO_MAP") return;\n'
+        '  window.postMessage({ type: "FTEL_DONG_BO_MAP_ACK" }, window.location.origin);\n'
+        '  chrome.runtime.sendMessage(ev.data, function (resp) {\n'
+        '    var err = chrome.runtime.lastError;\n'
+        '    var kq = err ? { ok: false, loi: err.message } : (resp || { ok: false, loi: "Không nhận được phản hồi từ tiện ích." });\n'
+        '    window.postMessage(Object.assign({ type: "FTEL_DONG_BO_MAP_KQ" }, kq), window.location.origin);\n'
+        '  });\n'
+        '});\n'
+    )
+    background_js = (
+        'chrome.runtime.onMessage.addListener(function (msg, _sender, sendResponse) {\n'
+        '  if (!msg || msg.type !== "FTEL_DONG_BO_MAP") return;\n'
+        '  (async function () {\n'
+        '    try {\n'
+        '      var out = {};\n'
+        '      for (var b of ["12", "492"]) {\n'
+        '        var url = "http://map.fpt.net/PON/LoadObjectPONByBranch?branchId=" + b + "&cabType=2";\n'
+        '        var r = await fetch(url, { credentials: "include" });\n'
+        '        if (!r.ok) throw new Error("HTTP " + r.status + " khi gọi map.fpt.net");\n'
+        '        var txt = await r.text();\n'
+        '        if (txt.trim().startsWith("<")) throw new Error("Bạn chưa đăng nhập http://map.fpt.net hoặc chưa kết nối mạng nội bộ FPT.");\n'
+        '        var j = JSON.parse(txt);\n'
+        '        if (typeof j === "string") j = JSON.parse(j);\n'
+        '        out[b] = (j.table || []).filter(function (x) { return String(x.type) === "3"; }).map(function (x) {\n'
+        '          return { type: x.type, name: x.name, latlng: x.latlng, porttotal: x.porttotal, portused: x.portused, portfree: x.portfree };\n'
+        '        });\n'
+        '      }\n'
+        '      var p = await fetch(msg.api, {\n'
+        '        method: "POST",\n'
+        '        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + msg.token },\n'
+        '        body: JSON.stringify({ nhanh: out }),\n'
+        '      });\n'
+        '      var res = await p.json();\n'
+        '      sendResponse(res);\n'
+        '    } catch (e) {\n'
+        '      sendResponse({ ok: false, loi: e.message || String(e) });\n'
+        '    }\n'
+        '  })();\n'
+        '  return true;\n'
+        '});\n'
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        zf.writestr("content.js", content_js)
+        zf.writestr("background.js", background_js)
+    return buf.getvalue()
 
 
 @nho(nang_luc.NHOM, 300)
