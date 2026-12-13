@@ -91,15 +91,15 @@ def dem_theo_nhom() -> dict[str, int]:
     models.dam_bao_bang()
     with session_scope() as s:
         rows = s.execute(
-            select(models.TtKinhNghiem.pham_vi == "CHUNG", models.TtKinhNghiem.loai, func.count())
+            select(models.TtKinhNghiem.pham_vi, models.TtKinhNghiem.loai, func.count())
             .where(models.TtKinhNghiem.hieu_luc.is_(True))
-            .group_by(models.TtKinhNghiem.pham_vi == "CHUNG", models.TtKinhNghiem.loai)
+            .group_by(models.TtKinhNghiem.pham_vi, models.TtKinhNghiem.loai)
         ).all()
     kq = {"chung": 0, "khu_vuc": 0, "tu_hoc": 0}
-    for la_chung, loai, n in rows:
+    for pham_vi, loai, n in rows:
         if loai == "tu_hoc":
             kq["tu_hoc"] += int(n)
-        elif la_chung:
+        elif pham_vi == "CHUNG":
             kq["chung"] += int(n)
         else:
             kq["khu_vuc"] += int(n)
