@@ -14,6 +14,7 @@ from app.thi_truong import quyen
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import callback_can_quyen, card, chu_giai, kpi
 from app.ui.luoi import SO, SO_1, bang
+from app.ui.pages import thitruong_tri_nho as tn
 
 AN = {"display": "none"}
 TRANG_THAI = {"xong": "Xong", "dung": "Đã dừng", "loi": "Lỗi", "chay": "Đang chạy", "tam_dung": "Tạm dừng"}
@@ -129,6 +130,9 @@ def ve(d: dict) -> list:
              title="Bảng điểm đội AI", desc=f"{so.SO_LUOT} lượt gần nhất. Điểm tính lại từ nhật ký làm việc thật của từng lượt."),
         card([html.H4("Đang không giao lại"), _dang_cam(d["cam"]), html.H4("Bài học theo phường"), _bai_hoc(d), html.H4("Trí nhớ đã chặn phương án"), _da_doi(d["doi"])],
              title="Sổ trí nhớ của đội", desc=f"Đúng những gì lượt chạy kế tiếp sẽ đọc. Đang dùng {d['so_nhat_ky']} bản nhật ký trong 90 ngày.{bo}"),
+        card(tn.danh_sach_tri_nho(toi_da=40),
+             title="Kho trí nhớ tích lũy (Toàn Đà Nẵng & Khu vực)",
+             desc="Quy tắc tổng quan BGĐ dạy, kinh nghiệm khu vực từ Nhật ký và bài AI tự học 14 ngày."),
     ]
 
 

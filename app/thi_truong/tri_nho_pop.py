@@ -10,7 +10,7 @@ import hashlib
 import json
 from datetime import date, timedelta
 
-from sqlalchemy import desc, or_, select
+from sqlalchemy import desc, func, or_, select
 
 from app.db import session_scope
 from app.thi_truong import models
@@ -43,6 +43,13 @@ def xoa_kinh_nghiem(kn_id: int, nguoi: str, la_bgd: bool = False) -> bool:
         return True
 
 
+def _to_dict(r: models.TtKinhNghiem) -> dict:
+    return {
+        "id": r.id, "pham_vi": r.pham_vi, "loai": r.loai,
+        "noi_dung": r.noi_dung, "nguoi": r.nguoi, "luc": f"{r.luc:%d/%m/%Y}",
+    }
+
+
 def doc_kinh_nghiem(pop: str = "", phuong: str = "", toi_da: int = 12) -> list[dict]:
     """Đọc các dòng kinh nghiệm còn hiệu lực cho (POP, Phường, CHUNG), mới nhất trước."""
     models.dam_bao_bang()
@@ -58,19 +65,62 @@ def doc_kinh_nghiem(pop: str = "", phuong: str = "", toi_da: int = 12) -> list[d
             .order_by(desc(models.TtKinhNghiem.id))
             .limit(toi_da)
         ).scalars().all()
-        return [{"id": r.id, "pham_vi": r.pham_vi, "loai": r.loai, "noi_dung": r.noi_dung,
-                 "nguoi": r.nguoi, "luc": f"{r.luc:%d/%m/%Y}"} for r in rows]
+        return [_to_dict(r) for r in rows]
+
+
+def doc_tat_ca(nhom: str = "", tu_khoa: str = "", toi_da: int = 60) -> list[dict]:
+    """Đọc toàn bộ kho trí nhớ còn hiệu lực theo nhóm (`chung`, `khu_vuc`, `tu_hoc`) hoặc từ khoá."""
+    models.dam_bao_bang()
+    with session_scope() as s:
+        q = select(models.TtKinhNghiem).where(models.TtKinhNghiem.hieu_luc.is_(True))
+        if nhom == "chung":
+            q = q.where(models.TtKinhNghiem.pham_vi == "CHUNG", models.TtKinhNghiem.loai == "day_ai")
+        elif nhom == "khu_vuc":
+            q = q.where(models.TtKinhNghiem.pham_vi != "CHUNG", models.TtKinhNghiem.loai == "day_ai")
+        elif nhom == "tu_hoc":
+            q = q.where(models.TtKinhNghiem.loai == "tu_hoc")
+        if tu_khoa and tu_khoa.strip():
+            kw = f"%{tu_khoa.strip()}%"
+            q = q.where(or_(models.TtKinhNghiem.pham_vi.ilike(kw), models.TtKinhNghiem.noi_dung.ilike(kw)))
+        rows = s.execute(q.order_by(desc(models.TtKinhNghiem.id)).limit(toi_da)).scalars().all()
+        return [_to_dict(r) for r in rows]
+
+
+def dem_theo_nhom() -> dict[str, int]:
+    """Đếm số bài nhớ còn hiệu lực theo 3 nhóm: chung, khu_vuc, tu_hoc."""
+    models.dam_bao_bang()
+    with session_scope() as s:
+        rows = s.execute(
+            select(models.TtKinhNghiem.pham_vi == "CHUNG", models.TtKinhNghiem.loai, func.count())
+            .where(models.TtKinhNghiem.hieu_luc.is_(True))
+            .group_by(models.TtKinhNghiem.pham_vi == "CHUNG", models.TtKinhNghiem.loai)
+        ).all()
+    kq = {"chung": 0, "khu_vuc": 0, "tu_hoc": 0}
+    for la_chung, loai, n in rows:
+        if loai == "tu_hoc":
+            kq["tu_hoc"] += int(n)
+        elif la_chung:
+            kq["chung"] += int(n)
+        else:
+            kq["khu_vuc"] += int(n)
+    kq["tong"] = kq["chung"] + kq["khu_vuc"] + kq["tu_hoc"]
+    return kq
 
 
 def tom_tat_cho_ai(pop: str = "", phuong: str = "", toi_da: int = 8) -> list[str]:
     """Danh sách câu kinh nghiệm sạch đưa vào prompt AI."""
-    ds = doc_kinh_nghiem(pop, phuong, toi_da=toi_da)
+    if pop or phuong:
+        ds = doc_kinh_nghiem(pop, phuong, toi_da=toi_da)
+    else:
+        chung = doc_tat_ca("chung", toi_da=max(4, toi_da // 2))
+        khac = [r for r in doc_tat_ca(toi_da=toi_da) if r["pham_vi"] != "CHUNG"]
+        ds = (chung + khac)[:toi_da]
     return [f"[{r['pham_vi']}] {r['noi_dung']}" for r in ds]
 
 
 def chu_ky_nho(pop: str = "", phuong: str = "") -> str:
     """Chữ ký ngắn của trí nhớ hiện tại: hễ dạy thêm hoặc xoá thì cache AI tự hết hiệu lực ngay."""
-    ds = doc_kinh_nghiem(pop, phuong, toi_da=20)
+    ds = doc_kinh_nghiem(pop, phuong, toi_da=20) if (pop or phuong) else doc_tat_ca(toi_da=40)
     raw = "|".join(f"{r['id']}:{r['noi_dung']}" for r in ds)
     return hashlib.sha1(raw.encode()).hexdigest()[:12] if raw else "0"
 

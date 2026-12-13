@@ -15,6 +15,7 @@ from app.thi_truong import quyen
 from app.thoi_gian import gio_viet_nam
 from app.ui.components import alert, callback_can_quyen, card, cua_so, field, modal, so_vn
 from app.ui.pages import thitruong_nk_form as form
+from app.ui.pages import thitruong_tri_nho as tn
 
 QUYEN = "duoc_di_thi_truong"
 TOI_DA_HIEN = 40
@@ -130,7 +131,8 @@ def vung() -> list:
                     field("Phường / xã", dcc.Dropdown(id="dtt-nk-loc-phuong", options=[], placeholder="Mọi phường"))], className="dtt-hang dtt-loc")
     hop = html.Div([html.Div(id="dtt-nk-than"), html.Div(id="dtt-nk-loi", className="nk-loi")])
     return [
-        html.Div([html.Div(id="dtt-nk-tb"), can if phong else None, card([loc, html.Div(id="dtt-nk-ds")], title="Nhật ký đã ghi", desc="Của mọi phòng, để cùng nắm thị trường.")],
+        html.Div([html.Div(id="dtt-nk-tb"), can if phong else None, tn.khung_day_khu_vuc(),
+                  card([loc, html.Div(id="dtt-nk-ds")], title="Nhật ký đã ghi", desc="Của mọi phòng, để cùng nắm thị trường.")],
                  id="dtt-vung-nk", style={"display": "none"}),
         html.Div(modal("dtt-nk-md", "Nhật ký thị trường", [hop], nut_chinh="Hoàn tất",
                        nut_phu=html.Button("Lưu nháp", id="dtt-nk-md-nhap", n_clicks=0, className="btn")), className="nk-hop"),

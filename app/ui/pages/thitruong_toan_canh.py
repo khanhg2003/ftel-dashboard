@@ -31,44 +31,16 @@ def _stat_o(nhan: str, gia_tri: str, phu: str = "") -> html.Div:
     ], className="tc-stat-o")
 
 
-def _khoi_tri_nho(pop: str, phuong: str) -> html.Div:
-    """Hiển thị kinh nghiệm tích lũy & ô để BGĐ/TP dạy AI cho khu vực này."""
-    ds = tri_nho_pop.doc_kinh_nghiem(pop, phuong, toi_da=6)
-    items = [
-        html.Div([
-            html.Span(
-                "Tự học" if r["loai"] == "tu_hoc" else "Đã dạy",
-                style={
-                    "fontSize": "10px", "fontWeight": "600", "padding": "1px 6px", "borderRadius": "999px",
-                    "background": "#EFF8FF" if r["loai"] == "tu_hoc" else "#ECFDF3",
-                    "color": "#175CD3" if r["loai"] == "tu_hoc" else "#027A48",
-                    "flexShrink": "0", "marginTop": "2px",
-                },
-            ),
-            html.Span(r["noi_dung"], style={"fontSize": "12px", "flex": "1", "lineHeight": "1.35"}),
-            html.Button(
-                "✕", id={"type": "dtt-tc-kn-xoa", "id": r["id"]}, n_clicks=0, type="button",
-                title="Bỏ ghi nhớ này",
-                style={"border": "none", "background": "transparent", "color": "#98A2B3", "cursor": "pointer", "fontSize": "12px", "padding": "0 4px"},
-            ),
-        ], style={"display": "flex", "alignItems": "flex-start", "gap": "6px", "padding": "4px 0", "borderBottom": "1px dashed #EAECF0"})
-        for r in ds
-    ]
+def _khoi_tri_nho(pop: str, phuong: str) -> html.Div | None:
+    """Nhắc gọn các lưu ý AI đang nhớ cho khu này (nhập/sửa ở Nhật ký hoặc Kho trí nhớ AI)."""
+    ds = [r for r in tri_nho_pop.doc_kinh_nghiem(pop, phuong, toi_da=6) if r["pham_vi"] != "CHUNG"]
+    if not ds:
+        return None
+    dong = [html.Li(f"[{r['pham_vi']}] {r['noi_dung']}", style={"fontSize": "12px", "lineHeight": "1.35"}) for r in ds[:3]]
     return html.Div([
-        html.Div("Trí nhớ tích lũy & Dạy AI khu này", style={"fontSize": "12.5px", "fontWeight": "700", "marginBottom": "4px"}),
-        html.Div(
-            items if items else html.Div("Chưa có kinh nghiệm nào cho khu này. Nhập đặc thù địa bàn bên dưới để AI ghi nhớ.", className="desc"),
-            style={"marginBottom": "6px"},
-        ),
-        html.Div([
-            dcc.Input(
-                id={"type": "dtt-tc-kn-inp", "pop": pop}, type="text",
-                placeholder=f"Dạy AI về {pop} (vd: khu nhiều nhà trọ, hay chạy gói 1 thiết bị...)",
-                style={"flex": "1", "fontSize": "12px", "padding": "5px 8px", "borderRadius": "6px", "border": "1px solid #D0D5DD"},
-            ),
-            html.Button("Lưu cho AI", id={"type": "dtt-tc-kn-luu", "pop": pop}, n_clicks=0, className="btn nho", type="button"),
-        ], style={"display": "flex", "gap": "6px", "alignItems": "center"}),
-    ], style={"marginBottom": "12px", "padding": "8px 10px", "background": "#F9FAFB", "borderRadius": "8px", "border": "1px solid #EAECF0"})
+        html.Div(f"AI đang nhớ {len(ds)} lưu ý cho khu này (sửa ở Nhật ký / Kho trí nhớ AI):", style={"fontSize": "12px", "fontWeight": "700", "color": "#5925DC", "marginBottom": "4px"}),
+        html.Ul(dong, style={"margin": "0", "paddingLeft": "18px"}),
+    ], style={"marginBottom": "12px", "padding": "8px 10px", "background": "#F9F5FF", "borderRadius": "8px", "border": "1px solid #E9D7FE"})
 
 
 def _hai_chieu(nen: list[str], can: list[str], thieu: list[str] | None = None, toi_da: int = 3) -> html.Div:

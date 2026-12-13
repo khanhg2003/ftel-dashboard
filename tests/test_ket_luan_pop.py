@@ -148,12 +148,17 @@ def test_tri_nho_pop_luu_doc_xoa_va_doi_chu_ky():
     _bat()
     pop = _pop_cua(_phong())
     ck_truoc = tri_nho_pop.chu_ky_nho(pop, "Phường Ngũ Hành Sơn")
+    id_chung = tri_nho_pop.luu_kinh_nghiem("CHUNG", "Ưu tiên khu phủ dưới 12%", "bgd", NAY)
     kn_id = tri_nho_pop.luu_kinh_nghiem(pop, "Khu này nhiều nhà trọ, ưu tiên chào gói 1 thiết bị", "tester", NAY)
-    assert kn_id > 0
+    assert kn_id > 0 and id_chung > 0
     ds = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
     assert any(r["id"] == kn_id and "nhà trọ" in r["noi_dung"] for r in ds)
+    assert any(r["id"] == id_chung and r["pham_vi"] == "CHUNG" for r in ds)
+    dem = tri_nho_pop.dem_theo_nhom()
+    assert dem["chung"] >= 1 and dem["khu_vuc"] >= 1 and dem["tong"] >= 2
     ck_sau = tri_nho_pop.chu_ky_nho(pop, "Phường Ngũ Hành Sơn")
     assert ck_sau != ck_truoc
     assert tri_nho_pop.xoa_kinh_nghiem(kn_id, "tester", la_bgd=False)
+    assert tri_nho_pop.xoa_kinh_nghiem(id_chung, "bgd", la_bgd=True)
     ds_sau = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
-    assert all(r["id"] != kn_id for r in ds_sau)
+    assert all(r["id"] not in (kn_id, id_chung) for r in ds_sau)
