@@ -70,8 +70,9 @@ def dong_bo_ha_tang():
     from app.thoi_gian import gio_viet_nam
 
     origin = request.headers.get("Origin", "")
+    cho_phep = origin in ("http://map.fpt.net", "https://map.fpt.net") or origin.startswith(("chrome-extension://", "extension://"))
     cors = {
-        "Access-Control-Allow-Origin": origin if origin in ("http://map.fpt.net", "https://map.fpt.net") else "http://map.fpt.net",
+        "Access-Control-Allow-Origin": origin if cho_phep else "http://map.fpt.net",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
     }

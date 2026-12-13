@@ -146,6 +146,8 @@ def test_dong_bo_truc_tiep_tu_map_fpt(may, monkeypatch):
     r = may.post("/api/thi-truong/dong-bo-ha-tang", json={"nhanh": {"492": DONG}}, headers={"Origin": "http://map.fpt.net"})
     assert r.status_code == 200 and r.get_json()["ok"] and "Đà Nẵng 2: 3 hộp cáp" in r.get_json()["thong_bao"]
     assert r.headers["Access-Control-Allow-Origin"] == "http://map.fpt.net"
+    opt = may.options("/api/thi-truong/dong-bo-ha-tang", headers={"Origin": "extension://abcdef"})
+    assert opt.status_code == 204 and opt.headers["Access-Control-Allow-Origin"] == "extension://abcdef"
     tok = ha_tang.tao_ma_dong_bo("khong_ton_tai")
     assert ha_tang.kiem_ma_dong_bo(tok) is None and ha_tang.kiem_ma_dong_bo(tok + "x") is None
     z = may.get("/api/thi-truong/tai-tien-ich-map")
