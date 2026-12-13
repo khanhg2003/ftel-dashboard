@@ -22,6 +22,7 @@ O_SO = (("ngay_do", "Đỏ: phòng khác đi trong (ngày)"), ("ngay_do_chung_cu
         ("o_toi_da", "Số ô tối đa mỗi buổi"), ("dang_ky_truoc_ngay", "Đăng ký trước tối đa (ngày)"), ("gio_dang_ky", "Hạn đăng ký cho hôm nay (giờ)"), ("gio_tu_nha", "Giờ tự nhả chỗ nếu chưa ghi điểm"))
 COT_SALE = [{"field": "phong", "headerName": "Phòng", "width": 90}, {"field": "ho_ten", "headerName": "Sale", "minWidth": 180, "flex": 1},
             {"field": "so_diem", "headerName": "Điểm tính", "type": "numericColumn", "valueFormatter": SO, "width": 105},
+            {"field": "quang_duong_km", "headerName": "Quãng đường (km)", "type": "numericColumn", "width": 140},
             {"field": "khong_hop_le", "headerName": "Không tính", "type": "numericColumn", "valueFormatter": SO, "width": 110},
             {"field": "canh_bao", "headerName": "Cảnh báo", "type": "numericColumn", "valueFormatter": SO, "width": 105},
             {"field": "sticker", "headerName": "Dán sticker", "type": "numericColumn", "valueFormatter": SO, "width": 115},
@@ -113,7 +114,8 @@ def du_lieu_theo_doi(ngay: str, pham_vi: str) -> tuple:
     phong = sorted({p for x in o for p in x["phong"]})
     chu = [html.Span([html.I(className=f"dtt-m-p{i % 8}"), p]) for i, p in enumerate(phong)] or [html.Span("Chưa có ô nào đủ điểm trong khoảng này.")]
     bd = {"o": [{**{k: x[k] for k in ("loai", "o", "lat", "lon", "trung")}, "mau": phong.index(x["phong"][-1]) % 8,
-                 "nhan": f"{x['ten'] or 'Ô'}: {', '.join(x['phong'])} · lần cuối {x['ngay_cuoi']:%d/%m}"} for x in o], "diem": ngay_do["diem"]}
+                 "nhan": f"{x['ten'] or 'Ô'}: {', '.join(x['phong'])} · lần cuối {x['ngay_cuoi']:%d/%m}"} for x in o],
+          "diem": ngay_do["diem"], "tuyen": ngay_do.get("tuyen", [])}
     return the, chu, bd, ngay_do["sale"]
 
 

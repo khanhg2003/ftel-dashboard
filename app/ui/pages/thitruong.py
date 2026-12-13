@@ -48,31 +48,41 @@ def _chu_giai() -> html.Div:
 
 
 def _form_dang_ky(ch: dict) -> html.Div:
+    from app.thi_truong import dia_ban as db_tt
+    from app.thi_truong import ho_so_pop as hs_tt
     phong = quyen.phong_cua(current_user)
+    den = db_tt.ngay_cuoi(hom_nay())
+    ds_pop = [{"label": p, "value": p} for p in (hs_tt.ds_pop(den) if den else [])]
     return html.Div([
         field("Ngày đi", dcc.Dropdown(id="dtt-ngay", options=_ngay_chon(ch), value=hom_nay().isoformat(), clearable=False)),
         field("Phòng", dcc.Dropdown(id="dtt-phong", options=phong, value=phong[0] if phong else None, clearable=False)),
         field("Sale đi trong buổi", dcc.Dropdown(id="dtt-sale", options=[], value=[], multi=True, placeholder="Chọn người đi")),
-        html.Div(field("Chiến dịch chi nhánh (bỏ trống nếu là buổi thường)", dcc.Input(id="dtt-cd", type="text", className="inp", maxLength=80, value="")),
-                 style={} if quyen.la_bgd(current_user) else {"display": "none"}),
-        html.H4("Thêm khu"),
-        field("Loại", dcc.RadioItems(id="dtt-loai", options=[{"label": " Tuyến đường / cụm tổ (chọn ô)", "value": "khu"}, {"label": " Chung cư (chấm 1 điểm)", "value": "chung_cu"}],
-                                     value="khu", className="dtt-radio")),
-        field("Tên khu", dcc.Input(id="dtt-ten", type="text", className="inp", maxLength=120, placeholder="vd: đường Lê Đình Lý đoạn 1, chung cư Monarchy")),
-        field("Phường / xã", dcc.Dropdown(id="dtt-phuong", options=[{"label": p["nhan"], "value": p["gia_tri"]} for p in danh_muc.ds_phuong()], placeholder="Chọn phường")),
-        html.Div("Chạm vào bản đồ để chọn ô (chạm lần nữa để bỏ). Phóng to để thấy lưới ô.", className="desc"),
-        html.Div(id="dtt-chon-tt", className="dtt-chon-tt"),
-        field("Lý do (cần khi khu có ô đỏ hoặc vàng)", dcc.Input(id="dtt-lydo", type="text", className="inp", maxLength=300)),
-        html.Div([html.Button("Thêm khu vào buổi", id="dtt-them", n_clicks=0, className="btn"), html.Button("Bỏ chọn", id="dtt-bo-chon", n_clicks=0, className="btn")], className="dtt-hang"),
-        html.Div(id="dtt-ds-khu"),
-        html.Button("Đăng ký buổi đi", id="dtt-dang-ky", n_clicks=0, className="btn primary dtt-rong"),
+        html.H4("Đăng ký nhanh theo Mã POP"),
+        field("Mã POP", dcc.Dropdown(id="dtt-dk-pop", options=ds_pop, placeholder="Chọn mã POP, vd DNGP133")),
+        html.Div(id="dtt-dk-pop-tt", style={"marginBottom": "8px"}),
+        field("Tuyến đường / chung cư cụ thể", dcc.Input(id="dtt-dk-tuyen", type="text", className="inp", maxLength=80, placeholder="vd: đường Lê Đình Lý đoạn 1, chung cư Monarchy")),
+        field("Lý do (bắt buộc nếu POP đỏ hoặc vàng)", dcc.Input(id="dtt-lydo", type="text", className="inp", maxLength=300)),
+        html.Button("Đăng ký đi POP này", id="dtt-dk-pop-luu", n_clicks=0, className="btn primary dtt-rong", style={"marginBottom": "10px"}),
         html.Div(id="dtt-tb"),
+        html.Details([
+            html.Summary("Hoặc tự chấm ô trên bản đồ (nâng cao)", style={"cursor": "pointer", "fontSize": "12.5px", "color": "#475467", "marginBottom": "8px"}),
+            html.Div(field("Chiến dịch chi nhánh (bỏ trống nếu là buổi thường)", dcc.Input(id="dtt-cd", type="text", className="inp", maxLength=80, value="")),
+                     style={} if quyen.la_bgd(current_user) else {"display": "none"}),
+            field("Loại", dcc.RadioItems(id="dtt-loai", options=[{"label": " Tuyến đường / cụm tổ (chọn ô)", "value": "khu"}, {"label": " Chung cư (chấm 1 điểm)", "value": "chung_cu"}],
+                                         value="khu", className="dtt-radio")),
+            field("Tên khu", dcc.Input(id="dtt-ten", type="text", className="inp", maxLength=120, placeholder="vd: đường Lê Đình Lý đoạn 1")),
+            field("Phường / xã", dcc.Dropdown(id="dtt-phuong", options=[{"label": p["nhan"], "value": p["gia_tri"]} for p in danh_muc.ds_phuong()], placeholder="Chọn phường")),
+            html.Div(id="dtt-chon-tt", className="dtt-chon-tt"),
+            html.Div([html.Button("Thêm khu vào buổi", id="dtt-them", n_clicks=0, className="btn"), html.Button("Bỏ chọn", id="dtt-bo-chon", n_clicks=0, className="btn")], className="dtt-hang"),
+            html.Div(id="dtt-ds-khu"),
+            html.Button("Đăng ký buổi đi (theo ô)", id="dtt-dang-ky", n_clicks=0, className="btn primary dtt-rong"),
+        ]),
     ], className="dtt-form")
 
 
 def _nhom_tab(bgd: bool) -> list[tuple[str, str, list[tuple[str, str]]]]:
     """Menu nhỏ theo đúng trình tự công việc: [(bước, câu hỏi của bước, [(tab, nhãn)])]."""
-    ra = [("Bản đồ toàn cảnh", "Đi đâu, vì sao, làm gì?", [("cp", "Bản đồ toàn cảnh"), ("xh", "Xếp hạng & Điều quân"), ("kn", "Kho trí nhớ AI")]),
+    ra = [("Bản đồ toàn cảnh", "Đi đâu, vì sao, làm gì?", [("cp", "Bản đồ toàn cảnh"), ("xh", "Tra cứu số liệu POP"), ("kn", "Kho trí nhớ AI")]),
           ("Đi thực địa", "Đăng ký, đi, ghi nhật ký", [("dk", "Đăng ký buổi đi"), ("nk", "Nhật ký"), ("td", "Theo dõi"), ("link", "Link cho sale")]),
           ("Số liệu thêm", "Bản đồ phường, so sánh khu vực", [("tq", "Bản đồ phường"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực"), ("dt", "Đối thủ & khách hàng")])]
     if bgd:
@@ -231,6 +241,31 @@ def cb_dang_ky(n, phong, ngay, sale, chien_dich, khus):
     return alert(tin, "warn" if kq["canh_bao"] else "ok"), [], n
 
 
+def cb_dk_pop_tt(pop, phong, ngay):
+    if not pop or not phong or not ngay:
+        return None
+    kq = buoi.kiem_tra_trung_pop(pop, phong, date.fromisoformat(ngay), gio_viet_nam())
+    loai = {"do": "bad", "vang": "warn"}.get(kq["muc"], "ok")
+    return alert(kq["ly_do"], loai)
+
+
+def cb_dk_pop_luu(n, phong, ngay, pop, tuyen, sale, lydo):
+    if not n:
+        raise PreventUpdate
+    try:
+        kq = buoi.dang_ky_pop_nhanh(current_user, phong, date.fromisoformat(ngay), pop, tuyen or "", sale or [], lydo or "", gio_viet_nam())
+    except buoi.LoiDangKy as e:
+        return alert(str(e), "bad"), no_update, no_update
+    except (TypeError, ValueError):
+        return alert("Thiếu thông tin đăng ký, kiểm tra lại ngày và phòng.", "bad"), no_update, no_update
+    tin = [html.Div(f"Đã đăng ký {pop}. Sau khi đi về, vào Nhật ký để điền kết quả buổi đi.")]
+    if kq["cho_duyet"]:
+        tin.append(html.Div(f"Đang chờ Ban Giám đốc duyệt (trùng dưới 10 ngày): {', '.join(kq['cho_duyet'])}."))
+    elif kq["canh_bao"]:
+        tin.append(html.Div(kq["canh_bao"][0], className="dtt-ly-do"))
+    return alert(tin, "warn" if kq["canh_bao"] else "ok"), "", n
+
+
 def cb_huy_duyet(_huy, _duyet, moi):
     """Huỷ buổi / duyệt khu từ danh sách. Trả (thông báo, lần làm mới)."""
     t = ctx.triggered_id
@@ -262,6 +297,11 @@ def register(app):
     cb(Output("dtt-tb", "children", allow_duplicate=True), Output("dtt-khu", "data", allow_duplicate=True), Output("dtt-moi", "data"), Input("dtt-dang-ky", "n_clicks"),
        State("dtt-phong", "value"), State("dtt-ngay", "value"), State("dtt-sale", "value"), State("dtt-cd", "value"), State("dtt-khu", "data"), prevent_initial_call=True,
        running=[(Output("dtt-dang-ky", "disabled"), True, False)])(cb_dang_ky)
+    cb(Output("dtt-dk-pop-tt", "children"), Input("dtt-dk-pop", "value"), Input("dtt-phong", "value"), Input("dtt-ngay", "value"))(cb_dk_pop_tt)
+    cb(Output("dtt-tb", "children", allow_duplicate=True), Output("dtt-dk-tuyen", "value"), Output("dtt-moi", "data", allow_duplicate=True),
+       Input("dtt-dk-pop-luu", "n_clicks"), State("dtt-phong", "value"), State("dtt-ngay", "value"),
+       State("dtt-dk-pop", "value"), State("dtt-dk-tuyen", "value"), State("dtt-sale", "value"), State("dtt-lydo", "value"),
+       prevent_initial_call=True, running=[(Output("dtt-dk-pop-luu", "disabled"), True, False)])(cb_dk_pop_luu)
     cb(Output("dtt-ds-buoi", "children"), Input("dtt-ngay", "value"), Input("dtt-moi", "data"))(lambda ngay, _m: ve_ds_buoi(ngay))
     cb(Output("dtt-tb", "children", allow_duplicate=True), Output("dtt-moi", "data", allow_duplicate=True), Input({"type": "dtt-huy", "id": ALL}, "n_clicks"),
        Input({"type": "dtt-duyet", "id": ALL, "ok": ALL}, "n_clicks"), State("dtt-moi", "data"), prevent_initial_call=True)(cb_huy_duyet)

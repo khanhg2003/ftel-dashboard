@@ -209,3 +209,92 @@ def ds_buoi(tu: date, den: date, now: datetime) -> list[dict]:
 def buoi_cua_sale(acc_norm: str, ngay: date, now: datetime) -> dict | None:
     """Buổi (chưa huỷ) mà sale có tên trong ngày `ngay`."""
     return next((b for b in ds_buoi(ngay, ngay, now) if any(t["acc_norm"] == acc_norm for t in b["thanh_vien"])), None)
+
+
+def kiem_tra_trung_pop(pop: str, phong: str, ngay: date, now: datetime) -> dict:
+    """Kiểm tra trùng POP giữa các phòng: <= ngay_do (10 ngày) là Đỏ (chờ BGĐ duyệt), >10..ngay_vang là Vàng (cảnh báo)."""
+    pop = str(pop or "").strip().upper()
+    if not pop:
+        return {"muc": "xanh", "ly_do": ""}
+    ch = cai_dat.doc()
+    tu = ngay - timedelta(days=ch["ngay_vang"])
+    gan_nhat = None
+    for b in ds_buoi(tu, ngay, now):
+        if b["phong"] == phong:
+            continue
+        for k in b["khu"]:
+            if k["hieu_luc"] in ("tu_choi", "tu_nha"):
+                continue
+            if pop in (k["ten"] or "").upper():
+                cach = (ngay - b["ngay"]).days
+                if gan_nhat is None or cach < gan_nhat[0]:
+                    gan_nhat = (cach, b["phong"], b["ngay"], k["ten"])
+    if gan_nhat is None:
+        return {"muc": "xanh", "ly_do": f"{pop} sạch, chưa có phòng khác đăng ký trong {ch['ngay_vang']} ngày."}
+    cach, ph_khac, ng_khac, _ = gan_nhat
+    if cach <= ch["ngay_do"]:
+        return {
+            "muc": "do", "phong": ph_khac, "ngay": ng_khac,
+            "ly_do": f"Đỏ: {ph_khac} đã giữ/đi {pop} ngày {ng_khac:%d/%m} (cách {cach} ngày, ≤ {ch['ngay_do']} ngày) — cần ghi lý do và chờ BGĐ duyệt.",
+        }
+    return {
+        "muc": "vang", "phong": ph_khac, "ngay": ng_khac,
+        "ly_do": f"Vàng: {ph_khac} đã đi {pop} ngày {ng_khac:%d/%m} (cách {cach} ngày, > {ch['ngay_do']} ngày) — ghi lý do vẫn đăng ký được.",
+    }
+
+
+def _phuong_cua_pop(pop: str, now: datetime) -> str:
+    from app.thi_truong import ho_so_pop as hs
+    from app.thi_truong import nguon_dvkh as dv
+    khoa = dv.khoa(hs.phuong_chinh(pop, now))
+    for p in danh_muc.ds_phuong():
+        if dv.khoa(p["nhan"]) == khoa:
+            return p["gia_tri"]
+    ds = danh_muc.ds_phuong()
+    return ds[0]["gia_tri"] if ds else ""
+
+
+def dang_ky_pop_nhanh(user, phong: str, ngay: date, pop: str, tuyen_duong: str, thanh_vien: list[str], ly_do: str, now: datetime) -> dict:
+    """Đăng ký nhanh theo Mã POP + tên tuyến đường/chung cư (áp dụng luật 10 ngày đỏ / >10 ngày vàng)."""
+    dam_bao_bang()
+    ch = cai_dat.doc()
+    if phong not in quyen.phong_cua(user):
+        raise LoiDangKy("Tài khoản này không đăng ký được cho phòng đó.")
+    if not quyen.la_bgd(user) and not ch["mo"]:
+        raise LoiDangKy("Mục Đi thị trường đang tắt.")
+    _kiem_ngay(user, ngay, now, ch)
+    pop = str(pop or "").strip().upper()
+    if not pop:
+        raise LoiDangKy("Chưa chọn Mã POP.")
+    tuyen = " ".join(str(tuyen_duong or "").split())[:80]
+    ten = f"POP {pop}" + (f" · {tuyen}" if tuyen else "")
+    phuong = _phuong_cua_pop(pop, now)
+    ly_do_s = " ".join(str(ly_do or "").split())[:300] or None
+
+    from app.thi_truong import ha_tang, vi_tri_pop as vt
+    v = vt.vi_tri(pop, now.date(), ha_tang.doc_hop())
+    lat, lon = (v["lat"], v["lon"]) if v else (16.0544, 108.2022)
+    o = o_luoi.o_cua(lat, lon)
+
+    with _khoa:
+        nguoi = _kiem_thanh_vien(phong, ngay, thanh_vien)
+        trung = kiem_tra_trung_pop(pop, phong, ngay, now)
+        if trung["muc"] in ("do", "vang") and not ly_do_s:
+            raise LoiDangKy(f"{trung['ly_do']} Vui lòng nhập lý do.")
+        trang_thai = "cho_duyet" if (trung["muc"] == "do" and not quyen.la_bgd(user)) else "giu"
+        with session_scope() as s:
+            b = TtBuoi(ngay=ngay, phong_code=phong, chien_dich="", tao_boi=user.username, tao_luc=now)
+            s.add(b)
+            s.flush()
+            khu = TtKhu(buoi_id=b.id, ten=ten, phuong=phuong, loai="khu", lat=None, lon=None, ly_do=ly_do_s, trang_thai=trang_thai)
+            s.add(khu)
+            s.flush()
+            s.add(TtO(khu_id=khu.id, o=o))
+            s.add_all([TtThanhVien(buoi_id=b.id, acc_norm=n["acc_norm"], ho_ten=n["ho_ten"]) for n in nguoi])
+            _nhat_ky(s, user.username, "di_thi_truong_dang_ky", f"{phong} {pop} ngay {ngay:%d/%m}: {len(nguoi)} sale")
+            buoi_id = b.id
+    return {
+        "buoi_id": buoi_id, "muc": trung["muc"],
+        "cho_duyet": [ten] if trang_thai == "cho_duyet" else [],
+        "canh_bao": [trung["ly_do"]] if trung["muc"] != "xanh" else [],
+    }

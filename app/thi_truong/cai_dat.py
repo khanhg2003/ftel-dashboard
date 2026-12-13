@@ -11,7 +11,7 @@ from app.models import AuditLog, CaiDat
 KHOA = "tt.cau_hinh"
 MAC_DINH = {
     "mo": False, "chan": False, "nhac": False,
-    "ngay_do": 14, "ngay_do_chung_cu": 30, "ngay_vang": 30, "ban_kinh_chung_cu": 100,
+    "ngay_do": 10, "ngay_do_chung_cu": 30, "ngay_vang": 20, "ban_kinh_chung_cu": 100,
     "diem_toi_thieu": 3, "sai_so_toi_da": 100,
     "khu_toi_da": 2, "o_toi_da": 15, "dang_ky_truoc_ngay": 2, "gio_dang_ky": 14, "gio_tu_nha": 16,
 }

@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.db import session_scope
 from app.thi_truong import buoi as bm
-from app.thi_truong import cai_dat, diem, luat
+from app.thi_truong import cai_dat, diem, luat, o_luoi
 from app.thi_truong.models import TtDiem, dam_bao_bang
 
 DAU_DU_LIEU = date(2026, 11, 1)             # tính năng bắt đầu từ cuối 11/2026, trước đó chưa có điểm nào
@@ -73,8 +73,8 @@ def theo_ngay(ngay: date, phong_xem: list[str], now: datetime) -> dict:
         ten_buoi[b["id"]] = b
         for t in b["thanh_vien"]:
             theo_nguoi[t["acc_norm"]] = {"phong": b["phong"], "ho_ten": t["ho_ten"], "acc_norm": t["acc_norm"], "so_diem": 0, "khong_hop_le": 0, "canh_bao": 0,
-                                         **{k: 0 for k in diem.HANH_DONG}, "gio_dau": None, "gio_cuoi": None}
-    ds_diem = []
+                                         "quang_duong_km": 0.0, **{k: 0 for k in diem.HANH_DONG}, "gio_dau": None, "gio_cuoi": None}
+    ds_diem, toa_do = [], {}
     for d in _diem_ngay(ngay):
         r = theo_nguoi.get(d.acc_norm)
         if r is None or d.buoi_id not in ten_buoi:
@@ -89,7 +89,17 @@ def theo_ngay(ngay: date, phong_xem: list[str], now: datetime) -> dict:
         gio = f"{d.luc:%H:%M}"
         r["gio_dau"], r["gio_cuoi"] = r["gio_dau"] or gio, gio
         if d.lat is not None:
+            if d.hop_le:
+                toa_do.setdefault(d.acc_norm, []).append([round(d.lat, 6), round(d.lon, 6)])
             ds_diem.append({"lat": d.lat, "lon": d.lon, "ten": r["ho_ten"], "phong": r["phong"], "gio": gio, "hop_le": d.hop_le, "canh_bao": d.canh_bao,
                             "viec": ", ".join(diem.HANH_DONG[k] for k in viec if k in diem.HANH_DONG) + (f" ({d.doi_thu})" if d.doi_thu else ""), "ghi_chu": d.ghi_chu or ""})
+    tuyen = []
+    for acc, pts in toa_do.items():
+        if len(pts) < 2:
+            continue
+        met = sum(o_luoi.khoang_cach_m(a[0], a[1], b[0], b[1]) for a, b in zip(pts, pts[1:]))
+        km = round(met / 1000, 2)
+        theo_nguoi[acc]["quang_duong_km"] = km
+        tuyen.append({"ten": theo_nguoi[acc]["ho_ten"], "phong": theo_nguoi[acc]["phong"], "km": km, "so_diem": len(pts), "toa_do": pts})
     sale = sorted(theo_nguoi.values(), key=lambda r: (r["phong"], -r["so_diem"], r["ho_ten"]))
-    return {"sale": sale, "diem": ds_diem, "buoi": buoi}
+    return {"sale": sale, "diem": ds_diem, "tuyen": tuyen, "buoi": buoi}

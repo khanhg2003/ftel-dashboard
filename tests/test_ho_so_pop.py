@@ -124,7 +124,7 @@ def test_ho_so_tren_du_lieu_that_va_man_hinh_ve_duoc():
         login_user(_tk("phong", [_phong()]))
         panel, dau, ve, bd, ghi, _, kb_pop, _ = man.cb_ve("cp", _phong(), pop, "", "", None)
         assert panel and dau == [] and kb_pop["ma"] == "pop" and pop in kb_pop["lenh"]
-        assert ("Cơ hội (Vì sao nên đi):" in repr(panel) or "Rủi ro / Điểm cản:" in repr(panel)) and "Nhận đi khu này" in repr(panel)
+        assert ("Cơ hội (Vì sao nên đi):" in repr(panel) or "Rủi ro / Điểm cản:" in repr(panel)) and "Đăng ký đi POP này" in repr(panel)
         assert "Việc nên làm, tính từ số liệu" not in repr(ve) and "Còn thiếu số" in repr(ve)
         assert bd["mot"] is True and [d["pop"] for d in bd["diem"]] == [pop] and ghi
         assert "chỉ Ban Giám đốc xem" in repr(ve) and "khiếu nại / 1.000" not in repr(ve), "trưởng phòng không xem số Dịch vụ khách hàng"

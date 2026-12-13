@@ -281,11 +281,7 @@ def cb_dang_ky(_n):
     t = ctx.triggered_id
     if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
         raise PreventUpdate
-    from app.thi_truong import danh_muc
-    from app.thi_truong import nguon_dvkh as dv
-    khoa = dv.khoa(hs.phuong_chinh(t["pop"], gio_viet_nam()))
-    phuong = next((p["gia_tri"] for p in danh_muc.ds_phuong() if dv.khoa(db.ten_dep(p["nhan"])) == khoa or dv.khoa(p["nhan"]) == khoa), None)
-    return "dk", f"POP {t['pop']}", phuong
+    return "dk", t["pop"]
 
 
 def register(app):
@@ -318,7 +314,7 @@ def register(app):
     app.clientside_callback(ClientsideFunction("dtt_ag", "datPop"), Output("dtt-ag-pop-man", "title"), Input("dtt-ag-pop-kb", "data"))
     app.clientside_callback(ClientsideFunction("dtt_ag", "chayPop"), Output("dtt-ag-pop-kq", "title"), Input("dtt-ag-pop-chay", "n_clicks"), prevent_initial_call=True)
     app.clientside_callback(ClientsideFunction("dtt_ag", "xong"), Output("dtt-ag-pop", "title"), Input("dtt-ag-pop-xong", "data"), prevent_initial_call=True)
-    cb(Output("dtt-tab", "value", allow_duplicate=True), Output("dtt-ten", "value", allow_duplicate=True), Output("dtt-phuong", "value", allow_duplicate=True),
+    cb(Output("dtt-tab", "value", allow_duplicate=True), Output("dtt-dk-pop", "value", allow_duplicate=True),
        Input({"type": "dtt-cp-dk", "pop": ALL}, "n_clicks"), prevent_initial_call=True)(cb_dang_ky)
     cb(Output("dtt-tab", "value", allow_duplicate=True), Input({"type": "dtt-tc-nk", "pop": ALL}, "n_clicks"),
        prevent_initial_call=True)(lambda _n: "nk" if any(_n or []) else no_update)

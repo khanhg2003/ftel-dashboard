@@ -178,6 +178,13 @@
       veDonVi(b, x, x.trung ? "#8E0F0F" : MAU_PHONG[x.mau], x.trung ? 4 : 1, 0.28, x.nhan + (x.trung ? " · TRÙNG" : ""));
       khung = khung.concat(x.loai === "cc" ? [[x.lat, x.lon]] : hopO(x.o));
     });
+    (du_lieu.tuyen || []).forEach(function (t, idx) {
+      if (!t.toa_do || t.toa_do.length < 2) return;
+      var mau = MAU_PHONG[idx % MAU_PHONG.length];
+      var chu = "<b>" + chuAnToan(t.ten) + "</b> (" + chuAnToan(t.phong) + ")<br>Quãng đường: " + t.km + " km (" + t.so_diem + " điểm)";
+      L.polyline(t.toa_do, { color: mau, weight: 3.5, opacity: 0.85, dashArray: "6 4" }).bindPopup(chu).addTo(b.lop);
+      t.toa_do.forEach(function (pt) { khung.push(pt); });
+    });
     du_lieu.diem.forEach(function (d) {
       var chu = chuAnToan(d.ten) + " (" + chuAnToan(d.phong) + ") " + chuAnToan(d.gio) + "<br>" + chuAnToan(d.viec) +
         (d.ghi_chu ? "<br>" + chuAnToan(d.ghi_chu) : "") + (d.canh_bao ? "<br><b>" + chuAnToan(d.canh_bao) + "</b>" : "") + (d.hop_le ? "" : "<br>Không tính");

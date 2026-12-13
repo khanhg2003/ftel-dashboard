@@ -150,7 +150,7 @@ def test_tai_khoan_ky_thuat_khong_thay_muc_nay_ke_ca_khi_mo():
 
 def test_cai_dat_mac_dinh_tat_va_chan_gia_tri_vo_ly():
     from app.thi_truong import cai_dat
-    assert cai_dat.doc()["mo"] is False and cai_dat.doc()["chan"] is False and cai_dat.doc()["ngay_do"] == 14
+    assert cai_dat.doc()["mo"] is False and cai_dat.doc()["chan"] is False and cai_dat.doc()["ngay_do"] == 10
     with pytest.raises(ValueError):
         cai_dat.luu({"ngay_do": 0}, "x")
     with pytest.raises(ValueError):
@@ -281,13 +281,13 @@ def _mau(phong: str, o: str, now: datetime = NAY) -> dict:
     return luat.BoiCanh(now.date(), now).cham({"loai": "o", "o": o, "lat": None, "lon": None}, phong)
 
 
-@pytest.mark.parametrize("cach,mau", [(1, "do"), (14, "do"), (15, "vang"), (30, "vang"), (31, "xanh")])
+@pytest.mark.parametrize("cach,mau", [(1, "do"), (10, "do"), (11, "vang"), (20, "vang"), (21, "xanh")])
 def test_mau_o_theo_so_ngay_phong_khac_da_di(cach, mau):
     _di(_phong(0), _o(), (NAY - timedelta(days=cach)).replace(hour=16))
     assert _mau(_phong(1), _o())["mau"] == mau
     assert _mau(_phong(1), _o(0, 3))["mau"] == "xanh"
     rieng = _mau(_phong(0), _o())                           # phòng mình: không bao giờ đỏ / vàng vì chính mình
-    assert rieng["mau"] == "xanh" and bool(rieng["nhac"]) == (cach <= 14)
+    assert rieng["mau"] == "xanh" and bool(rieng["nhac"]) == (cach <= 10)
 
 
 def test_duoi_3_diem_hop_le_chua_tinh_la_da_di():
@@ -626,3 +626,37 @@ console.log(JSON.stringify({{
     assert kq["o"] == [o_luoi.o_cua(*p) for p in diem]
     assert kq["con"] == [{"ma": "c"}] and kq["zalo"] == [True, False] and kq["trong"] == [True, False, True]
     assert kq["chon"] == [["1:1"], ["1:1", "1:2"], ["1:2"], {"o": ["5:5"], "diem": [16.1, 108.2]}, ["7:7"]]
+
+
+def test_dang_ky_pop_nhanh_va_trung_10_ngay():
+    from app.thi_truong import buoi, cai_dat, danh_muc
+    cai_dat.luu({"mo": True}, "bgd")
+    p0, p1 = _phong(0), _phong(1)
+    s0 = danh_muc.ds_sale(p0, NAY.date())[0]["acc_norm"]
+    s1 = danh_muc.ds_sale(p1, NAY.date())[0]["acc_norm"]
+    pop = "DNGP133"
+    kq0 = buoi.dang_ky_pop_nhanh(_tk("phong", [p0], "tp0"), p0, NAY.date(), pop, "Lê Đình Lý", [s0], "", NAY)
+    assert kq0["muc"] == "xanh" and kq0["cho_duyet"] == []
+    # Phòng khác đăng ký cùng ngày (<= 10 ngày): Đỏ -> bắt ghi lý do và chờ BGĐ duyệt
+    with pytest.raises(buoi.LoiDangKy):
+        buoi.dang_ky_pop_nhanh(_tk("phong", [p1], "tp1"), p1, NAY.date(), pop, "Ngũ Hành Sơn", [s1], "", NAY)
+    kq1 = buoi.dang_ky_pop_nhanh(_tk("phong", [p1], "tp1"), p1, NAY.date(), pop, "Ngũ Hành Sơn", [s1], "Đi tuyến khác", NAY)
+    assert kq1["muc"] == "do" and len(kq1["cho_duyet"]) == 1
+
+
+def test_quang_duong_sale_theo_ngay():
+    from app.thi_truong import buoi, cai_dat, danh_muc, diem, theo_doi
+    cai_dat.luu({"mo": True}, "bgd")
+    p0 = _phong(0)
+    sale = danh_muc.ds_sale(p0, NAY.date())[0]["acc_norm"]
+    kq = buoi.dang_ky_pop_nhanh(_tk("phong", [p0], "tp0"), p0, NAY.date(), "DNGP100", "Hải Châu", [sale], "", NAY)
+    assert kq["buoi_id"] > 0
+    ms1 = int((NAY.replace(hour=9, minute=0) - timedelta(hours=7)).timestamp() * 1000)
+    ms2 = int((NAY.replace(hour=9, minute=10) - timedelta(hours=7)).timestamp() * 1000)
+    diem.ghi_diem({"id": 1, "acc_norm": sale}, [
+        {"ma": "diem_0001", "lat": 16.0600, "lon": 108.2100, "sai_so": 15, "luc": ms1, "hanh_dong": ["gap_khach"]},
+        {"ma": "diem_0002", "lat": 16.0650, "lon": 108.2100, "sai_so": 15, "luc": ms2, "hanh_dong": ["sticker"]},
+    ], NAY)
+    td = theo_doi.theo_ngay(NAY.date(), [p0], NAY)
+    assert len(td["tuyen"]) == 1 and td["tuyen"][0]["km"] > 0.4
+    assert any(r["acc_norm"] == sale and r["quang_duong_km"] > 0.4 for r in td["sale"])

@@ -186,32 +186,29 @@ def panel_chi_tiet(p: dict, hop_df, bai_pop: dict | None = None) -> list:
         ], style={"marginBottom": "12px"}),
         _khoi_tri_nho(p["pop"], p["phuong"]),
         html.Div([
-            html.Button("Nhận đi khu này", id={"type": "dtt-cp-dk", "pop": p["pop"]}, n_clicks=0, className="btn primary", type="button"),
+            html.Button("Đăng ký đi POP này", id={"type": "dtt-cp-dk", "pop": p["pop"]}, n_clicks=0, className="btn primary", type="button"),
             html.Button("Ghi nhật ký", id={"type": "dtt-tc-nk", "pop": p["pop"]}, n_clicks=0, className="btn", type="button"),
         ], style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}),
     ]
 
 
 COT_XEP_HANG = [
-    {"field": "hang", "headerName": "#", "width": 54, "type": "numericColumn"},
-    {"field": "pop", "headerName": "Mã POP", "width": 100, "cellStyle": {"fontWeight": "700"}},
-    {"field": "phuong", "headerName": "Phường chính", "minWidth": 135, "flex": 1},
-    {"field": "nhan_muc", "headerName": "Đề xuất", "width": 120},
-    {"field": "nhiem_vu", "headerName": "Nhiệm vụ tác chiến", "minWidth": 190, "flex": 1.3},
-    {"field": "port_trong", "headerName": "Port trống", "width": 100, "type": "numericColumn", "valueFormatter": SO},
-    {"field": "ban_30", "headerName": "Bán 30n", "width": 88, "type": "numericColumn", "valueFormatter": SO},
-    {"field": "ngoai_so", "headerName": "Tỉnh khác", "width": 92, "type": "numericColumn", "valueFormatter": SO},
-    {"field": "roi_thang_gan", "headerName": "Rời mạng T.gần", "width": 120, "type": "numericColumn", "valueFormatter": SO},
+    {"field": "pop", "headerName": "Mã POP", "width": 105, "cellStyle": {"fontWeight": "700"}},
+    {"field": "phuong", "headerName": "Phường chính", "minWidth": 150, "flex": 1},
+    {"field": "port_trong", "headerName": "Port trống", "width": 110, "type": "numericColumn", "valueFormatter": SO},
+    {"field": "ban_30", "headerName": "Bán 30n", "width": 95, "type": "numericColumn", "valueFormatter": SO},
+    {"field": "ngoai_so", "headerName": "Tỉnh khác", "width": 100, "type": "numericColumn", "valueFormatter": SO},
+    {"field": "roi_thang_gan", "headerName": "Rời mạng T.gần", "width": 130, "type": "numericColumn", "valueFormatter": SO},
 ]
 
 
 def vung_xep_hang() -> html.Div:
-    """Tab 2: Bảng xếp hạng POP DNG kèm bản đồ thu nhỏ & AI phân tích."""
+    """Tab 2: Bảng tra cứu số liệu tất cả POP DNG kèm bản đồ thu nhỏ."""
     return html.Div([
         html.Div([
             html.Div([
-                html.H3("Bảng xếp hạng khu vực nên đi (DNG)", style={"margin": "0 0 4px"}),
-                html.Div("Bấm vào một dòng để xem vị trí và các hộp cáp còn port trống trên bản đồ thu nhỏ bên phải.", className="desc", style={"marginBottom": "8px"}),
+                html.H3("Tra cứu số liệu POP (DNG)", style={"margin": "0 0 4px"}),
+                html.Div("Số liệu thật của từng POP để lọc và đối chiếu. Bấm vào một dòng để xem vị trí và hộp cáp bên phải; gợi ý nên đi đâu dùng nút Hỏi AI Top 5 ở Bản đồ toàn cảnh.", className="desc", style={"marginBottom": "8px"}),
                 bang("dtt-xh-bang", COT_XEP_HANG, cao=520,
                      tuy_chon={"rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True}}),
             ], className="tc-xh-trai"),
