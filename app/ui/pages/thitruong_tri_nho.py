@@ -9,7 +9,7 @@ from app.thi_truong import danh_muc, quyen, tri_nho_pop
 from app.thi_truong import dia_ban as db
 from app.thi_truong import ho_so_pop as hs
 from app.thoi_gian import gio_viet_nam
-from app.ui.components import alert, callback_can_quyen, card, cua_so
+from app.ui.components import alert, callback_can_quyen, card
 
 NHOM_LOC = [
     {"label": "Tất cả", "value": ""},
@@ -97,12 +97,21 @@ def noi_dung_kho(nhom: str = "", tu_khoa: str = "") -> list:
             dcc.RadioItems(id="dtt-kn-loc-nhom", options=NHOM_LOC, value=nhom or "", inline=True, className="cp-phong"),
             dcc.Input(id="dtt-kn-loc-tu", type="text", className="inp", value=tu_khoa or "", placeholder="Tìm theo POP, phường hoặc nội dung...", style={"minWidth": "230px"}),
         ], style={"display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "10px", "flexWrap": "wrap", "marginBottom": "10px"}),
-        html.Div(danh_sach_tri_nho(nhom, tu_khoa), id="dtt-kn-kho-ds", style={"maxHeight": "420px", "overflowY": "auto"}),
+        html.Div(danh_sach_tri_nho(nhom, tu_khoa), id="dtt-kn-kho-ds"),
     ]
 
 
-def cua_so_kho() -> html.Div:
-    return html.Div([cua_so("dtt-kn-md"), dcc.Store(id="dtt-kn-lam", data=0), dcc.Store(id="dtt-kn-sua-id", data=None)])
+def vung() -> html.Div:
+    """Tab riêng rộng rãi cho Kho trí nhớ AI (cả BGĐ và Trưởng phòng đều vào xem được)."""
+    return html.Div([
+        card(
+            noi_dung_kho(),
+            title="Kho trí nhớ tích lũy & Dạy tổng quan",
+            desc="Dùng chung cho toàn bộ Đi thị trường (AI đề xuất Top 5 khu và AI soi từng POP).",
+        ),
+        dcc.Store(id="dtt-kn-lam", data=0),
+        dcc.Store(id="dtt-kn-sua-id", data=None),
+    ], id="dtt-vung-kn", style={"display": "none"})
 
 
 def _ds_pham_vi() -> list[dict]:
@@ -132,17 +141,9 @@ def khung_day_khu_vuc() -> html.Div:
 
 
 # ------------------------------------------------------------------ callback
-def cb_mo_kho(_n):
-    if not _n:
+def cb_loc_kho(tab, nhom, tu, _lam, sua_id):
+    if tab != "kn":
         raise PreventUpdate
-    return "modal mo", "Kho trí nhớ tích lũy & Dạy tổng quan", noi_dung_kho()
-
-
-def cb_dong_kho(_d, _n):
-    return "modal"
-
-
-def cb_loc_kho(nhom, tu, _lam, sua_id):
     return danh_sach_tri_nho(nhom or "", tu or "", sua_id=sua_id), _tom_tat_chu()
 
 
@@ -201,13 +202,9 @@ def cb_ds_nk(tab, _lam, sua_id):
 
 def register(app):
     cb = callback_can_quyen(app, "duoc_di_thi_truong")
-    cb(Output("dtt-kn-md", "className"), Output("dtt-kn-md-tieu-de", "children"), Output("dtt-kn-md-than", "children"),
-       Input("dtt-kn-mo", "n_clicks"), prevent_initial_call=True)(cb_mo_kho)
-    cb(Output("dtt-kn-md", "className", allow_duplicate=True),
-       Input("dtt-kn-md-dong", "n_clicks"), Input("dtt-kn-md-nen", "n_clicks"), prevent_initial_call=True)(cb_dong_kho)
     cb(Output("dtt-kn-kho-ds", "children"), Output("dtt-kn-tom-tat", "children"),
-       Input("dtt-kn-loc-nhom", "value"), Input("dtt-kn-loc-tu", "value"), Input("dtt-kn-lam", "data"), Input("dtt-kn-sua-id", "data"),
-       prevent_initial_call=True)(cb_loc_kho)
+       Input("dtt-tab", "value"), Input("dtt-kn-loc-nhom", "value"), Input("dtt-kn-loc-tu", "value"),
+       Input("dtt-kn-lam", "data"), Input("dtt-kn-sua-id", "data"))(cb_loc_kho)
     cb(Output("dtt-kn-chung-tb", "children"), Output("dtt-kn-chung-inp", "value"), Output("dtt-kn-lam", "data"),
        Input("dtt-kn-chung-luu", "n_clicks"), State("dtt-kn-chung-inp", "value"), State("dtt-kn-lam", "data"),
        prevent_initial_call=True)(cb_luu_chung)

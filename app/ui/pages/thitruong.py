@@ -72,7 +72,7 @@ def _form_dang_ky(ch: dict) -> html.Div:
 
 def _nhom_tab(bgd: bool) -> list[tuple[str, str, list[tuple[str, str]]]]:
     """Menu nhỏ theo đúng trình tự công việc: [(bước, câu hỏi của bước, [(tab, nhãn)])]."""
-    ra = [("Bản đồ toàn cảnh", "Đi đâu, vì sao, làm gì?", [("cp", "Bản đồ toàn cảnh"), ("xh", "Xếp hạng & Điều quân")]),
+    ra = [("Bản đồ toàn cảnh", "Đi đâu, vì sao, làm gì?", [("cp", "Bản đồ toàn cảnh"), ("xh", "Xếp hạng & Điều quân"), ("kn", "Kho trí nhớ AI")]),
           ("Đi thực địa", "Đăng ký, đi, ghi nhật ký", [("dk", "Đăng ký buổi đi"), ("nk", "Nhật ký"), ("td", "Theo dõi"), ("link", "Link cho sale")]),
           ("Số liệu thêm", "Bản đồ phường, so sánh khu vực", [("tq", "Bản đồ phường"), ("px", "Phường / xã"), ("pop", "Phân tích POP"), ("ss", "So sánh khu vực"), ("dt", "Đối thủ & khách hàng")])]
     if bgd:
@@ -99,7 +99,7 @@ def _thanh_tab(bgd: bool, mo_dau: str) -> html.Div:
 
 def layout():
     from app.thi_truong import dia_ban
-    from app.ui.pages import thitruong_chon, thitruong_de_xuat, thitruong_dia_ban, thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nguon, thitruong_nhat_ky, thitruong_toan_canh, thitruong_tong_quan, thitruong_tu_van
+    from app.ui.pages import thitruong_chon, thitruong_de_xuat, thitruong_dia_ban, thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nguon, thitruong_nhat_ky, thitruong_toan_canh, thitruong_tong_quan, thitruong_tri_nho, thitruong_tu_van
     from app.ui.pages import thitruong_theo_doi as td
     ch = cai_dat.doc()
     bgd = quyen.la_bgd(current_user)
@@ -114,7 +114,7 @@ def layout():
         thitruong_chon.vung(),
         thitruong_toan_canh.vung_xep_hang(),
         *thitruong_tong_quan.vung(thang), *thitruong_dia_ban.vung(thang), *thitruong_doi_thu.vung(), *thitruong_nhat_ky.vung(),
-        thitruong_doi_ai.vung(), thitruong_doi_so.vung(), thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
+        thitruong_doi_ai.vung(), thitruong_doi_so.vung(), thitruong_tri_nho.vung(), thitruong_de_xuat.vung(), thitruong_tu_van.vung(), thitruong_nguon.vung(),
         html.Div([card(_form_dang_ky(ch), title="Đăng ký"),
                   card([_chu_giai(), html.Div(id="dtt-map-dk", className="dtt-map", **{"data-luoi-vi": str(o_luoi.BUOC_VI), "data-luoi-kinh": str(o_luoi.BUOC_KINH), "data-ban-kinh-cc": str(ch["ban_kinh_chung_cu"])})], title="Bản đồ chọn khu")],
                  id="dtt-vung-dk", className="dtt-hai-cot", style=an),
@@ -279,8 +279,9 @@ def register(app):
     thitruong_dia_ban.register(app)
     thitruong_tu_van.register(app)
     thitruong_nguon.register(app)
-    from app.ui.pages import thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nhat_ky
+    from app.ui.pages import thitruong_doi_ai, thitruong_doi_so, thitruong_doi_thu, thitruong_nhat_ky, thitruong_tri_nho
     thitruong_doi_ai.register(app)
     thitruong_doi_so.register(app)
     thitruong_nhat_ky.register(app)
+    thitruong_tri_nho.register(app)
     thitruong_doi_thu.register(app)
