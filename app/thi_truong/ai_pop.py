@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 
 from sqlalchemy import func, select
@@ -21,7 +22,7 @@ from app.thi_truong import goi_y_pop as gy
 from app.thi_truong import tri_nho_pop
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 9                    # đổi lời dặn thì tăng để bài cũ hết hiệu lực
+PHIEN = 10                   # đổi lời dặn / thêm số liệu thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -41,14 +42,17 @@ HE_THONG_POP = LOI_CHUNG + KIEM_LAI + (
     "   - Nếu tỷ lệ kèm FPT Play hoặc Camera THẤP HƠN mức toàn chi nhánh (ví dụ 54,7% < 68,8% hoặc 37,1% < 61,8%), phải chỉ thẳng đây là 'điểm yếu cần đẩy mạnh kèm combo', CẤM khen là 'điểm cộng'.\n"
     "2. CẤM VIẾT CHUNG CHUNG (như 'giá vừa phải, thu nhập đa dạng'): Phải trích đúng con số thật (ví dụ gói 195.000 đ chiếm 20%, 230.000 đ chiếm 12%).\n"
     "3. SUY LUẬN CHÂN DUNG KHU VỰC TỪ DATA THẬT (viết vào 'chan_dung_khu'):\n"
+    "   - Phối hợp ĐẦY ĐỦ 4 KHỐI: Kinh doanh (bán 90n/30n, huỷ trước lắp, giá, PHM, trả tiền, combo, nơi khác bán vào) + "
+    "Dịch vụ khách hàng (rời mạng năm nay & từng tháng so với bán mới, lý do rời, tỷ lệ rời trên 100 port, khiếu nại/nguy cơ rời mạng/nợ cước nếu có, tình trạng khách đang dùng) + "
+    "Kỹ thuật (chờ lắp >7 ngày, % lắp chậm) + Hạ tầng (port trống).\n"
     "   - Từ Phí hòa mạng (300.000 đ = gói 1 thiết bị / nhà cấp 4, trọ, nhỏ; 500.000 đ = gói 2 thiết bị / nhà 2 tầng, rộng; 700.000 đ = gói 3 thiết bị / nhà 3 tầng trở lên, biệt thự, quán/văn phòng).\n"
     "   - Từ Cách trả tiền (trả từng tháng cao = dân ở trọ/thuê ngắn hạn, ngại đóng cục lớn; trả trước 3/6/12 tháng cao = dân cư ổn định hoặc văn phòng).\n"
     "   - Từ Lý do rời mạng ('Chuyển đến nơi có sẵn đường truyền' = dân trọ hủy chỗ cũ chuyển sang trọ mới; 'Người thuê nhà không sử dụng' = dãy trọ đang trống khách; 'Ngưng kinh doanh' = tuyến mặt bằng buôn bán).\n"
-    "   - Kết hợp thêm số khách đang dùng, kỹ thuật (chờ lắp/lắp chậm) và các phòng đang bán để ra nhận định thực tế.\n"
+    "   - Phải đối chiếu tháng gần nhất bán mới với rời mạng xem POP đang tăng trưởng ròng hay bị rời mạng ăn mòn, và nêu rõ các vấn đề DVKH (khiếu nại, nguy cơ rời, nợ cước) nếu có trong du_lieu.\n"
     "Khuôn JSON: {\"tom_tat\": 2 câu tổng kết cơ hội thực sự và vướng mắc lớn nhất của POP, "
     "\"chan_dung_khu\": 2-3 câu phân tích sâu chân dung khu vực dựa trên PHM (300k/500k/700k), cách trả tiền và lý do rời mạng (kèm số % thật), "
-    "\"co_hoi\": tối đa 4 câu (CHỈ nêu điểm thực sự tốt theo số liệu), "
-    "\"rui_ro\": tối đa 3 câu (phải nêu rõ điểm yếu: độ phủ cao, bán kèm kém chi nhánh, chờ lắp >7 ngày, nơi khác bán vào...), "
+    "\"co_hoi\": tối đa 4 câu NGẮN (mỗi phần tử trong mảng là 1 câu hoàn chỉnh), "
+    "\"rui_ro\": tối đa 4 câu NGẮN (mỗi phần tử trong mảng là 1 câu hoàn chỉnh, bao gồm cả rủi ro DVKH: rời mạng, khiếu nại, nguy cơ rời, chờ lắp >7 ngày, độ phủ cao...), "
     "\"ke_hoach\": 4-6 mục {\"khi\": 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
     "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với chân dung khu này, tối đa 2 câu, không nêu giá}. "
     "Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm. "
@@ -65,10 +69,44 @@ def _phong_di(doi: dict | None) -> dict | None:
                     "chia nhóm": [{"nơi đi": p["khu"], "nhóm số": p["nhom"]} for p in doi["phan_cong"]]}
 
 
+def _dvkh_cho_ai(h: dict) -> dict:
+    """Gom toàn bộ số liệu Khối Dịch vụ khách hàng của POP và phường (nếu tài khoản có quyền xem)."""
+    dp, dc, yc, cb = h.get("dvkh_phuong"), h.get("dvkh_chung") or {}, h.get("yeu_cau"), h.get("canh_bao")
+    ra = {}
+    if dp:
+        ra["dịch vụ khách hàng tại phường"] = _gon({
+            "khách đang dùng": dp.get("kh"),
+            "chờ thanh lý": dp.get("cho_tl"),
+            "tỷ lệ rời mạng phần trăm": dp.get("roi_pct"),
+            "tỷ lệ rời mạng chung chi nhánh": dc.get("roi_pct"),
+            "khiếu nại trên 1000 khách": dp.get("kn_1000"),
+            "khiếu nại chung chi nhánh": dc.get("kn_1000"),
+            "nguy cơ rời mạng trên 1000 khách": dp.get("nc_1000"),
+            "nguy cơ chung chi nhánh": dc.get("nc_1000"),
+            "tỷ lệ nợ cước phần trăm": dp.get("no_pct"),
+            "nợ cước chung chi nhánh": dc.get("no_pct"),
+        })
+    if yc:
+        ra["khiếu nại ghép theo hợp đồng POP"] = _gon({
+            "tổng yêu cầu SR": yc.get("tong"),
+            "số ca khiếu nại": yc.get("khieu_nai"),
+            "nguyên nhân khiếu nại nhiều nhất": [{"nguyên nhân": a, "số ca": b} for a, b in (yc.get("nguyen_nhan") or [])],
+        })
+    if cb:
+        ra["cảnh báo khách hàng DVKH"] = _gon({
+            "khách có nguy cơ rời mạng": cb.get("nguy_co"),
+            "vướng hạ tầng": cb.get("ha_tang"),
+            "lý do mất kết nối": [{"lý do": a, "số ca": b} for a, b in (cb.get("mat_kn") or [])],
+        })
+    return ra
+
+
 def du_lieu_pop(h: dict, kl: dict) -> dict:
-    """Bảng số gửi cho AI: tên mục tiếng Việt, chỉ số phục vụ việc tìm khách mới."""
+    """Bảng số gửi cho AI: tên mục tiếng Việt, đủ 4 khối Kinh doanh + DVKH + Kỹ thuật + Hạ tầng."""
     kd, port, roi, dt, lap = h["kd"], h["port"], h["roi"], h["doi_thu"], h["lap"]
     ban = _gon({"bán mới": kd.get("ban_90"), "90 ngày trước đó": kd.get("ban_truoc"), "tăng giảm phần trăm": kd.get("doi_pct"),
+                "huỷ trước khi lắp": kd.get("huy_lap"), "phần trăm huỷ trước khi lắp": kd.get("huy_lap_pct"),
+                "huỷ trước lắp toàn chi nhánh": kd.get("huy_lap_chung"),
                 "phần trăm kèm FPT Play": kd.get("play_pct"), "FPT Play toàn chi nhánh": kd.get("play_chung"),
                 "phần trăm kèm Camera": kd.get("cam_pct"), "Camera toàn chi nhánh": kd.get("cam_chung"),
                 "gói khách hay chọn (phần trăm)": dict(kd.get("goi") or []), "mức giá khách đang mua (phần trăm)": dict(kd.get("gia") or []),
@@ -79,6 +117,8 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
     so_phu = None if phu_p is None or phu_c is None else ("cao hơn mức chung Đà Nẵng (đã phủ dày)" if phu_p > phu_c else "thấp hơn mức chung Đà Nẵng (còn nhiều chỗ trống)")
     so_play = None if kd.get("play_pct") is None or kd.get("play_chung") is None else ("cao hơn chi nhánh" if kd["play_pct"] >= kd["play_chung"] else "thấp hơn chi nhánh (đang yếu)")
     so_cam = None if kd.get("cam_pct") is None or kd.get("cam_chung") is None else ("cao hơn chi nhánh" if kd["cam_pct"] >= kd["cam_chung"] else "thấp hơn chi nhánh (đang yếu)")
+    roi_thang = [{"tháng": t["thang"], "đã chấm dứt": t["cham_dut"], "rời khác": t["khac"], "tổng rời": t["cham_dut"] + t["khac"]}
+                 for t in (roi.get("thang") or [])] if roi else None
     return _gon({
         "pop": h["pop"], "phường": h["phuong"], "tỉnh": h["khu"],
         "điều cần lưu ý": kl["can"],
@@ -94,14 +134,17 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
         "kỹ thuật": h.get("ky_thuat"),
         "khách đang dùng": _gon({"đã lắp 13 tháng": (h.get("trang_thai") or {}).get("da_lap"),
                                  "sắp hết hạn trả trước 60 ngày": (h.get("het_han") or {}).get("so"),
-                                 "tình trạng": [(r[0], r[1]) for r in ((h.get("trang_thai") or {}).get("dong") or [])[:3]]}),
+                                 "tình trạng": [{"trạng thái": r[0], "số": r[1], "phần trăm POP": r[2], "phần trăm chi nhánh": r[3]}
+                                                for r in ((h.get("trang_thai") or {}).get("dong") or [])]}),
         "ai đang bán ở POP": _gon({"phòng bán 90 ngày": dict(kd.get("phong") or []),
                                     "nơi khác bán vào": kd.get("ngoai_so"),
                                     "phần trăm nơi khác bán vào": kd.get("ngoai_pct")}),
         "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],
                           "hộp còn nhiều chỗ": [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
-        "rời mạng năm nay": roi and {"số lượt": roi["tong"], "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
+        "rời mạng năm nay": roi and {"số lượt": roi["tong"], "đã chấm dứt": roi.get("cham_dut"), "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
+                                     "rời theo tháng": roi_thang,
                                      "lý do": [{"lý do": gy.ly_do_ngan(n), "số lượt": s, "phần trăm": round(p)} for n, s, p in roi["ly_do"]]},
+        **_dvkh_cho_ai(h),
         "đối thủ ở phường": dt and {"số hộ đã hỏi": dt["ho"], "thị phần phần trăm": dict(dt["phan"])},
         "còn thiếu số": h["thieu"], "việc theo số liệu": [{"việc": v["viec"], "cơ sở": v["co_so"]} for v in gy.viec_can_lam(h)],
         "kinh nghiệm tích lũy của chi nhánh": tri_nho_pop.tom_tat_cho_ai(h["pop"], h["phuong"])})
@@ -144,18 +187,29 @@ def mang(x) -> list:
     return x if isinstance(x, list) else [x] if isinstance(x, str) and x.strip() else []
 
 
+def _tach_cau(muc: list, toi_da: int, bang: list) -> tuple[list[str], int]:
+    """Tách chuỗi dài thành từng câu hoàn chỉnh rồi soát số (tránh cắt cụt nửa chữ)."""
+    tat_ca = []
+    for x in muc:
+        for c in re.split(r"(?<=[.!?])\s+", cat(x, 700)):
+            if c.strip():
+                tat_ca.append(cat(c, 380))
+    giu = [c for c in tat_ca if dung(c, bang)]
+    return giu[:toi_da], len(tat_ca) - len(giu)
+
+
 def kiem_pop(j: dict | None, bang: list) -> dict | None:
     if not isinstance(j, dict) or not dung(cat(j.get("tom_tat"), 600), bang):
         return None
-    cau = {k: [cat(x, 260) for x in mang(j.get(k)) if isinstance(x, str)] for k in ("co_hoi", "rui_ro")}
-    loc = lambda k, n: [c for c in cau[k] if dung(c, bang)][:n]                                                              # noqa: E731
+    co_hoi, bo1 = _tach_cau(mang(j.get("co_hoi")), 4, bang)
+    rui_ro, bo2 = _tach_cau(mang(j.get("rui_ro")), 4, bang)
     ke = [{"khi": m.get("khi") if m.get("khi") in KHI else KHI[1], "viec": cat(m.get("viec"), 280)} for m in mang(j.get("ke_hoach")) if isinstance(m, dict)]
-    bo = sum(not dung(c, bang) for ds in cau.values() for c in ds) + sum(not dung(m["viec"], bang, ke_hoach=True) for m in ke)
+    bo = bo1 + bo2 + sum(not dung(m["viec"], bang, ke_hoach=True) for m in ke)
     ke = sorted((m for m in ke if dung(m["viec"], bang, ke_hoach=True)), key=lambda m: KHI.index(m["khi"]))[:7]
     chao = cat(j.get("loi_chao"), 360)
-    chan_dung = cat(j.get("chan_dung_khu"), 600)
+    chan_dung = cat(j.get("chan_dung_khu"), 700)
     return {"tom_tat": cat(j["tom_tat"], 600), "chan_dung_khu": chan_dung if dung(chan_dung, bang) else "",
-            "co_hoi": loc("co_hoi", 4), "rui_ro": loc("rui_ro", 3), "ke_hoach": ke, "loi_chao": chao if dung(chao, bang) else "", "bo": bo}
+            "co_hoi": co_hoi, "rui_ro": rui_ro, "ke_hoach": ke, "loi_chao": chao if dung(chao, bang) else "", "bo": bo}
 
 
 def khoa_nho(*phan) -> str:

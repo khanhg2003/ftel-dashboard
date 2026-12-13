@@ -165,3 +165,21 @@ def test_tri_nho_pop_luu_doc_xoa_va_doi_chu_ky():
     assert tri_nho_pop.xoa_kinh_nghiem(id_chung, "bgd", la_bgd=True)
     ds_sau = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
     assert all(r["id"] not in (kn_id, id_chung) for r in ds_sau)
+
+
+def test_ai_pop_khong_cat_chu_va_du_dvkh():
+    from app.thi_truong import ai_pop as ai
+
+    _bat()
+    h = hs.ho_so(_pop_cua(_phong()), NAY, xem_dvkh=True)
+    h["yeu_cau"] = {"tong": 12, "khieu_nai": 3, "nguyen_nhan": [("Mất kết nối", 2)]}
+    h["canh_bao"] = {"nguy_co": 4, "ha_tang": 1, "mat_kn": [("Suy hao", 2)]}
+    kl = klp.ket_luan(h, klp.moc_ban(h["den"]))
+    dl = ai.du_lieu_pop(h, kl)
+    assert "khiếu nại ghép theo hợp đồng POP" in dl and "cảnh báo khách hàng DVKH" in dl
+    cau_dai = "Đây là câu một. Đây là câu hai rất dài " + ("a" * 260) + " kết thúc trọn vẹn."
+    kq = ai.kiem_pop(
+        {"tom_tat": "Tóm tắt đủ ý.", "co_hoi": [cau_dai], "rui_ro": [], "ke_hoach": [], "loi_chao": ""},
+        ai.bang_so(dl),
+    )
+    assert kq and len(kq["co_hoi"]) == 2 and kq["co_hoi"][1].endswith("kết thúc trọn vẹn.")

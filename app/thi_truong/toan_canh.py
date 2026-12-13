@@ -114,6 +114,9 @@ def _danh_gia_pop(r: dict, phu_chung: float | None) -> tuple[str, int, str, str,
         can.append(f"Rời mạng tháng gần nhất {_so(r['roi_thang_gan'])} ca" + (f" (nhiều nhất: {r['roi_ly_do']})" if r["roi_ly_do"] else "") + ": cần ưu tiên giữ chân khách.")
     elif r["nhom_roi"] == "kt":
         can.append(f"Có phản ánh chất lượng ({r['roi_ly_do']}): nên kiểm tra tuyến trước khi chào mới.")
+    elif r["roi_tong"]:
+        can.append(f"DVKH ghi nhận {_so(r['roi_tong'])} ca rời mạng từ đầu năm (tháng gần nhất {_so(r['roi_thang_gan'])} ca"
+                   + (f", chủ yếu: {r['roi_ly_do']}" if r["roi_ly_do"] else "") + ").")
 
     # 3. Dữ liệu còn thiếu khiến nhận định chưa chắc tuyệt đối
     if not r["port_tong"]:

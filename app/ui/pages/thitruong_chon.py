@@ -203,8 +203,7 @@ def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai="", pop_ai_cache=No
             tat_ca = tc.tat_ca_pop_dng(den.isoformat(), "")
             p_info = next((x for x in tat_ca if x["pop"] == pop), None)
         x = _ho_so(pop, phong or "")
-        bai_pop = (pop_ai_cache or {}).get(pop)
-        panel = tc_ui.panel_chi_tiet(p_info, hop_df, bai_pop=bai_pop) if p_info else [html.Div(f"Không có dữ liệu chi tiết cho {pop}.", className="desc")]
+        panel = tc_ui.panel_chi_tiet(p_info, hop_df) if p_info else [html.Div(f"Không có dữ liệu chi tiết cho {pop}.", className="desc")]
         if not x:
             bd = _ban_do([(pop, {"muc": p_info["muc"] if p_info else "can_nhac", "ten": pop}, None)], den, True) if p_info else None
             if bd and soi:
@@ -274,7 +273,7 @@ def cb_ai_pop(n, pop, phong, tab, cache):
         return [], None, no_update
     kq = ai.phan_tich_pop(*x, current_user)
     moi = {**(cache or {}), pop: kq["kq"]} if kq.get("kq") else no_update
-    return va.hop_ai_pop(kq, gon=True), va.ket_thuc("pop", pop, kq, n), moi
+    return va.hop_ai_pop(kq, gon=False), va.ket_thuc("pop", pop, kq, n), moi
 
 
 def cb_dang_ky(_n):
