@@ -329,11 +329,21 @@ def tom_tat_theo_pop(df: pd.DataFrame | None = None) -> dict[str, dict]:
             for pop, r in g.iterrows() if pop}
 
 
-def top_hop_pop(pop: str, df: pd.DataFrame | None = None, top: int = 6) -> list[dict]:
-    """Top hộp cáp còn nhiều port trống nhất của một POP (dùng cho ngăn chi tiết bản đồ)."""
+def top_hop_pop(pop: str, df: pd.DataFrame | None = None, top: int = 10) -> list[dict]:
+    """Top hộp cáp con (tập điểm) còn nhiều port trống nhất của một POP, kèm mật độ cụm ~200m quanh hộp đó."""
     df = doc_hop() if df is None else df
     if df.empty or not pop:
         return []
-    sub = df[(df["pop"] == pop) & (df["trong"] > 0)].sort_values(["trong", "tong"], ascending=[False, False]).head(top)
-    return [{"ten": r.ten, "trong": int(r.trong), "tong": int(r.tong), "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6)}
-            for r in sub.itertuples()]
+    sub = df[(df["pop"] == pop) & (df["trong"] > 0)].copy()
+    if sub.empty:
+        return []
+    sub["o"] = [o_luoi.o_cua(a, b) for a, b in zip(sub.lat, sub.lon)]
+    cum = sub.groupby("o").agg(cum_hop=("ten", "size"), cum_trong=("trong", "sum"))
+    sub = sub.join(cum, on="o")
+    sub["pct_trong"] = (sub["trong"] * 100 / sub["tong"].where(sub["tong"] > 0, 1)).round().astype(int)
+    sub = sub.sort_values(["trong", "pct_trong", "cum_trong", "ten"], ascending=[False, False, False, True]).head(top)
+    return [{
+        "ten": r.ten, "trong": int(r.trong), "tong": int(r.tong), "dung": int(r.tong) - int(r.trong),
+        "pct_trong": int(r.pct_trong), "cum_hop": int(r.cum_hop), "cum_trong": int(r.cum_trong),
+        "lat": round(float(r.lat), 6), "lon": round(float(r.lon), 6),
+    } for r in sub.itertuples()]

@@ -150,3 +150,5 @@ def test_dong_bo_truc_tiep_tu_map_fpt(may, monkeypatch):
     assert ha_tang.kiem_ma_dong_bo(tok) is None and ha_tang.kiem_ma_dong_bo(tok + "x") is None
     z = may.get("/api/thi-truong/tai-tien-ich-map")
     assert z.status_code == 200 and z.data[:2] == b"PK"
+    top = ha_tang.top_hop_pop("DNGP001", top=5)
+    assert top and top[0]["pct_trong"] > 0 and top[0]["cum_hop"] >= 1 and top[0]["cum_trong"] >= top[0]["trong"]

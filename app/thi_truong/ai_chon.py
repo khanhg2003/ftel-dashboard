@@ -41,7 +41,7 @@ HE_THONG = ai.LOI_CHUNG + (
     "Cách cân: lấy sức bán 90 ngày làm gốc (chỗ có nhu cầu thật); trong các POP bán khá, ưu tiên POP ở phường có tỷ lệ phủ thấp hơn tỷ lệ phủ chung (còn nhiều người chưa dùng FPT) "
     "khi du_lieu có tỷ lệ phủ; rồi mới xét chỗ còn lắp được, đối thủ và lý do khách chưa chọn FPT trong nhật ký, kết quả đội đã đi, phường lâu chưa đội nào đi. "
     "POP gần hết port hoặc kỹ thuật báo quá tải thì không chọn. "
-    "Ở \"viec\" hãy gọi đúng phường nên đi trước, và gợi cách chào theo cách khách mới ở đó đang trả tiền và combo đang kèm. "
+    "Ở \"viec\" hãy gọi đúng phường nên đi trước, gọi tên cụ thể 2–3 hộp cáp con / tập điểm con ưu tiên nhất trong mục 'các hộp cáp con nhiều port trống nhất' (ví dụ DNGP133.0069/HO còn 8/16 port) để tổ sale biết chính xác hẻm cần đứng, và gợi cách chào theo cách khách mới ở đó đang trả tiền và combo đang kèm. "
     "Có phòng đi thì tính tới nơi phòng đó đang bán. Không bịa đặc điểm dân cư mà du_lieu không có. "
     "Người đọc phải hiểu ngay vì sao chỗ đó đáng đi: nói kết luận trước rồi mới đưa số, mỗi số kèm ý nghĩa của nó với việc kiếm khách mới. "
     "Con số trong câu nói về một POP phải chép từ chính dòng của POP đó; muốn so với cả khu thì dùng mức chung cả khu. "
@@ -73,6 +73,8 @@ TEN = {                       # tên trong code -> tên AI đọc (và chép l�
     "mang": "nhà mạng", "toc_do_mbps": "tốc độ Mbps", "gia_nghin_dong": "giá (nghìn đồng)", "cach_da_lam": "cách đội đã làm", "khach_than_phien": "khách than phiền",
     "ly_do_chua_chon_fpt": "lý do chưa chọn FPT", "vuong_ha_tang": "vướng hạ tầng",
     "kinh_nghiem": "kinh nghiệm tích lũy Đà Nẵng",
+    "top_hop_con": "các hộp cáp con nhiều port trống nhất", "trong": "port trống", "tong": "tổng port",
+    "pct_trong": "phần trăm port trống", "cum_hop": "số hộp cùng cụm 200m", "cum_trong": "port trống cả cụm",
 }
 
 
@@ -112,8 +114,11 @@ def _kinh_doanh(g: pd.DataFrame, den: date, phong: str) -> dict:
 
 def _ha_tang_roi(pop: str, hop: pd.DataFrame, nl: dict | None) -> dict:
     h = hop[hop["pop"] == pop] if len(hop) else hop
+    hop_pop = [{"ten": c["ten"], "trong": c["trong"], "tong": c["tong"], "pct_trong": c["pct_trong"],
+                "cum_hop": c["cum_hop"], "cum_trong": c["cum_trong"]}
+               for c in ha_tang.top_hop_pop(pop, hop, top=5)]
     port = {} if h.empty else {"port_tong": int(h.tong.sum()), "port_trong": int(h.trong.sum()), "port_trong_phan_tram": _pct(int(h.trong.sum()), int(h.tong.sum())),
-                               "hop_cap_het_cho": int((h.trong <= 0).sum())}
+                               "hop_cap_het_cho": int((h.trong <= 0).sum()), "top_hop_con": hop_pop}
     r = hs.roi_kem_muc(pop, hop)
     roi = {} if not r else {"roi_mang_nam_nay": r["tong"], "roi_tren_100_port": r["tren_100"],
                             "ly_do_roi_nhieu_nhat": [f"{gy.ly_do_ngan(nhan)} ({round(pct)}%)" for nhan, _, pct in r["ly_do"][:2]]}
@@ -217,7 +222,7 @@ def _loc(chu, bang: list, dai: int, ke_hoach: bool = False) -> tuple[str, int]:
 
 def _so_the(r: dict, phu_chung: float | None = None) -> dict:
     """Số hiện trên thẻ: máy đọc từ dữ liệu, không lấy từ chữ của AI."""
-    so = {k: r.get(k) for k in ("phuong", "ban_90_ngay", "doi_phan_tram", "roi_mang_nam_nay", "port_trong", "port_tong", "phong_di_ban_o_day_180_ngay", "phu_pct")}
+    so = {k: r.get(k) for k in ("phuong", "ban_90_ngay", "doi_phan_tram", "roi_mang_nam_nay", "port_trong", "port_tong", "phong_di_ban_o_day_180_ngay", "phu_pct", "top_hop_con")}
     return {**so, "phu_chung_pct": phu_chung}
 
 

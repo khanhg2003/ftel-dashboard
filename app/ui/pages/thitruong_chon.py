@@ -219,7 +219,7 @@ def cb_ve(tab, phong, pop, cn, muc_loc, soi, da=None, loi_ai="", pop_ai_cache=No
 
     bai_ai = (da or {}).get(f"{phong or ''}|DNG")
     bd = _ban_do_toan_canh(pops, bai_ai)
-    panel = tc_ui.panel_tong_quan(pops, cn or "", bai_ai=bai_ai, loi_ai=loi_ai or "")
+    panel = tc_ui.panel_tong_quan(pops, cn or "", bai_ai=bai_ai, loi_ai=loi_ai or "", hop_df=hop_df)
     return panel, [], [], bd, _ghi_ban_do(bd), hien, None, an
 
 
@@ -276,11 +276,12 @@ def cb_ai_pop(n, pop, phong, tab, cache):
     return va.hop_ai_pop(kq, gon=False), va.ket_thuc("pop", pop, kq, n), moi
 
 
-def cb_dang_ky(_n):
+def cb_dang_ky(_n, _n_hop):
     t = ctx.triggered_id
     if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
         raise PreventUpdate
-    return "dk", t["pop"]
+    tuyen = f"Quanh hộp {t['hop']}" if t["type"] == "dtt-tc-dk-hop" else ""
+    return "dk", t["pop"], tuyen
 
 
 def register(app):
@@ -313,7 +314,8 @@ def register(app):
     app.clientside_callback(ClientsideFunction("dtt_ag", "datPop"), Output("dtt-ag-pop-man", "title"), Input("dtt-ag-pop-kb", "data"))
     app.clientside_callback(ClientsideFunction("dtt_ag", "chayPop"), Output("dtt-ag-pop-kq", "title"), Input("dtt-ag-pop-chay", "n_clicks"), prevent_initial_call=True)
     app.clientside_callback(ClientsideFunction("dtt_ag", "xong"), Output("dtt-ag-pop", "title"), Input("dtt-ag-pop-xong", "data"), prevent_initial_call=True)
-    cb(Output("dtt-tab", "value", allow_duplicate=True), Output("dtt-dk-pop", "value", allow_duplicate=True),
-       Input({"type": "dtt-cp-dk", "pop": ALL}, "n_clicks"), prevent_initial_call=True)(cb_dang_ky)
+    cb(Output("dtt-tab", "value", allow_duplicate=True), Output("dtt-dk-pop", "value", allow_duplicate=True), Output("dtt-dk-tuyen", "value", allow_duplicate=True),
+       Input({"type": "dtt-cp-dk", "pop": ALL}, "n_clicks"), Input({"type": "dtt-tc-dk-hop", "pop": ALL, "hop": ALL}, "n_clicks"),
+       prevent_initial_call=True)(cb_dang_ky)
     cb(Output("dtt-tab", "value", allow_duplicate=True), Input({"type": "dtt-tc-nk", "pop": ALL}, "n_clicks"),
        prevent_initial_call=True)(lambda _n: "nk" if any(_n or []) else no_update)

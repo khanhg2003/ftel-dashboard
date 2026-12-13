@@ -19,10 +19,10 @@ from app.db import session_scope
 from app.models import AiNhanXet, AiSuDung
 from app.thi_truong import doi_ai_nao as nao
 from app.thi_truong import goi_y_pop as gy
-from app.thi_truong import tri_nho_pop
+from app.thi_truong import ha_tang, tri_nho_pop
 from app.thoi_gian import gio_viet_nam
 
-PHIEN = 10                   # đổi lời dặn / thêm số liệu thì tăng để bài cũ hết hiệu lực
+PHIEN = 11                   # đổi lời dặn / thêm số liệu thì tăng để bài cũ hết hiệu lực
 TOI_DA_NGAY = 60
 HAN_GIAY = 80
 KHI = ("Trước khi đi", "Hôm đi", "Sau khi đi")
@@ -53,7 +53,7 @@ HE_THONG_POP = LOI_CHUNG + KIEM_LAI + (
     "\"chan_dung_khu\": 2-3 câu phân tích sâu chân dung khu vực dựa trên PHM (300k/500k/700k), cách trả tiền và lý do rời mạng (kèm số % thật), "
     "\"co_hoi\": tối đa 4 câu NGẮN (mỗi phần tử trong mảng là 1 câu hoàn chỉnh), "
     "\"rui_ro\": tối đa 4 câu NGẮN (mỗi phần tử trong mảng là 1 câu hoàn chỉnh, bao gồm cả rủi ro DVKH: rời mạng, khiếu nại, nguy cơ rời, chờ lắp >7 ngày, độ phủ cao...), "
-    "\"ke_hoach\": 4-6 mục {\"khi\": 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì}, "
+    "\"ke_hoach\": 4-6 mục {\"khi\": 'Trước khi đi' | 'Hôm đi' | 'Sau khi đi', \"viec\": việc cụ thể, đi đâu, làm gì, mang gì (nếu có 'hộp còn nhiều chỗ', mục Hôm đi BẮT BUỘC gọi tên 2–3 hộp cáp con / tập điểm con ưu tiên nhất như DNGP133.xxxx/HO để sale đứng đúng hẻm)}, "
     "\"loi_chao\": lời mở đầu khi gõ cửa một hộ chưa dùng FPT, hợp với chân dung khu này, tối đa 2 câu, không nêu giá}. "
     "Không tự chỉ định hay nhắc tên phòng kinh doanh nào (như IBB1, IBB2...) phải đi hay chia bao nhiêu nhóm. "
     "Nếu có mục 'kinh nghiệm tích lũy của chi nhánh' (bài học do Ban Giám đốc / Trưởng phòng dạy hoặc tự học từ thực tế), "
@@ -140,7 +140,10 @@ def du_lieu_pop(h: dict, kl: dict) -> dict:
                                     "nơi khác bán vào": kd.get("ngoai_so"),
                                     "phần trăm nơi khác bán vào": kd.get("ngoai_pct")}),
         "port": port and {"tổng": port["tong"], "còn trống": port["trong"], "số hộp": port["so_hop"], "hộp đã hết chỗ": port["het"],
-                          "hộp còn nhiều chỗ": [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
+                          "hộp còn nhiều chỗ": [{"hộp con": c["ten"], "port trống": c["trong"], "tổng port": c["tong"], "tỷ lệ trống %": c["pct_trong"],
+                                                 "số hộp cùng cụm": c["cum_hop"], "port trống cả cụm": c["cum_trong"]}
+                                                for c in ha_tang.top_hop_pop(h["pop"], top=10)]
+                          or [{"hộp": c["hop"], "port trống": c["trong"]} for c in port["cum"]]},
         "rời mạng năm nay": roi and {"số lượt": roi["tong"], "đã chấm dứt": roi.get("cham_dut"), "trên 100 port": roi["tren_100"], "mức giữa các POP": roi["tren_100_giua"],
                                      "rời theo tháng": roi_thang,
                                      "lý do": [{"lý do": gy.ly_do_ngan(n), "số lượt": s, "phần trăm": round(p)} for n, s, p in roi["ly_do"]]},

@@ -64,11 +64,11 @@ def _hai_chieu(nen: list[str], can: list[str], thieu: list[str] | None = None, t
     return html.Div(khoi, style={"marginTop": "6px"})
 
 
-def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
+def _khoi_ai(bai: dict | None, loi_ai: str = "", hop_df=None) -> html.Div:
     """Khung nút bấm gọi AI thật + kết quả phân tích của AI (đọc cả Nhật ký thị trường)."""
     nut = html.Div([
         html.Button("Hỏi AI đề xuất Top 5 khu nên đi", id="dtt-tc-ai-chay", n_clicks=0, className="btn primary", type="button"),
-        html.Span("AI đọc toàn bộ số bán, port, rời mạng & Nhật ký thị trường 180 ngày để chọn.", className="desc", style={"fontSize": "11.5px"}),
+        html.Span("AI đọc toàn bộ số bán, port từng hộp con, rời mạng & Nhật ký thị trường 180 ngày để chọn.", className="desc", style={"fontSize": "11.5px"}),
     ], style={"display": "flex", "flexDirection": "column", "gap": "4px", "marginBottom": "10px"})
 
     if loi_ai:
@@ -78,6 +78,17 @@ def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
 
     the_ai = []
     for i, m in enumerate(bai.get("chon") or [], 1):
+        hops = ((m.get("so") or {}).get("top_hop_con") or [])[:3]
+        if not hops and hop_df is not None:
+            hops = ha_tang.top_hop_pop(m["pop"], hop_df, top=3)
+        hop_dong = [
+            html.Span(
+                f"{h['ten']} ({so_vn(h['trong'])}/{so_vn(h['tong'])})",
+                style={"display": "inline-block", "fontSize": "11px", "padding": "2px 7px", "borderRadius": "6px",
+                       "background": "#ECFDF3", "color": "#027A48", "border": "1px solid #A6F4C5", "fontWeight": "600"},
+            )
+            for h in hops
+        ]
         the_ai.append(html.Div([
             html.Div([
                 html.Div([html.Span(f"AI #{i}", className="tc-hang"), html.B(m["pop"], style={"fontSize": "14px"})]),
@@ -86,6 +97,10 @@ def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
             html.Div(m.get("tieu_de", ""), style={"fontWeight": "700", "fontSize": "13px", "color": "#0F2742", "marginTop": "4px"}),
             html.Ul([html.Li(c) for c in (m.get("diem") or [])], className="tc-ul", style={"marginTop": "4px"}),
             html.Div([html.B("Đến đó làm gì: "), m.get("viec", "")], style={"fontSize": "12px", "marginTop": "4px"}),
+            html.Div([
+                html.Div("POP con / hộp cáp ưu tiên:", style={"fontSize": "11px", "fontWeight": "700", "color": "#344054", "marginBottom": "3px"}),
+                html.Div(hop_dong, style={"display": "flex", "flexWrap": "wrap", "gap": "4px"}),
+            ], style={"marginTop": "5px"}) if hop_dong else None,
             html.Div([html.B("Lưu ý / Điểm cản: "), m.get("luu_y", "")],
                      style={"fontSize": "12px", "color": "#B42318", "marginTop": "3px"}) if m.get("luu_y") else None,
         ], id={"type": "dtt-cp-mo", "pop": m["pop"]}, n_clicks=0, className="tc-the-pop", style={"borderColor": "#84CAFF", "background": "#F5FAFF"}))
@@ -108,7 +123,7 @@ def _khoi_ai(bai: dict | None, loi_ai: str = "") -> html.Div:
     ], style={"marginBottom": "12px"})
 
 
-def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None, loi_ai: str = "") -> list:
+def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None, loi_ai: str = "", hop_df=None) -> list:
     """Ngăn phải khi chưa chọn POP: thống kê khách quan + Nút hỏi AI thật (không tự xếp hạng #1, #2 trước khi AI chạy)."""
     if not pops:
         return [html.Div("Chưa có dữ liệu POP của chi nhánh Đà Nẵng. Hãy nạp file bán hàng hoặc file .har hạ tầng.", className="desc")]
@@ -127,7 +142,7 @@ def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None
                 _stat_o("Port trống DNG", so_vn(tong_trong), "cổng còn lắp được"),
             ], className="tc-stats-luoi"),
         ], style={"marginBottom": "12px"}),
-        dcc.Loading(_khoi_ai(bai_ai, loi_ai), type="dot"),
+        dcc.Loading(_khoi_ai(bai_ai, loi_ai, hop_df=hop_df), type="dot"),
         html.Div(
             "Mẹo: Bấm trực tiếp vào bất kỳ chấm nào trên bản đồ (hoặc chọn ở ô Tìm nhanh POP phía trên) để soi hộp cáp và hồ sơ chi tiết của khu đó.",
             className="desc",
@@ -138,16 +153,22 @@ def panel_tong_quan(pops: list[dict], chi_nhanh: str, bai_ai: dict | None = None
 
 def panel_chi_tiet(p: dict, hop_df) -> list:
     """Ngăn phải kiểu Google Maps / Grab: tổng hợp nhanh theo số liệu thật (AI Agent nằm riêng bên dưới)."""
-    top_hop = ha_tang.top_hop_pop(p["pop"], hop_df, top=5)
+    top_hop = ha_tang.top_hop_pop(p["pop"], hop_df, top=10)
     hop_items = []
     for h in top_hop:
+        cum_txt = f" · cụm {h['cum_hop']} hộp trống {so_vn(h['cum_trong'])}" if h.get("cum_hop", 0) > 1 else ""
         hop_items.append(html.Div([
             html.Div([
                 html.B(h["ten"], style={"fontSize": "12.5px"}),
-                html.Div(f"Còn trống {so_vn(h['trong'])} / {so_vn(h['tong'])} port", style={"fontSize": "11.5px", "color": "#027A48", "fontWeight": "600"}),
+                html.Div(f"Trống {so_vn(h['trong'])}/{so_vn(h['tong'])} port ({h['pct_trong']}%){cum_txt}",
+                         style={"fontSize": "11.5px", "color": "#027A48", "fontWeight": "600"}),
             ]),
-            html.Button("Soi hẻm", id={"type": "dtt-tc-soi-hop", "lat": str(h["lat"]), "lon": str(h["lon"]), "ten": h["ten"]},
-                        n_clicks=0, className="btn nho", type="button"),
+            html.Div([
+                html.Button("Soi hẻm", id={"type": "dtt-tc-soi-hop", "lat": str(h["lat"]), "lon": str(h["lon"]), "ten": h["ten"]},
+                            n_clicks=0, className="btn nho", type="button"),
+                html.Button("Đăng ký", id={"type": "dtt-tc-dk-hop", "pop": p["pop"], "hop": h["ten"]},
+                            n_clicks=0, className="btn nho primary", type="button"),
+            ], style={"display": "flex", "gap": "4px", "flexShrink": "0"}),
         ], className="tc-hop-dong"))
 
     lan_chu = "Chưa ghi nhận đội đi" if p["so_ngay_di"] is None else f"{p['so_ngay_di']} ngày trước ({', '.join(p['phong_di'])})"
@@ -177,8 +198,8 @@ def panel_chi_tiet(p: dict, hop_df) -> list:
             _stat_o("Đội đi gần nhất", "Chưa đi" if p["so_ngay_di"] is None else f"{p['so_ngay_di']} ngày", lan_chu),
         ], className="tc-stats-luoi", style={"margin": "10px 0"}),
         html.Div([
-            html.Div("Top hộp cáp nhiều port trống nhất (đến tận hẻm)", style={"fontSize": "12.5px", "fontWeight": "700", "marginBottom": "6px"}),
-            html.Div(hop_items if hop_items else html.Div("Chưa có tọa độ hộp cáp cho POP này (cần nạp file .har từ map.fpt.net).", className="desc")),
+            html.Div("Top 10 POP con / hộp cáp nhiều port trống nhất (đến tận hẻm)", style={"fontSize": "12.5px", "fontWeight": "700", "marginBottom": "6px"}),
+            html.Div(hop_items if hop_items else html.Div("Chưa có tọa độ hộp cáp cho POP này (cần nạp file .har hoặc đồng bộ map.fpt.net).", className="desc")),
         ], style={"marginBottom": "12px"}),
         _khoi_tri_nho(p["pop"], p["phuong"]),
         html.Div([
