@@ -158,6 +158,9 @@ def test_tri_nho_pop_luu_doc_xoa_va_doi_chu_ky():
     assert dem["chung"] >= 1 and dem["khu_vuc"] >= 1 and dem["tong"] >= 2
     ck_sau = tri_nho_pop.chu_ky_nho(pop, "Phường Ngũ Hành Sơn")
     assert ck_sau != ck_truoc
+    assert tri_nho_pop.sua_kinh_nghiem(kn_id, "Khu này nhiều nhà trọ, ưu tiên gói 1 thiết bị + trả từng tháng", "tester", NAY)
+    ds_sua = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")
+    assert any(r["id"] == kn_id and "trả từng tháng" in r["noi_dung"] for r in ds_sua)
     assert tri_nho_pop.xoa_kinh_nghiem(kn_id, "tester", la_bgd=False)
     assert tri_nho_pop.xoa_kinh_nghiem(id_chung, "bgd", la_bgd=True)
     ds_sau = tri_nho_pop.doc_kinh_nghiem(pop, "Phường Ngũ Hành Sơn")

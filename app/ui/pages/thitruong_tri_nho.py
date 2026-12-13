@@ -27,41 +27,53 @@ def _nhan_loai(r: dict) -> tuple[str, str, str]:
     return "Khu vực", "#ECFDF3", "#027A48"
 
 
-def danh_sach_tri_nho(nhom: str = "", tu_khoa: str = "", toi_da: int = 50) -> html.Div:
-    """Hiển thị danh sách kinh nghiệm tích lũy kèm nút xoá theo quyền."""
+def _tom_tat_chu() -> str:
+    dem = tri_nho_pop.dem_theo_nhom()
+    return f"Tổng cộng {dem['tong']} bài nhớ đang bật: {dem['chung']} tổng quan · {dem['khu_vuc']} khu vực · {dem['tu_hoc']} AI tự học từ Nhật ký."
+
+
+def _dong_tri_nho(r: dict, duoc_sua: bool, dang_sua: bool) -> html.Div:
+    ten, bg, fg = _nhan_loai(r)
+    if dang_sua:
+        noi_dung = html.Div([
+            dcc.Input(id={"type": "dtt-kn-sua-inp", "id": r["id"]}, type="text", value=r["noi_dung"], className="inp", style={"flex": "1"}),
+            html.Button("Lưu", id={"type": "dtt-kn-sua-luu", "id": r["id"]}, n_clicks=0, type="button", className="btn nho primary"),
+            html.Button("Huỷ", id={"type": "dtt-kn-sua-huy", "id": r["id"]}, n_clicks=0, type="button", className="btn nho"),
+        ], style={"flex": "1", "display": "flex", "gap": "6px", "alignItems": "center"})
+    else:
+        noi_dung = html.Div([
+            html.Div(r["noi_dung"], style={"fontSize": "13px", "lineHeight": "1.4"}),
+            html.Div(f"{r['nguoi']} · {r['luc']}", style={"fontSize": "11px", "color": "#667085", "marginTop": "2px"}),
+        ], style={"flex": "1"})
+    nut = [
+        html.Button(
+            "Sửa", id={"type": "dtt-kn-sua", "id": r["id"]}, n_clicks=0, type="button",
+            style={"border": "none", "background": "transparent", "color": "#175CD3", "cursor": "pointer", "fontSize": "12px", "padding": "2px 4px"},
+        ),
+        html.Button(
+            "✕", id={"type": "dtt-kn-xoa", "id": r["id"]}, n_clicks=0, type="button", title="Bỏ ghi nhớ này",
+            style={"border": "none", "background": "transparent", "color": "#98A2B3", "cursor": "pointer", "fontSize": "13px", "padding": "2px 4px"},
+        ),
+    ] if (duoc_sua and not dang_sua) else []
+    return html.Div([
+        html.Span(ten, style={"fontSize": "11px", "fontWeight": "600", "padding": "2px 8px", "borderRadius": "999px", "background": bg, "color": fg, "flexShrink": "0"}),
+        html.Span(r["pham_vi"], style={"fontSize": "11px", "fontWeight": "700", "color": "#344054", "minWidth": "95px", "flexShrink": "0"}),
+        noi_dung, *nut,
+    ], style={"display": "flex", "alignItems": "flex-start", "gap": "8px", "padding": "8px 0", "borderBottom": "1px dashed #EAECF0"})
+
+
+def danh_sach_tri_nho(nhom: str = "", tu_khoa: str = "", toi_da: int = 50, sua_id: int | None = None) -> html.Div:
+    """Hiển thị danh sách kinh nghiệm tích lũy kèm nút sửa / xoá theo quyền."""
     ds = tri_nho_pop.doc_tat_ca(nhom=nhom or "", tu_khoa=tu_khoa or "", toi_da=toi_da)
     if not ds:
         return html.Div("Chưa có bài học nào theo bộ lọc này.", className="desc")
     bgd = quyen.la_bgd(current_user)
     user = getattr(current_user, "username", "")
-    dong = []
-    for r in ds:
-        ten, bg, fg = _nhan_loai(r)
-        duoc_xoa = bgd or (r["nguoi"] == user)
-        dong.append(html.Div([
-            html.Span(ten, style={
-                "fontSize": "11px", "fontWeight": "600", "padding": "2px 8px", "borderRadius": "999px",
-                "background": bg, "color": fg, "flexShrink": "0",
-            }),
-            html.Span(r["pham_vi"], style={
-                "fontSize": "11px", "fontWeight": "700", "color": "#344054", "minWidth": "95px", "flexShrink": "0",
-            }),
-            html.Div([
-                html.Div(r["noi_dung"], style={"fontSize": "13px", "lineHeight": "1.4"}),
-                html.Div(f"{r['nguoi']} · {r['luc']}", style={"fontSize": "11px", "color": "#667085", "marginTop": "2px"}),
-            ], style={"flex": "1"}),
-            html.Button(
-                "✕", id={"type": "dtt-kn-xoa", "id": r["id"]}, n_clicks=0, type="button",
-                title="Bỏ ghi nhớ này",
-                style={"border": "none", "background": "transparent", "color": "#98A2B3", "cursor": "pointer", "fontSize": "13px", "padding": "2px 6px"},
-            ) if duoc_xoa else None,
-        ], style={"display": "flex", "alignItems": "flex-start", "gap": "10px", "padding": "8px 0", "borderBottom": "1px dashed #EAECF0"}))
-    return html.Div(dong)
+    return html.Div([_dong_tri_nho(r, bgd or (r["nguoi"] == user), sua_id == r["id"]) for r in ds])
 
 
 def noi_dung_kho(nhom: str = "", tu_khoa: str = "") -> list:
     """Nội dung cửa sổ Kho trí nhớ tích lũy (dùng chung cho Toàn cảnh & Trí nhớ đội AI)."""
-    dem = tri_nho_pop.dem_theo_nhom()
     bgd = quyen.la_bgd(current_user)
     day_tong_quan = html.Div([
         html.Div("Dạy quy tắc tổng quan (áp dụng toàn Đà Nẵng)", style={"fontSize": "13px", "fontWeight": "700", "marginBottom": "6px"}),
@@ -78,10 +90,7 @@ def noi_dung_kho(nhom: str = "", tu_khoa: str = "") -> list:
         className="desc", style={"marginBottom": "10px"},
     )
     return [
-        html.Div(
-            f"Tổng cộng {dem['tong']} bài nhớ đang bật: {dem['chung']} tổng quan · {dem['khu_vuc']} khu vực · {dem['tu_hoc']} AI tự học từ Nhật ký.",
-            style={"fontSize": "13px", "fontWeight": "600", "color": "#344054", "marginBottom": "10px"},
-        ),
+        html.Div(_tom_tat_chu(), id="dtt-kn-tom-tat", style={"fontSize": "13px", "fontWeight": "600", "color": "#344054", "marginBottom": "10px"}),
         day_tong_quan,
         html.Div(id="dtt-kn-chung-tb"),
         html.Div([
@@ -93,7 +102,7 @@ def noi_dung_kho(nhom: str = "", tu_khoa: str = "") -> list:
 
 
 def cua_so_kho() -> html.Div:
-    return html.Div([cua_so("dtt-kn-md"), dcc.Store(id="dtt-kn-lam", data=0)])
+    return html.Div([cua_so("dtt-kn-md"), dcc.Store(id="dtt-kn-lam", data=0), dcc.Store(id="dtt-kn-sua-id", data=None)])
 
 
 def _ds_pham_vi() -> list[dict]:
@@ -133,8 +142,8 @@ def cb_dong_kho(_d, _n):
     return "modal"
 
 
-def cb_loc_kho(nhom, tu, _lam):
-    return danh_sach_tri_nho(nhom or "", tu or "")
+def cb_loc_kho(nhom, tu, _lam, sua_id):
+    return danh_sach_tri_nho(nhom or "", tu or "", sua_id=sua_id), _tom_tat_chu()
 
 
 def cb_luu_chung(_n, txt, lam):
@@ -165,10 +174,29 @@ def cb_xoa_tri_nho(_n, lam):
     return (lam or 0) + 1
 
 
-def cb_ds_nk(tab, _lam):
+def cb_sua_chon(_sua, _huy):
+    t = ctx.triggered_id
+    if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
+        raise PreventUpdate
+    return None if t["type"] == "dtt-kn-sua-huy" else int(t["id"])
+
+
+def cb_sua_luu(_n, inps, ids, lam):
+    t = ctx.triggered_id
+    if not isinstance(t, dict) or not ctx.triggered[0]["value"]:
+        raise PreventUpdate
+    kn_id = int(t["id"])
+    txt = next((v for v, i in zip(inps or [], ids or []) if i.get("id") == kn_id), "")
+    ok = tri_nho_pop.sua_kinh_nghiem(kn_id, txt, getattr(current_user, "username", ""), gio_viet_nam(), quyen.la_bgd(current_user))
+    if not ok:
+        raise PreventUpdate
+    return None, (lam or 0) + 1
+
+
+def cb_ds_nk(tab, _lam, sua_id):
     if tab != "nk":
         raise PreventUpdate
-    return danh_sach_tri_nho(nhom="khu_vuc", toi_da=15)
+    return danh_sach_tri_nho(nhom="khu_vuc", toi_da=15, sua_id=sua_id)
 
 
 def register(app):
@@ -177,8 +205,8 @@ def register(app):
        Input("dtt-kn-mo", "n_clicks"), prevent_initial_call=True)(cb_mo_kho)
     cb(Output("dtt-kn-md", "className", allow_duplicate=True),
        Input("dtt-kn-md-dong", "n_clicks"), Input("dtt-kn-md-nen", "n_clicks"), prevent_initial_call=True)(cb_dong_kho)
-    cb(Output("dtt-kn-kho-ds", "children"),
-       Input("dtt-kn-loc-nhom", "value"), Input("dtt-kn-loc-tu", "value"), Input("dtt-kn-lam", "data"),
+    cb(Output("dtt-kn-kho-ds", "children"), Output("dtt-kn-tom-tat", "children"),
+       Input("dtt-kn-loc-nhom", "value"), Input("dtt-kn-loc-tu", "value"), Input("dtt-kn-lam", "data"), Input("dtt-kn-sua-id", "data"),
        prevent_initial_call=True)(cb_loc_kho)
     cb(Output("dtt-kn-chung-tb", "children"), Output("dtt-kn-chung-inp", "value"), Output("dtt-kn-lam", "data"),
        Input("dtt-kn-chung-luu", "n_clicks"), State("dtt-kn-chung-inp", "value"), State("dtt-kn-lam", "data"),
@@ -189,4 +217,11 @@ def register(app):
     cb(Output("dtt-kn-lam", "data", allow_duplicate=True),
        Input({"type": "dtt-kn-xoa", "id": ALL}, "n_clicks"), State("dtt-kn-lam", "data"),
        prevent_initial_call=True)(cb_xoa_tri_nho)
-    cb(Output("dtt-nk-kn-ds", "children"), Input("dtt-tab", "value"), Input("dtt-kn-lam", "data"))(cb_ds_nk)
+    cb(Output("dtt-kn-sua-id", "data"),
+       Input({"type": "dtt-kn-sua", "id": ALL}, "n_clicks"), Input({"type": "dtt-kn-sua-huy", "id": ALL}, "n_clicks"),
+       prevent_initial_call=True)(cb_sua_chon)
+    cb(Output("dtt-kn-sua-id", "data", allow_duplicate=True), Output("dtt-kn-lam", "data", allow_duplicate=True),
+       Input({"type": "dtt-kn-sua-luu", "id": ALL}, "n_clicks"),
+       State({"type": "dtt-kn-sua-inp", "id": ALL}, "value"), State({"type": "dtt-kn-sua-inp", "id": ALL}, "id"),
+       State("dtt-kn-lam", "data"), prevent_initial_call=True)(cb_sua_luu)
+    cb(Output("dtt-nk-kn-ds", "children"), Input("dtt-tab", "value"), Input("dtt-kn-lam", "data"), Input("dtt-kn-sua-id", "data"))(cb_ds_nk)

@@ -43,6 +43,23 @@ def xoa_kinh_nghiem(kn_id: int, nguoi: str, la_bgd: bool = False) -> bool:
         return True
 
 
+def sua_kinh_nghiem(kn_id: int, noi_dung: str, nguoi: str, now, la_bgd: bool = False) -> bool:
+    """Chỉnh sửa nội dung một dòng kinh nghiệm nếu là BGĐ hoặc chính người tạo."""
+    models.dam_bao_bang()
+    nd = " ".join(str(noi_dung or "").split())[:400]
+    if not nd:
+        return False
+    with session_scope() as s:
+        row = s.get(models.TtKinhNghiem, int(kn_id))
+        if not row or not row.hieu_luc:
+            return False
+        if not la_bgd and row.nguoi != nguoi:
+            return False
+        row.noi_dung = nd
+        row.luc = now
+        return True
+
+
 def _to_dict(r: models.TtKinhNghiem) -> dict:
     return {
         "id": r.id, "pham_vi": r.pham_vi, "loai": r.loai,
