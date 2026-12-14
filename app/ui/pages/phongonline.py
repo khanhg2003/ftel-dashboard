@@ -56,17 +56,19 @@ def _cot_muc_tieu(thang: str) -> dict:
 def _cot_htkh(thang: str) -> dict:
     """Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng. Trình duyệt tự tính để đổi ngay khi gõ mục tiêu; dòng TỔNG = tổng Online / tổng Mục tiêu.
 
-    Màu cùng luật với VVIP/PTTB (ngưỡng ở `cot_phong.luat_mau`), so với mức chung nằm sẵn trong từng dòng (`htkh_chung`)."""
-    lech = "(params.value - params.data.htkh_chung)"
-    mau = [{"condition": "params.value != null && !params.node.rowPinned && params.data.htkh_chung != null && " + js.replace("params.value", lech), "style": _css(kieu)}
-           for js, _, kieu in cp.luat_mau("kem_vvip", {"kem_vvip": 0})]
+    Màu riêng của cột này (chủ app chốt 14/12/2026, ô nào cũng có màu): so số ĐANG HIỆN với mức chung nằm sẵn trong từng dòng (`htkh_chung`);
+    từ mức chung trở lên xanh, thấp hơn dưới 10 điểm vàng, từ 10 điểm đỏ."""
+    lech = "Math.round(params.value) - Math.round(params.data.htkh_chung)"
+    dk = "params.value != null && !params.node.rowPinned && params.data.htkh_chung != null && "
+    mau = [{"condition": dk + lech + js, "style": _css(kieu)} for js, kieu in ((" <= -10", cp.DO), (" < 0", cp.VANG), (" >= 0", cp.XANH))]
     return {"field": "htkh", "headerName": "HTKH", "minWidth": 80, "flex": 1, "type": "numericColumn",
             "valueGetter": {"function": "params.data && !params.data.thieu_mt && Number(params.data.mt_nv) ? 100 * Number(params.data.online || 0) / Number(params.data.mt_nv) : null"},
             "valueFormatter": PCT_GACH,
             "equals": {"function": "false"},          # coi ô luôn đổi: mức chung đổi mà số của dòng không đổi thì vẫn phải tô lại
             "cellStyle": {"styleConditions": mau, "defaultStyle": {"backgroundColor": "", "color": "", "fontWeight": ""}},
             "headerTooltip": f"Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng {int(thang[5:7])}.\nChưa có mục tiêu thì để trống (–).\n"
-                             "Dòng TỔNG chỉ tính khi mọi người đã có mục tiêu."}
+                             "Dòng TỔNG chỉ tính khi mọi người đã có mục tiêu.\n"
+                             "Màu: xanh từ mức cả nhóm trở lên, vàng thấp hơn dưới 10 điểm, đỏ thấp hơn từ 10 điểm."}
 
 
 def _them_muc_tieu(cols: list, rows: list[dict], tong: dict, thang: str) -> list:
@@ -182,8 +184,9 @@ def layout(ky: dict | None = None):
                                  "localeText": LOCALE_VI, "rowStyle": {"cursor": "pointer"}},
                 getRowId="params.data.acc_norm", getRowStyle=ROW_STYLE, style={"width": "100%"})),
             html.Div(id="po-mt-msg"),
-            ghi_chu("Màu HTKH, VVIP/PTTB, Camera/PTTB so với mức chung của nhóm: xanh cao hơn từ 5 điểm, vàng thấp hơn 5-10 điểm, "
-                    "đỏ thấp hơn từ 10 điểm. Hạng xếp trong riêng nhóm.", nhan="Cách đọc màu", style={"margin": "10px 0 4px"}),
+            ghi_chu("Màu VVIP/PTTB, Camera/PTTB so với mức chung của nhóm: xanh cao hơn từ 5 điểm, vàng thấp hơn 5-10 điểm, "
+                    "đỏ thấp hơn từ 10 điểm. Màu HTKH: xanh từ mức cả nhóm trở lên, vàng thấp hơn dưới 10 điểm, đỏ thấp hơn từ 10 điểm. "
+                    "Hạng xếp trong riêng nhóm.", nhan="Cách đọc màu", style={"margin": "10px 0 4px"}),
             chu_giai("Cách tính các cột", DINH_NGHIA),
         ], className="card"),
 
