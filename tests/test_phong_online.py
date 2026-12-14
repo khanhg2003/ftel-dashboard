@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from datetime import date
 from types import SimpleNamespace
 
@@ -292,7 +294,7 @@ def test_muc_tieu_go_tay_o_bang_phong_online_dung_chung_bao_cao_ngay(monkeypatch
         rows = [{"acc_norm": a}, {"acc_norm": b}, {"acc_norm": "dng.khongco"}]
         tong, cols = {}, [{"field": "hang"}, {"headerName": "LUỸ KẾ", "children": [{"field": "online"}, {"field": "ck_online"}]}]
         cols = trang._them_muc_tieu(cols, rows, tong, THANG)
-        assert [c["field"] for c in cols[1]["children"]] == ["online", "mt_nv", "ck_online"]
+        assert [c["field"] for c in cols[1]["children"]] == ["online", "mt_nv", "htkh", "ck_online"]
         assert rows[0]["mt_nv"] == 30 and rows[2]["mt_nv"] is None and tong["mt_nv"] == 30
 
         # lưu từ ô vừa gõ: vá đúng dòng + dòng TỔNG; số sai thì ô quay về số đã lưu
@@ -300,7 +302,7 @@ def test_muc_tieu_go_tay_o_bang_phong_online_dung_chung_bao_cao_ngay(monkeypatch
         monkeypatch.setattr(trang, "current_user", _tk("online"))
         o = lambda acc, v: [{"colId": "mt_nv", "value": v, "data": {"acc_norm": acc, "ho_ten": "K", "mt_nv": v}}]
         va, tong_moi, _ = trang.luu_muc_tieu(o(b, "12"), f"{THANG}-{NGAY:02d}", rows, [{"ho_ten": "TỔNG"}])
-        assert va["update"][0]["mt_nv"] == 12 and tong_moi == [{"ho_ten": "TỔNG", "mt_nv": 42}]
+        assert va["update"][0]["mt_nv"] == 12 and tong_moi == [{"ho_ten": "TỔNG", "mt_nv": 42, "thieu_mt": True}]
         va, _, tin = trang.luu_muc_tieu(o(a, "xx"), f"{THANG}-{NGAY:02d}", rows, [{}])
         assert va["update"][0]["mt_nv"] == 30 and "phải là số" in repr(tin)
         va, tong_moi, _ = trang.luu_muc_tieu(o(a, ""), f"{THANG}-{NGAY:02d}", rows, [{}])
@@ -329,3 +331,15 @@ def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     from dash.exceptions import PreventUpdate
     with pytest.raises(PreventUpdate):
         luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca")
+
+
+def test_cot_htkh_la_online_chia_muc_tieu_va_de_trong_khi_chua_co_muc_tieu():
+    """Công thức chạy ở trình duyệt nên chạy đúng chuỗi JS đó bằng Node; ô vừa gõ trả về chuỗi."""
+    from app.ui.pages import phongonline as trang
+
+    if not shutil.which("node"):
+        pytest.skip("máy không có Node")
+    ham = trang._cot_htkh(THANG)["valueGetter"]["function"]
+    dong = [{"online": 26, "mt_nv": 55}, {"online": 77, "mt_nv": "190"}, {"online": 5, "mt_nv": None}, {"online": 5, "mt_nv": ""}, {"online": None, "mt_nv": 10}, {"online": 44, "mt_nv": 55, "thieu_mt": True}, {"online": 44, "mt_nv": 55, "thieu_mt": False}]
+    js = f"console.log(JSON.stringify({json.dumps(dong)}.map(d => {{ const params = {{data: d}}; const v = {ham}; return v === null ? null : Math.round(v); }})))"
+    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [47, 41, None, None, 0, None, 80]

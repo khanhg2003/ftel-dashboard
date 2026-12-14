@@ -28,7 +28,7 @@ from app.ui import ngan_nhan_su as nn
 from app.ui.components import (DONG_TONG_NGAY, HEAT_NGAY, LOCALE_VI, LOP_DONG_NGAY, alert, chon_ngay, chu_giai,
                                field, gan_chon_ngay, ghi_chu, kpi, lop_cot_ngay, seg_control)
 from app.ui.icons import icon
-from app.ui.luoi import bang
+from app.ui.luoi import PCT_GACH, bang
 from app.ui.pages.phong import DINH_NGHIA, ROW_STYLE, TEN_KHOI, _cot_nv
 
 
@@ -53,24 +53,34 @@ def _cot_muc_tieu(thang: str) -> dict:
                              "Cùng một số với cột MT tháng ở Báo cáo ngày."}
 
 
+def _cot_htkh(thang: str) -> dict:
+    """Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng. Trình duyệt tự tính để đổi ngay khi gõ mục tiêu; dòng TỔNG = tổng Online / tổng Mục tiêu."""
+    return {"field": "htkh", "headerName": "HTKH", "minWidth": 80, "flex": 1, "type": "numericColumn",
+            "valueGetter": {"function": "params.data && !params.data.thieu_mt && Number(params.data.mt_nv) ? 100 * Number(params.data.online || 0) / Number(params.data.mt_nv) : null"},
+            "valueFormatter": PCT_GACH,
+            "headerTooltip": f"Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng {int(thang[5:7])}.\nChưa có mục tiêu thì để trống (–).\n"
+                             "Dòng TỔNG chỉ tính khi mọi người đã có mục tiêu."}
+
+
 def _them_muc_tieu(cols: list, rows: list[dict], tong: dict, thang: str) -> list:
     """Gắn mục tiêu vào từng dòng và dòng TỔNG, chèn cột ngay bên phải cột Online."""
     mt = bc.muc_tieu_nhan_vien(thang)
     for r in rows:
         r["mt_nv"] = mt.get(r.get("acc_norm"))
-    tong["mt_nv"] = _tong_muc_tieu(rows, mt)
+    tong.update(_muc_tieu_tong(rows, mt))
     for c in cols:
         con = c.get("children") or []
         i = next((k for k, x in enumerate(con) if x.get("field") == "online"), None)
         if i is not None:
-            con.insert(i + 1, _cot_muc_tieu(thang))
+            con[i + 1:i + 1] = [_cot_muc_tieu(thang), _cot_htkh(thang)]
             break
     return cols
 
 
-def _tong_muc_tieu(rows: list[dict], mt: dict) -> int | None:
+def _muc_tieu_tong(rows: list[dict], mt: dict) -> dict:
+    """Ô Mục tiêu của dòng TỔNG; `thieu_mt` để không tính HTKH chung khi còn người chưa có mục tiêu (lấy online cả nhóm chia mục tiêu vài người là số ảo)."""
     co = [mt[r["acc_norm"]] for r in rows if r.get("acc_norm") in mt]
-    return sum(co) if co else None
+    return {"mt_nv": sum(co) if co else None, "thieu_mt": len(co) < len(rows)}
 
 
 def luu_muc_tieu(doi, ngay_iso, rows, tong):
@@ -93,7 +103,7 @@ def luu_muc_tieu(doi, ngay_iso, rows, tong):
     mt = bc.muc_tieu_nhan_vien(thang)
     for dong in sua:
         dong["mt_nv"] = mt.get(dong.get("acc_norm"))
-    tong_moi = [{**t, "mt_nv": _tong_muc_tieu(rows or [], mt)} for t in (tong or [])]
+    tong_moi = [{**t, **_muc_tieu_tong(rows or [], mt)} for t in (tong or [])]
     return {"update": sua}, tong_moi, alert(" ".join(loi), "bad") if loi else html.Div("Đã lưu mục tiêu.", className="desc")
 
 
