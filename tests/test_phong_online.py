@@ -297,16 +297,17 @@ def test_muc_tieu_go_tay_o_bang_phong_online_dung_chung_bao_cao_ngay(monkeypatch
         assert [c["field"] for c in cols[1]["children"]] == ["online", "mt_nv", "htkh", "ck_online"]
         assert rows[0]["mt_nv"] == 30 and rows[2]["mt_nv"] is None and tong["mt_nv"] == 30
 
-        # lưu từ ô vừa gõ: vá đúng dòng + dòng TỔNG; số sai thì ô quay về số đã lưu
+        # lưu từ ô vừa gõ: vá mọi dòng (mức chung của màu HTKH đổi theo) + dòng TỔNG; số sai thì ô quay về số đã lưu
+        lay = lambda va, acc: next(r for r in va["update"] if r["acc_norm"] == acc)
         monkeypatch.setattr(trang, "_duoc_xem", lambda: True)
         monkeypatch.setattr(trang, "current_user", _tk("online"))
         o = lambda acc, v: [{"colId": "mt_nv", "value": v, "data": {"acc_norm": acc, "ho_ten": "K", "mt_nv": v}}]
         va, tong_moi, _ = trang.luu_muc_tieu(o(b, "12"), f"{THANG}-{NGAY:02d}", rows, [{"ho_ten": "TỔNG"}])
-        assert va["update"][0]["mt_nv"] == 12 and tong_moi == [{"ho_ten": "TỔNG", "mt_nv": 42, "thieu_mt": True}]
+        assert lay(va, b)["mt_nv"] == 12 and lay(va, a)["mt_nv"] == 30 and len(va["update"]) == 3 and tong_moi == [{"ho_ten": "TỔNG", "mt_nv": 42, "thieu_mt": True}]
         va, _, tin = trang.luu_muc_tieu(o(a, "xx"), f"{THANG}-{NGAY:02d}", rows, [{}])
-        assert va["update"][0]["mt_nv"] == 30 and "phải là số" in repr(tin)
+        assert lay(va, a)["mt_nv"] == 30 and "phải là số" in repr(tin)
         va, tong_moi, _ = trang.luu_muc_tieu(o(a, ""), f"{THANG}-{NGAY:02d}", rows, [{}])
-        assert va["update"][0]["mt_nv"] is None and a not in bc.muc_tieu_nhan_vien(THANG) and tong_moi[0]["mt_nv"] == 12
+        assert lay(va, a)["mt_nv"] is None and a not in bc.muc_tieu_nhan_vien(THANG) and tong_moi[0]["mt_nv"] == 12
         monkeypatch.setattr(trang, "_duoc_xem", lambda: False)
         with pytest.raises(PreventUpdate):
             trang.luu_muc_tieu(o(a, "5"), f"{THANG}-{NGAY:02d}", rows, [{}])
@@ -343,3 +344,24 @@ def test_cot_htkh_la_online_chia_muc_tieu_va_de_trong_khi_chua_co_muc_tieu():
     dong = [{"online": 26, "mt_nv": 55}, {"online": 77, "mt_nv": "190"}, {"online": 5, "mt_nv": None}, {"online": 5, "mt_nv": ""}, {"online": None, "mt_nv": 10}, {"online": 44, "mt_nv": 55, "thieu_mt": True}, {"online": 44, "mt_nv": 55, "thieu_mt": False}]
     js = f"console.log(JSON.stringify({json.dumps(dong)}.map(d => {{ const params = {{data: d}}; const v = {ham}; return v === null ? null : Math.round(v); }})))"
     assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [47, 41, None, None, 0, None, 80]
+
+
+def test_mau_htkh_cung_luat_voi_vvip_va_so_voi_muc_chung_ca_nhom():
+    """Số thật 14/12: mức chung 77/190 = 40,5%. Cao hơn từ 5 điểm xanh, thấp hơn 5-10 vàng, từ 10 đỏ."""
+    from app import cot_phong as cp
+    from app.ui.pages import phongonline as trang
+
+    rows, tong = [{}], {"online": 77, "mt_nv": 190, "thieu_mt": False}
+    trang._gan_htkh_chung(rows, tong)
+    assert round(rows[0]["htkh_chung"], 1) == 40.5
+    trang._gan_htkh_chung(rows, {**tong, "thieu_mt": True})
+    assert rows[0]["htkh_chung"] is None, "còn người chưa có mục tiêu thì không tô"
+    assert trang._cot_htkh(THANG)["equals"] == {"function": "false"}, "bỏ đi thì sửa mục tiêu xong màu các dòng khác không đổi theo"
+    if not shutil.which("node"):
+        pytest.skip("máy không có Node")
+    dk = [x["condition"] for x in trang._cot_htkh(THANG)["cellStyle"]["styleConditions"]]
+    mau = [kieu for _, _, kieu in cp.luat_mau("kem_vvip", {"kem_vvip": 0})]
+    assert mau == [cp.DO, cp.VANG, cp.XANH] and len(dk) == 3
+    js = ("console.log(JSON.stringify([47.3, 50, 37.1, 32, 20].map(v => { const params = {value: v, node: {}, data: {htkh_chung: 7700 / 190}}; "
+          f"return [{', '.join(dk)}].findIndex(Boolean); }})))")
+    assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [2, 2, -1, 1, 0]

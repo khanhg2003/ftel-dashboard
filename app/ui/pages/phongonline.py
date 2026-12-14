@@ -29,7 +29,7 @@ from app.ui.components import (DONG_TONG_NGAY, HEAT_NGAY, LOCALE_VI, LOP_DONG_NG
                                field, gan_chon_ngay, ghi_chu, kpi, lop_cot_ngay, seg_control)
 from app.ui.icons import icon
 from app.ui.luoi import PCT_GACH, bang
-from app.ui.pages.phong import DINH_NGHIA, ROW_STYLE, TEN_KHOI, _cot_nv
+from app.ui.pages.phong import DINH_NGHIA, ROW_STYLE, TEN_KHOI, _cot_nv, _css
 
 
 SO_TRONG = {"function": "params.value == null || isNaN(params.value) ? '–' : Number(params.value).toLocaleString('vi-VN')"}
@@ -54,10 +54,17 @@ def _cot_muc_tieu(thang: str) -> dict:
 
 
 def _cot_htkh(thang: str) -> dict:
-    """Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng. Trình duyệt tự tính để đổi ngay khi gõ mục tiêu; dòng TỔNG = tổng Online / tổng Mục tiêu."""
+    """Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng. Trình duyệt tự tính để đổi ngay khi gõ mục tiêu; dòng TỔNG = tổng Online / tổng Mục tiêu.
+
+    Màu cùng luật với VVIP/PTTB (ngưỡng ở `cot_phong.luat_mau`), so với mức chung nằm sẵn trong từng dòng (`htkh_chung`)."""
+    lech = "(params.value - params.data.htkh_chung)"
+    mau = [{"condition": "params.value != null && !params.node.rowPinned && params.data.htkh_chung != null && " + js.replace("params.value", lech), "style": _css(kieu)}
+           for js, _, kieu in cp.luat_mau("kem_vvip", {"kem_vvip": 0})]
     return {"field": "htkh", "headerName": "HTKH", "minWidth": 80, "flex": 1, "type": "numericColumn",
             "valueGetter": {"function": "params.data && !params.data.thieu_mt && Number(params.data.mt_nv) ? 100 * Number(params.data.online || 0) / Number(params.data.mt_nv) : null"},
             "valueFormatter": PCT_GACH,
+            "equals": {"function": "false"},          # coi ô luôn đổi: mức chung đổi mà số của dòng không đổi thì vẫn phải tô lại
+            "cellStyle": {"styleConditions": mau, "defaultStyle": {"backgroundColor": "", "color": "", "fontWeight": ""}},
             "headerTooltip": f"Tỷ lệ hoàn thành kế hoạch = Online luỹ kế / Mục tiêu tháng {int(thang[5:7])}.\nChưa có mục tiêu thì để trống (–).\n"
                              "Dòng TỔNG chỉ tính khi mọi người đã có mục tiêu."}
 
@@ -68,6 +75,7 @@ def _them_muc_tieu(cols: list, rows: list[dict], tong: dict, thang: str) -> list
     for r in rows:
         r["mt_nv"] = mt.get(r.get("acc_norm"))
     tong.update(_muc_tieu_tong(rows, mt))
+    _gan_htkh_chung(rows, tong)
     for c in cols:
         con = c.get("children") or []
         i = next((k for k, x in enumerate(con) if x.get("field") == "online"), None)
@@ -83,8 +91,17 @@ def _muc_tieu_tong(rows: list[dict], mt: dict) -> dict:
     return {"mt_nv": sum(co) if co else None, "thieu_mt": len(co) < len(rows)}
 
 
+def _gan_htkh_chung(rows: list[dict], tong: dict) -> None:
+    """Mức chung để tô màu HTKH = HTKH của dòng TỔNG; còn người chưa có mục tiêu thì không tô."""
+    co = not tong.get("thieu_mt") and tong.get("mt_nv")
+    chung = 100 * (tong.get("online") or 0) / tong["mt_nv"] if co else None
+    for r in rows:
+        r["htkh_chung"] = chung
+
+
 def luu_muc_tieu(doi, ngay_iso, rows, tong):
-    """Lưu ô Mục tiêu vừa gõ. Chỉ vá đúng dòng đã sửa và dòng TỔNG (dựng lại cả bảng thì dòng nhảy chỗ). Số gõ sai thì ô quay về số đã lưu."""
+    """Lưu ô Mục tiêu vừa gõ. Vá tại chỗ các dòng và dòng TỔNG (dựng lại cả bảng thì dòng nhảy chỗ); vá mọi dòng vì mức chung để tô màu HTKH đổi theo.
+    Số gõ sai thì ô quay về số đã lưu."""
     if not _duoc_xem() or not doi or not ngay_iso:
         raise PreventUpdate
     thang = ngay_iso[:7]
@@ -101,10 +118,12 @@ def luu_muc_tieu(doi, ngay_iso, rows, tong):
     if not sua:
         raise PreventUpdate
     mt = bc.muc_tieu_nhan_vien(thang)
-    for dong in sua:
+    moi = {r.get("acc_norm"): dict(r) for r in [*(rows or []), *sua]}
+    for dong in moi.values():
         dong["mt_nv"] = mt.get(dong.get("acc_norm"))
     tong_moi = [{**t, **_muc_tieu_tong(rows or [], mt)} for t in (tong or [])]
-    return {"update": sua}, tong_moi, alert(" ".join(loi), "bad") if loi else html.Div("Đã lưu mục tiêu.", className="desc")
+    _gan_htkh_chung(list(moi.values()), tong_moi[0] if tong_moi else {})
+    return {"update": list(moi.values())}, tong_moi, alert(" ".join(loi), "bad") if loi else html.Div("Đã lưu mục tiêu.", className="desc")
 
 
 def _duoc_xem() -> bool:
@@ -163,7 +182,7 @@ def layout(ky: dict | None = None):
                                  "localeText": LOCALE_VI, "rowStyle": {"cursor": "pointer"}},
                 getRowId="params.data.acc_norm", getRowStyle=ROW_STYLE, style={"width": "100%"})),
             html.Div(id="po-mt-msg"),
-            ghi_chu("Màu VVIP/PTTB, Camera/PTTB so với mức chung của nhóm: xanh cao hơn từ 5 điểm, vàng thấp hơn 5-10 điểm, "
+            ghi_chu("Màu HTKH, VVIP/PTTB, Camera/PTTB so với mức chung của nhóm: xanh cao hơn từ 5 điểm, vàng thấp hơn 5-10 điểm, "
                     "đỏ thấp hơn từ 10 điểm. Hạng xếp trong riêng nhóm.", nhan="Cách đọc màu", style={"margin": "10px 0 4px"}),
             chu_giai("Cách tính các cột", DINH_NGHIA),
         ], className="card"),
