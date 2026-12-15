@@ -110,7 +110,7 @@ def test_ma_dong_bo_va_goi_tien_ich():
     assert ib.kiem_ma(ma) is None                                  # tài khoản không tồn tại
     assert ib.kiem_ma("abc:sai") is None and ib.kiem_ma("") is None
     z = zipfile.ZipFile(io.BytesIO(ib.tien_ich_zip(ma, "https://ftel-dng.duckdns.org")))
-    assert set(z.namelist()) == {"manifest.json", "background.js", "content.js"}
+    assert set(z.namelist()) == {"manifest.json", "background.js", "content.js", "app.js"}
     man = json.loads(z.read("manifest.json"))
     assert man["manifest_version"] == 3 and "https://ftel-dng.duckdns.org/*" in man["host_permissions"]
     bg = z.read("background.js").decode("utf-8")
@@ -128,7 +128,7 @@ def test_noi_dung_tien_ich_co_cu_phap_javascript_hop_le():
     from app.ingest import inside_dong_bo as ib
     z = zipfile.ZipFile(io.BytesIO(ib.tien_ich_zip("a:b", "https://x.vn")))
     with tempfile.TemporaryDirectory() as d:
-        for ten in ("background.js", "content.js"):
+        for ten in ("background.js", "content.js", "app.js"):
             p = Path(d) / ten
             p.write_bytes(z.read(ten))
             r = subprocess.run([node, "--check", str(p)], capture_output=True, text=True)

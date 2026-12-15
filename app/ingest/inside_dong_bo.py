@@ -249,11 +249,15 @@ def tien_ich_zip(ma: str, goc_url: str) -> bytes:
         "name": "FTEL - Đồng bộ từ inside.fpt.net",
         "version": "1.0",
         "description": "Thêm nút một chạm trên trang Báo cáo PTTB của inside để đẩy dữ liệu Internet, Truyền hình, Camera lên App báo cáo FTEL.",
+        "permissions": ["scripting"],
         "host_permissions": ["http://mvc.inside.fpt.net/*", "https://mvc.inside.fpt.net/*", f"{goc}/*"],
         "background": {"service_worker": "background.js"},
-        "content_scripts": [{"matches": ["http://mvc.inside.fpt.net/Contract/MasterReportNew*",
-                                         "https://mvc.inside.fpt.net/Contract/MasterReportNew*"],
-                             "js": ["content.js"], "run_at": "document_idle"}],
+        "content_scripts": [
+            {"matches": [f"{goc}/*"], "js": ["app.js"], "run_at": "document_idle"},
+            {"matches": ["http://mvc.inside.fpt.net/Contract/MasterReportNew*",
+                         "https://mvc.inside.fpt.net/Contract/MasterReportNew*"],
+             "js": ["content.js"], "run_at": "document_idle"},
+        ],
     }
     cfg = "const CFG = " + json.dumps(_cau_hinh_tien_ich(ma, goc), ensure_ascii=False) + ";\n"
     buf = io.BytesIO()
@@ -261,6 +265,7 @@ def tien_ich_zip(ma: str, goc_url: str) -> bytes:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
         zf.writestr("background.js", cfg + _BACKGROUND_JS)
         zf.writestr("content.js", _CONTENT_JS)
+        zf.writestr("app.js", _APP_JS)
     return buf.getvalue()
 
 
@@ -296,6 +301,18 @@ _CONTENT_JS = r"""(function () {
 })();
 """
 
+_APP_JS = r"""(function () {
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window || !ev.data || ev.data.type !== "FTEL_INSIDE_DONG_BO") return;
+    window.postMessage({ type: "FTEL_INSIDE_ACK" }, window.location.origin);
+    var port = chrome.runtime.connect({ name: "ftel-dong-bo" });
+    port.onMessage.addListener(function (m) { window.postMessage(Object.assign({ type: "FTEL_INSIDE_TIEN_DO" }, m), window.location.origin); });
+    port.onDisconnect.addListener(function () { window.postMessage({ type: "FTEL_INSIDE_NGAT" }, window.location.origin); });
+    port.postMessage({ type: "chay", thu: !!ev.data.thu });
+  });
+})();
+"""
+
 _BACKGROUND_JS = r"""
 const TEN = { internet: "Internet", fptplay: "Truyền hình", camera: "Camera" };
 const GOC_INSIDE = "http://mvc.inside.fpt.net";
@@ -312,14 +329,33 @@ function thanTruyVan(loaiDV, tu, den) {
   }).toString();
 }
 
-async function layMotLoai(loaiDV, tu, den) {
-  var r = await fetch(GOC_INSIDE + "/Contract/MasterReportNew/LoadReportDetailSubsdev", {
-    method: "POST", credentials: "include",
-    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" },
-    body: thanTruyVan(loaiDV, tu, den)
+async function goiInside(loaiDV, tu, den) {
+  var body = thanTruyVan(loaiDV, tu, den);
+  var url = GOC_INSIDE + "/Contract/MasterReportNew/LoadReportDetailSubsdev";
+  var hdr = { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" };
+  try {
+    var r = await fetch(url, { method: "POST", credentials: "include", headers: hdr, body: body });
+    var t = await r.text();
+    if (r.ok && t.trim().charAt(0) !== "<") return t;
+  } catch (e) { /* chuyển sang cách dùng thẻ inside đang mở */ }
+  var tabs = await chrome.tabs.query({ url: ["http://mvc.inside.fpt.net/*", "https://mvc.inside.fpt.net/*"] });
+  if (!tabs.length) throw new Error("Chưa thấy inside. Mở inside ở một thẻ khác của trình duyệt này và đăng nhập, rồi bấm lại.");
+  var kq = await chrome.scripting.executeScript({
+    target: { tabId: tabs[0].id },
+    func: async function (u, h, b) {
+      var r = await fetch(u, { method: "POST", credentials: "include", headers: h, body: b });
+      return { ok: r.ok, status: r.status, text: await r.text() };
+    },
+    args: [url, hdr, body]
   });
-  if (!r.ok) throw new Error("inside trả lỗi " + r.status + " khi lấy loại dịch vụ " + loaiDV);
-  var txt = await r.text();
+  var v = kq && kq[0] && kq[0].result;
+  if (!v) throw new Error("Không đọc được dữ liệu từ thẻ inside.");
+  if (!v.ok) throw new Error("inside trả lỗi " + v.status + " (loại dịch vụ " + loaiDV + ").");
+  return v.text;
+}
+
+async function layMotLoai(loaiDV, tu, den) {
+  var txt = await goiInside(loaiDV, tu, den);
   if (txt.trim().charAt(0) === "<") throw new Error("Bạn chưa đăng nhập inside (hoặc phiên đã hết). Đăng nhập lại rồi bấm lại.");
   var j = JSON.parse(txt);
   if (typeof j === "string") j = JSON.parse(j);

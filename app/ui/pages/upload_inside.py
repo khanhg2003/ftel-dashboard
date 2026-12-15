@@ -11,10 +11,9 @@ from app.models import UploadBatch
 from app.ui.components import card, ghi_chu
 
 CACH_LAM = [
-    "Bấm \"Tải tiện ích\" bên dưới, giải nén ra một thư mục.",
-    "Mở Chrome hoặc Edge, vào trang chrome://extensions (Edge: edge://extensions), bật \"Chế độ nhà phát triển\", bấm \"Tải tiện ích đã giải nén\" và chọn thư mục vừa giải nén. Chỉ làm một lần.",
-    "Mở inside, vào Báo cáo PTTB (trang MasterReportNew). Góc dưới bên phải có khung \"Đồng bộ lên App FTEL\".",
-    "Bấm \"Đồng bộ\": tiện ích lấy Internet, Truyền hình, Camera, đẩy lên App và báo kết quả từng loại. Muốn thử trước thì bấm \"Kiểm tra (không lưu)\".",
+    "Cài một lần: bấm \"Tải tiện ích\", giải nén, vào chrome://extensions (Edge: edge://extensions), bật \"Chế độ nhà phát triển\", chọn \"Tải tiện ích đã giải nén\". Có bản mới thì tải lại và bấm biểu tượng tải lại ở thẻ của tiện ích.",
+    "Mỗi lần dùng: đăng nhập inside ở một thẻ của cùng trình duyệt, rồi quay lại đây bấm \"Đồng bộ ngay\". App lấy Internet, Truyền hình, Camera cùng lúc và báo kết quả từng loại.",
+    "Muốn thử trước thì bấm \"Kiểm tra (không lưu)\".",
 ]
 
 
@@ -37,8 +36,11 @@ def the_dong_bo():
     gan = _lan_dong_bo_gan_day()
     return card([
         html.Ol([html.Li(c) for c in CACH_LAM], className="ds-huong-dan"),
-        html.Div([html.A("Tải tiện ích đồng bộ (.zip)", href="/api/inside/tai-tien-ich", className="btn primary")],
-                 style={"margin": "8px 0"}),
+        html.Div([html.Button("Đồng bộ ngay", id="ins-chay", className="btn primary"),
+                  html.Button("Kiểm tra (không lưu)", id="ins-thu", className="btn"),
+                  html.A("Tải tiện ích đồng bộ (.zip)", href="/api/inside/tai-tien-ich", className="btn")],
+                 style={"margin": "8px 0", "display": "flex", "gap": "8px", "flexWrap": "wrap"}),
+        html.Div(id="ins-tb", className="desc", style={"minHeight": "20px"}),
         ghi_chu("Gói tải về đã gắn mã riêng của tài khoản bạn: đừng gửi cho người khác. App chỉ nhận dữ liệu khi cùng phạm vi với "
                 "dữ liệu đã có; chọn nhầm loại dịch vụ thì không lưu gì."),
         html.Div([html.B("Lần đồng bộ gần đây: "), " · ".join(gan) if gan else "chưa có"], className="desc"),
