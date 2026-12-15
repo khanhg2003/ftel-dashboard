@@ -13,6 +13,7 @@ from app.ui.components import card, ghi_chu
 CACH_LAM = [
     "Cài một lần: bấm \"Tải tiện ích\", giải nén, vào chrome://extensions (Edge: edge://extensions), bật \"Chế độ nhà phát triển\", chọn \"Tải tiện ích đã giải nén\". Có bản mới thì tải lại và bấm biểu tượng tải lại ở thẻ của tiện ích.",
     "Mỗi lần dùng: đăng nhập inside ở một thẻ của cùng trình duyệt, rồi quay lại đây bấm \"Đồng bộ ngay\". App lấy Internet, Truyền hình, Camera cùng lúc và báo kết quả từng loại.",
+    "Phạm vi lấy theo tài khoản inside đang đăng nhập: tài khoản Đà Nẵng ra số Đà Nẵng, tài khoản Quảng Nam ra số Quảng Nam. Muốn cập nhật cả hai thì đổi tài khoản inside rồi bấm thêm một lần.",
     "Muốn thử trước thì bấm \"Kiểm tra (không lưu)\".",
 ]
 

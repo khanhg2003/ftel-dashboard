@@ -78,7 +78,6 @@ def cau_hinh() -> dict:
     c = dict(rules_config().get("inside_dong_bo") or {})
     c.setdefault("bat", True)
     c.setdefault("thang_lui", 2)
-    c.setdefault("chi_nhanh", ["DNG", "DNG_01", "DNG_02"])
     c.setdefault("huy_truoc_su_dung", 0)
     c.setdefault("loai_dich_vu", {"internet": [1], "fptplay": [9], "camera": [4]})
     return c
@@ -236,7 +235,7 @@ def kiem_ma(ma: str, loai: str | None = None) -> str | None:
 def _cau_hinh_tien_ich(ma: str, goc_url: str) -> dict:
     c = cau_hinh()
     return {"api": f"{goc_url.rstrip('/')}/api/inside/dong-bo", "ma": ma, "thang_lui": int(c["thang_lui"]),
-            "chi_nhanh": list(c["chi_nhanh"]), "huy_truoc_su_dung": int(c["huy_truoc_su_dung"]),
+            "huy_truoc_su_dung": int(c["huy_truoc_su_dung"]),
             "loai_dich_vu": {k: [int(x) for x in v] for k, v in c["loai_dich_vu"].items() if k in LOAI},
             "truong": {k: list(v) for k, v in TRUONG.items()}}
 
@@ -319,8 +318,8 @@ const GOC_INSIDE = "http://mvc.inside.fpt.net";
 
 function ngayInside(d) { return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0"); }
 
-function thanTruyVan(loaiDV, tu, den) {
-  var cn = CFG.chi_nhanh.map(function (x) { return "'" + x + "'"; }).join(",");
+function thanTruyVan(loaiDV, tu, den, chiNhanh) {
+  var cn = chiNhanh.map(function (x) { return "'" + x + "'"; }).join(",");
   return new URLSearchParams({
     SubCompanyID: "", BranchID: cn, SaleDept: "", DateFrom: tu, DateTo: den, CusTypeObject: "", StatusObject: "",
     StatusOnline: "-1", StatusSuspend: String(CFG.huy_truoc_su_dung), MainService: "1", ServiceType: String(loaiDV),
@@ -329,9 +328,8 @@ function thanTruyVan(loaiDV, tu, den) {
   }).toString();
 }
 
-async function goiInside(loaiDV, tu, den) {
-  var body = thanTruyVan(loaiDV, tu, den);
-  var url = GOC_INSIDE + "/Contract/MasterReportNew/LoadReportDetailSubsdev";
+async function goiInside(duong, body) {
+  var url = GOC_INSIDE + duong;
   var hdr = { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" };
   try {
     var r = await fetch(url, { method: "POST", credentials: "include", headers: hdr, body: body });
@@ -350,15 +348,29 @@ async function goiInside(loaiDV, tu, den) {
   });
   var v = kq && kq[0] && kq[0].result;
   if (!v) throw new Error("Không đọc được dữ liệu từ thẻ inside.");
-  if (!v.ok) throw new Error("inside trả lỗi " + v.status + " (loại dịch vụ " + loaiDV + ").");
+  if (!v.ok) throw new Error("inside trả lỗi " + v.status + ".");
   return v.text;
 }
 
-async function layMotLoai(loaiDV, tu, den) {
-  var txt = await goiInside(loaiDV, tu, den);
+async function docJson(duong, body) {
+  var txt = await goiInside(duong, body);
   if (txt.trim().charAt(0) === "<") throw new Error("Bạn chưa đăng nhập inside (hoặc phiên đã hết). Đăng nhập lại rồi bấm lại.");
   var j = JSON.parse(txt);
   if (typeof j === "string") j = JSON.parse(j);
+  return j;
+}
+
+/* Chi nhánh mà tài khoản inside ĐANG đăng nhập được thấy (cũng là danh sách trang chọn khi "Bạn đã chọn hết").
+   Đổi sang tài khoản inside khác thì dữ liệu lấy về đổi theo: tài khoản DNG ra DNG, tài khoản QNM ra QNM. */
+async function layChiNhanh() {
+  var ds = await docJson("/Contract/MasterReportNew/LoadListLocation", "UserName=&INSID=-1&Type=2&SubCompanyID=");
+  var ten = (Array.isArray(ds) ? ds : []).map(function (x) { return x && x.BranchName; }).filter(Boolean);
+  if (!ten.length) throw new Error("Tài khoản inside này chưa có chi nhánh nào để xem.");
+  return ten;
+}
+
+async function layMotLoai(loaiDV, tu, den, chiNhanh) {
+  var j = await docJson("/Contract/MasterReportNew/LoadReportDetailSubsdev", thanTruyVan(loaiDV, tu, den, chiNhanh));
   if (!Array.isArray(j)) throw new Error("inside trả dữ liệu không đúng dạng danh sách.");
   return j;
 }
@@ -394,7 +406,14 @@ async function chay(port, thu) {
   var hn = new Date();
   var batDau = new Date(hn.getFullYear(), hn.getMonth() - CFG.thang_lui, 1);
   var tu = ngayInside(batDau), den = ngayInside(hn);
-  var coLoi = false;
+  var coLoi = false, chiNhanh;
+  try {
+    chiNhanh = await layChiNhanh();
+    dong.push("Chi nhánh của tài khoản inside: " + chiNhanh.join(", "));
+  } catch (e) {
+    port.postMessage({ dong: ["✗ " + (e.message || e)], loi: true });
+    return;
+  }
   for (var loai of ["internet", "fptplay", "camera"]) {
     var ds = CFG.loai_dich_vu[loai] || [];
     if (!ds.length) continue;
@@ -402,7 +421,7 @@ async function chay(port, thu) {
       var gop = [];
       for (var l of ds) {
         port.postMessage({ dong: dong.concat([TEN[loai] + ": đang lấy từ inside (loại dịch vụ " + l + ")..."]) });
-        gop = gop.concat(await layMotLoai(l, tu, den));
+        gop = gop.concat(await layMotLoai(l, tu, den, chiNhanh));
       }
       var rg = rutGon(loai, gop);
       port.postMessage({ dong: dong.concat([TEN[loai] + ": đã lấy " + rg.length + " dòng, đang " + (thu ? "kiểm tra" : "lưu") + " lên App..."]) });

@@ -116,6 +116,7 @@ def test_ma_dong_bo_va_goi_tien_ich():
     bg = z.read("background.js").decode("utf-8")
     assert ma in bg and "/api/inside/dong-bo" in bg and "LoadReportDetailSubsdev" in bg
     assert "StatusSuspend" in bg and "ServiceType" in bg
+    assert "LoadListLocation" in bg and "chi_nhanh" not in json.dumps(bg[:400])
 
 
 def test_noi_dung_tien_ich_co_cu_phap_javascript_hop_le():
