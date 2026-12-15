@@ -103,8 +103,10 @@ from app.api_zalo_gia import bp as _api_zalo_gia  # noqa: E402
 from app.api_lead import bp as _api_lead  # noqa: E402
 from app.api_thuyet_trinh import bp as _api_thuyet_trinh  # noqa: E402
 from app.api_thi_truong import bp as _api_thi_truong  # noqa: E402
+from app.api_inside import bp as _api_inside  # noqa: E402
 
 server.register_blueprint(_api_thi_truong)
+server.register_blueprint(_api_inside)
 
 server.register_blueprint(_api_thuyet_trinh)
 server.register_blueprint(_api_ads)
@@ -123,6 +125,8 @@ def _bat_buoc_dang_nhap():
     if path.startswith("/api/ban-tin/"):      # n8n làm đồng hồ Bản tin 8h: xác thực bằng khoá (app/api_ban_tin.py)
         return None
     if path.startswith("/api/zalo-gia/"):     # bot Zalo Tra cứu giá: xác thực bằng khoá webhook (app/api_zalo_gia.py)
+        return None
+    if path == "/api/inside/dong-bo":         # tiện ích đồng bộ từ inside.fpt.net: tự xác thực bằng mã đồng bộ (app/api_inside.py)
         return None
     if path.startswith("/api/lead/"):         # cron cảnh báo SLA lead + webhook Messenger/Zalo nhận lead: tự xác thực (app/api_lead.py)
         return None

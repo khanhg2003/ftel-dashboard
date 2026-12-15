@@ -330,3 +330,9 @@ def ghi_log(action: str, detail: str = "") -> None:
     user = getattr(current_user, "username", None)
     with session_scope() as s:
         s.add(AuditLog(username=user, action=action, detail=detail))
+
+
+def ghi_log_cho(username: str, action: str, detail: str = "") -> None:
+    """Ghi nhật ký cho một tài khoản cụ thể khi không có phiên đăng nhập (đường API tự xác thực bằng mã)."""
+    with session_scope() as s:
+        s.add(AuditLog(username=username, action=action, detail=detail))

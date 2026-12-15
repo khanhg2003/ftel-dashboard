@@ -24,6 +24,7 @@ from app.metrics import cac_thang_co_du_lieu
 from app.ui.components import LOCALE_VI, alert, badge, card, tieu_de
 from app.ui.luoi import SO
 from app.ui.icons import icon
+from app.ui.pages import upload_inside
 
 MAX_PREVIEW = 20
 TEN_DE_HIEU = {"internet": "Internet", "fptplay": "Truyền hình / FPT Play",
@@ -58,6 +59,7 @@ def layout():
         # hai thao tác có thể chạy ở hai máy chủ khác nhau nên không dựa vào file tạm.
         dcc.Store(id="up-hang-doi"),
         dcc.Store(id="up-gioi-han", data=GIOI_HAN_NAP_MB),
+        upload_inside.the_dong_bo() or html.Div(),
         card([
             dcc.Upload(id="up-file", multiple=True, className="upload-zone", children=html.Div([
                 html.Div("⬆", style={"fontSize": "26px", "marginBottom": "6px"}),

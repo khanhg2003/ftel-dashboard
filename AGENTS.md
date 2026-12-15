@@ -24,6 +24,7 @@ Viết lời cho người dùng bằng **tiếng Việt**, dễ hiểu với ng�
 |---|---|
 | Đọc / ghi số liệu, công thức (không có giao diện) | `app/*.py`: `metrics.py`, `overview.py`, `phan_tich.py`, `hr_metrics.py`, `ads.py`, `ads_phan_tich.py`, `nhap_ton.py`, `bao_cao_ngay.py`... |
 | Nạp file Excel / CSV | `app/ingest/` (`loader.py` đọc, `commit.py` ghi) |
+| Đồng bộ thẳng từ inside.fpt.net (tiện ích Chrome / Edge thêm nút 1 chạm trên trang Báo cáo PTTB, thay cho tải Excel rồi nạp lại; JSON -> đúng tên cột Excel -> `loader.load_bang` + `commit_result`; mã đồng bộ HMAC theo tài khoản; từ chối nếu lệch phạm vi so với dữ liệu đã có; cấu hình `rules.yml` → `inside_dong_bo`, chốt 15/12/2026: Truyền hình mã 9 và Camera mã 4 là phỏng đoán, xác nhận bằng nút "Kiểm tra" của tiện ích) | `app/ingest/inside_dong_bo.py` + `app/api_inside.py` (`POST /api/inside/dong-bo`, `GET /api/inside/tai-tien-ich`) + `app/ui/pages/upload_inside.py` + `tests/test_inside_dong_bo.py` |
 | Cơ cấu bầy / phòng, gán phòng | `app/org.py` (có bộ nhớ tạm riêng + `xoa_cache_org()`) |
 | Quyền, người dùng, ghi nhật ký | `app/auth.py` (`ghi_log`, `loc_nhan_su`, `phong_duoc_xem`, `phong_nhan_su`) |
 | Nhớ tạm kết quả đọc database | `app/bo_nho.py` (`@nho`, `@ghi`, `xoa`) |

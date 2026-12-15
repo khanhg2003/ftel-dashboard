@@ -167,3 +167,17 @@ dia_ban:
     lau_ngay: 30                # chừng này ngày chưa ai đi và số online không tăng: phủ thương hiệu
     do_sau_ngay: 14             # đo hiệu quả: chừng này ngày sau ngày quyết so chừng ấy ngày trước
     chenh_dang_ke: 5            # lệch so mức chung cả tỉnh từ chừng này điểm phần trăm mới gọi là tốt hơn / kém hơn
+
+# Đồng bộ thẳng từ inside.fpt.net (tiện ích trình duyệt, thay cho tải Excel rồi nạp lại). CEO yêu cầu 15/12/2026.
+# Gửi cùng phạm vi với file Excel vẫn tải: chi nhánh DNG, từ đầu tháng cách đây `thang_lui` tháng tới hôm nay,
+# "Hủy trước sử dụng" = 0 (không bao gồm). `loai_dich_vu` = mã "Loại dịch vụ" của inside cho từng loại dữ liệu
+# (1 Internet, 4 Camera, 9 V.VIP Combo...). Hai loại Truyền hình / Camera là phỏng đoán, chốt sau khi bấm "Kiểm tra".
+inside_dong_bo:
+  bat: true
+  thang_lui: 2
+  chi_nhanh: [DNG, DNG_01, DNG_02]
+  huy_truoc_su_dung: 0
+  loai_dich_vu:
+    internet: [1]
+    fptplay: [9]
+    camera: [4]

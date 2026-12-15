@@ -212,7 +212,13 @@ def typed_frame(raw: pd.DataFrame, header_row: int, cols: list[ColumnMatch]):
 
 def load_file(path: str | Path, sheet=0, chi_lay_khoi_dau: bool = True) -> list[LoadResult]:
     """Đọc 1 file, trả về danh sách kết quả (file ghép nhiều khối -> nhiều kết quả)."""
-    raw = _gop_header_hai_dong(read_raw(path, sheet))
+    return load_bang(read_raw(path, sheet), Path(path).name, chi_lay_khoi_dau)
+
+
+def load_bang(raw: pd.DataFrame, ten_nguon: str, chi_lay_khoi_dau: bool = True) -> list[LoadResult]:
+    """Như `load_file` nhưng nhận bảng thô đã có (mọi ô là chuỗi, dòng tiêu đề ở đầu): đường nạp
+    Excel và đường đồng bộ trực tiếp từ inside dùng CHUNG đoạn này nên cùng một cách nhận cột, đổi kiểu, kiểm dòng."""
+    raw = _gop_header_hai_dong(raw)
     header_row = find_header_row(raw)
     headers = [norm_text(v) for v in raw.iloc[header_row]]
     cfg = columns_config()["datasets"]
@@ -228,7 +234,7 @@ def load_file(path: str | Path, sheet=0, chi_lay_khoi_dau: bool = True) -> list[
         spec = cfg[ds]
         cols, thieu, khong_dung = build_mapping(hs, spec, offset=start)
         res = LoadResult(dataset=ds, ten_hien_thi=spec["ten_hien_thi"],
-                         nguon=f"{Path(path).name}[cột {start + 1}-{end + 1}]",
+                         nguon=f"{ten_nguon}[cột {start + 1}-{end + 1}]",
                          header_row=header_row, cols=cols, thieu_cot=thieu,
                          cot_khong_dung=khong_dung)
         if ds in da_co and chi_lay_khoi_dau:
