@@ -2781,3 +2781,17 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 
 /* Phòng Online - bảng tỉnh (bán / online / hủy): dòng tổng ghim cuối đậm, nền như các dòng tổng khác */
 #po-tinh-bang .ag-floating-bottom .ag-cell { font-weight: 700; background: var(--row-total); }
+
+/* Theo dõi Online của nhóm IBB8: cảnh báo hợp đồng tồn chưa có ngày triển khai ở Nhập tồn (CEO 18/12/2026). Vàng cảnh báo, mã bấm không được, chỉ đọc */
+.onl-can { margin-top: 8px; padding: 10px 14px; border-left: 3px solid #E0A100; background: #FFF8E6; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+.onl-can-tt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: #6B4A00; }
+.onl-can-tt span { font-size: 12.5px; color: #7A5C12; }
+.onl-can-tt a { color: var(--fpt-blue); font-weight: 600; }
+.onl-can .onl-hen-nguoi { border-top-color: #F1E1B0; }
+.onl-can .onl-hen-nguoi i { font-style: normal; font-weight: 400; color: #8A6A1A; margin-left: 4px; }
+.onl-can-ma { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.onl-can-ma span { border: 1px solid #EBD28A; border-radius: 6px; background: #fff; padding: 2px 9px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #5E4300; }
+.onl-can-ma span small { margin-left: 6px; font-size: 11px; color: #8A6A1A; }
+.onl-can-ma span.qua { border-color: #E9B0A9; color: #8C2A1F; }
+.onl-can-ma span.qua small { color: #B42318; font-weight: 600; }
+.onl-can-ma em { font-size: 12px; color: #8A6A1A; font-style: normal; }

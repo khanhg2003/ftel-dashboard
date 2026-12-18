@@ -187,7 +187,8 @@ def moc(phong: list[str], ngay: date) -> str:
         a = c.execute(text(f"SELECT COUNT(*), MAX(cap_nhat_luc) FROM online_ca WHERE ngay = :n AND phong_code IN ({cho})"),
                       {**ma, "n": ngay.isoformat()}).one()
         h = c.execute(text("SELECT COUNT(*), MAX(cap_nhat_luc) FROM ton_theo_doi WHERE loai_moc = 'hen' AND ngay_moc = :n"), {"n": ngay.isoformat()}).one()
-    return f"{a[0]}|{a[1] or ''}|{h[0]}|{h[1] or ''}"
+        moi = c.execute(text("SELECT COUNT(*), MAX(cap_nhat_luc) FROM ton_theo_doi")).one() if bc.PHONG_ONLINE in phong else ("", "")      # nhóm IBB8: cảnh báo "chưa có ngày triển khai" đổi theo mọi lần sửa Nhập tồn
+    return f"{a[0]}|{a[1] or ''}|{h[0]}|{h[1] or ''}|{moi[0]}|{moi[1] or ''}"
 
 
 def dem_theo_nguoi(phong: list[str], ngay: date) -> dict[str, dict]:
@@ -196,6 +197,9 @@ def dem_theo_nguoi(phong: list[str], ngay: date) -> dict[str, dict]:
     Ca ở khung buổi sáng / chiều tính vào ô đúng buổi; ca "Chưa hẹn giờ" CHƯA tính vào ô nào (đếm riêng ở `chua`) cho tới khi đã online: lúc đó tính vào buổi
     của giờ sale bấm Đã online, nhờ vậy "đã online" luôn nằm trong "dự kiến" và Còn phải ONL không bao giờ âm vì ca chưa xếp giờ. Ca đã dời sang ngày khác không tính."""
     dam_bao_bang()
+    if ngay == bc.hom_nay():                               # nhóm IBB8: ca tự hiện từ Nhập tồn phải có mặt trước khi đếm (có nhịp nghỉ nên không nặng)
+        from app import online_ton as ot
+        ot.dong_bo_tu_ton(phong, ngay)
     buoi = {k["ma"]: k["buoi"] for k in khung()}
     out: dict[str, dict] = {}
     with session_scope() as s:
@@ -261,14 +265,15 @@ def du_lieu(phong: list[str], ngay: date) -> dict:
         keo_ca_ve_ngay(phong, ngay)
     except Exception:                                      # noqa: BLE001 - kéo ca hỏng cũng không được làm mất cả mục
         logging.getLogger(__name__).exception("Không kéo được ca về ngày hẹn Nhập tồn")
+    from app import online_ton as ot
+    ot.dong_bo_tu_ton(phong, ngay, ep=True)                # nhóm IBB8: ẩn ca đã huỷ + tự tạo ca từ ngày triển khai ở Nhập tồn (tự bắt lỗi)
     try:
         dong_bo_ghi_chu_ngay(phong, ngay)
     except Exception:                                      # noqa: BLE001 - đồng bộ ghi chú hỏng cũng không được làm mất cả mục
         logging.getLogger(__name__).exception("Không đồng bộ được ghi chú Nhập tồn")
     nv = nhan_vien(tuple(phong), ngay.isoformat())
-    from app import online_ton as ot
     ca = ds_ca(phong, ngay)
-    return {"ngay": ngay.isoformat(), "hom_nay": bc.hom_nay().isoformat(), "tu_ca": bc.onl_tu_ca_bat(phong), "khung": khung(), "nv": nv, "ca": ca, "hen": ot.hen_cho_ngay(phong, ngay),
+    return {"ngay": ngay.isoformat(), "hom_nay": bc.hom_nay().isoformat(), "tu_ca": bc.onl_tu_ca_bat(phong), "khung": khung(), "nv": nv, "ca": ca, "hen": ot.hen_cho_ngay(phong, ngay), "tu_ton": ot.tu_dong(phong), "can_nhap": ot.can_nhap(phong, ngay),
             "lech": ot.lech_ngay(ca, ngay, phong),
             "ton": ton_tat_ca(phong, ngay), "doi": ca_doi(phong, ngay), "xa_nhat": bc.ngay_xa_nhat().isoformat(), "moc": moc(phong, ngay)}
 
@@ -581,14 +586,16 @@ def xoa(id_: int, phong: list[str], ai: str) -> dict:
         r = _tim(s, id_, phong)
         thong_tin = {"ma_hd": r.ma_hd, "ngay": r.ngay}
         s.execute(delete(OnlineCa).where(OnlineCa.id == r.id))
+    from app import online_ton as ot
+    ot.huy_theo_ca(thong_tin["ma_hd"], phong, ai)         # nhóm IBB8: Nhập tồn cũng chuyển thành Huỷ, không thì ca tự hiện lại
     return thong_tin
 
 
 def ton_tat_ca(phong: list[str], ngay: date) -> dict[str, list[dict]]:
     """Hợp đồng TỒN (đã ký, chưa online, xem trang Nhập tồn) của từng nhân viên mà hôm nay chưa có ca: {acc: [{ma, ton: số ngày chờ, goi}]}.
     Gửi cả phòng một lần cùng gói dữ liệu để sale chọn mã thay vì gõ. Không lấy tên khách hàng."""
-    from app import phan_tich as pt
-    ton = pt.hop_dong_ton(list(phong))
+    from app import nhap_ton as nt
+    ton = nt.ton_cua(list(phong))
     if ton.empty:
         return {}
     with session_scope() as s:

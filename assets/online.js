@@ -209,6 +209,25 @@
             }).join('') + '</div></div>';
     }
 
+    /* Nhóm IBB8: HĐ tồn mà Nhập tồn chưa có ngày triển khai (hoặc đã hẹn mà quá ngày vẫn chưa online) thì ca KHÔNG tự hiện ở đây: cảnh báo để sale vào Nhập tồn điền ngày
+       (CEO 18/12/2026). Luôn mở sẵn (là cảnh báo, không phải gợi ý), gom theo người; mỗi mã có nhãn "chưa điền" hoặc "quá hẹn". */
+    function veCanNhap() {
+        if (!du.tu_ton || !du.can_nhap || du.ngay < du.hom_nay) { return ''; }
+        const nhom = [];
+        let tong = 0;
+        Object.keys(du.can_nhap).forEach(function (a) { if (!loc || a === loc) { nhom.push(a); tong += du.can_nhap[a].length; } });
+        if (!tong) { return ''; }
+        const toiDa = 14;
+        return '<div class="onl-can"><div class="onl-can-tt"><b>' + tong + ' hợp đồng tồn chưa có ngày triển khai hợp lệ</b>'
+            + '<span>Điền ngày ở mục <a href="/nhapton">Nhập tồn</a> (Mốc tick = Hẹn thi công + Ngày mốc), ca sẽ tự hiện ở đây đúng ngày.</span></div>'
+            + nhom.map(function (a) {
+                const ds = du.can_nhap[a];
+                return '<div class="onl-hen-nguoi"><b>' + esc(tenCua(a)) + ' <i>' + ds.length + '</i></b><div class="onl-can-ma">' + ds.slice(0, toiDa).map(function (x) {
+                    return '<span class="' + (x.vi === 'qua' ? 'qua' : 'chua') + '" title="Tồn ' + x.ton + ' ngày">' + esc(x.ma) + '<small>' + (x.vi === 'qua' ? 'quá hẹn' : 'chưa điền ngày') + '</small></span>';
+                }).join('') + (ds.length > toiDa ? '<em>+' + (ds.length - toiDa) + ' hợp đồng nữa</em>' : '') + '</div></div>';
+            }).join('') + '</div>';
+    }
+
     /* Ca phát sinh trong ngày mà chưa kịp có ở Nhập tồn: ngoài trang chỉ có MỘT nút, bấm mới mở khung 4 ô (mã HĐ, người phụ trách, khung giờ, ghi chú).
        Khung nằm trong hộp thoại `onl-tm` (Python dựng), nội dung vẽ ở đây và không phụ thuộc bộ lọc đang chọn nên chữ đang gõ không bị xoá khi bảng vẽ lại. */
     function veThem() {
@@ -389,6 +408,7 @@
         dat('onl-hero', veDau(ca, thongKe(ca, du.khung)));
         dat('onl-them', veThem());
         dat('onl-hen', veHen());
+        dat('onl-can', veCanNhap());
         dat('onl-doi', veDoi());
         dat('onl-xuly', veXuLy(goc));
         dat('onl-bang', veBang(ca, goc));
@@ -429,7 +449,7 @@
         const d = e.dataset, c = d.id ? tim(d.id) : null;
         if (act === 'tt' && c) { if (c.tt === d.val) { return; } c.tt = d.val; gui('tt', {id: c.id, val: d.val}); }
         else if (act === 'xoa' && c) {
-            if (!window.confirm('Huỷ ca ' + d.ma + '?')) { return; }
+            if (!window.confirm('Huỷ ca ' + d.ma + '?' + (du.tu_ton ? String.fromCharCode(10) + 'Phương án ở Nhập tồn sẽ chuyển thành Huỷ: hợp đồng này không còn tính vào số chờ / đã online.' : ''))) { return; }
             du.ca = du.ca.filter(function (x) { return x !== c; });
             bao('Đã huỷ ca ' + d.ma);
             gui('xoa', {id: c.id});

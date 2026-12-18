@@ -403,9 +403,7 @@ def _ten_nguong(ton_tu) -> str:
 # ------------------------------------------------------------------ callbacks
 def _ghi_chu_sang_online(hd, ghi_chu, phong, acc) -> None:
     """Ghi chú tình trạng liên kết hai chiều với ghi chú của ca ở Theo dõi Online (chủ app 13/10/2026): chép sang các ca đang còn của HĐ.
-    Lỗi ở đây không được làm hỏng việc lưu Nhập tồn nên chỉ ghi log. Nhóm IBB8 không nối Theo dõi Online (như `online_ton.noi_ton`)."""
-    if po.MA in phong:
-        return
+    Lỗi ở đây không được làm hỏng việc lưu Nhập tồn nên chỉ ghi log."""
     try:
         from app import online_ca as oc
         oc.ghi_chu_tu_ton(hd, ghi_chu, phong, _nguoi_ghi(acc)[1] or current_user.username)
@@ -414,12 +412,14 @@ def _ghi_chu_sang_online(hd, ghi_chu, phong, acc) -> None:
 
 
 def _ca_theo_moc(hd, phong, acc) -> None:
-    """Đổi mốc Hẹn thi công thì ca của HĐ ở Theo dõi Online dời theo (xem `online_ca.keo_ca_theo_ton`). Lỗi ở đây không làm hỏng việc lưu Nhập tồn. Nhóm IBB8 không nối Theo dõi Online."""
-    if po.MA in phong:
-        return
+    """Đổi mốc Hẹn thi công thì ca của HĐ ở Theo dõi Online dời theo (xem `online_ca.keo_ca_theo_ton`). Lỗi ở đây không làm hỏng việc lưu Nhập tồn.
+    Nhóm IBB8: còn tự tạo ca của hôm nay từ ngày triển khai vừa điền và ẩn ca của HĐ vừa chọn Huỷ (`online_ton`)."""
     try:
+        from app import bao_cao_ngay as bc
         from app import online_ca as oc
+        from app import online_ton as ot
         oc.keo_ca_theo_ton(hd, phong, _nguoi_ghi(acc)[1] or current_user.username)
+        ot.dong_bo_tu_ton(phong, bc.hom_nay(), ep=True)
     except Exception:                                      # noqa: BLE001
         logging.getLogger(__name__).exception("Không dời được ca %s theo mốc Nhập tồn", hd)
 
@@ -517,7 +517,7 @@ def register(app):
                 da_sua.append(r.get("hop_dong"))
                 if cot == "ghi_chu":
                     _ghi_chu_sang_online(r.get("hop_dong"), d.get("value"), phong, acc)
-                elif cot in ("loai_moc", "ngay_moc"):
+                elif cot in ("loai_moc", "ngay_moc", "phuong_an"):
                     _ca_theo_moc(r.get("hop_dong"), phong, acc)
             except nt.LoiNhapTon as e:
                 loi.append(str(e))

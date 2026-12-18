@@ -21,7 +21,6 @@ from sqlalchemy import select
 
 from app import bao_cao_ngay as bc
 from app import nhap_ton as nt
-from app import phan_tich as pt
 from app.db import session_scope
 from app.models import OnlineCa, TonTheoDoi
 
@@ -29,8 +28,15 @@ PA_CHO = "Đang chờ triển khai"
 
 
 def noi_ton(phong: list[str]) -> bool:
-    """Nhóm Phòng Online chỉ dùng Theo dõi Online để cập nhật khung giờ, KHÔNG nối Nhập tồn (chủ app chốt 10/11/2026): mọi hàm dưới đây bỏ qua."""
-    return bc.PHONG_ONLINE not in phong
+    """Phòng có nối Nhập tồn không. Nhóm IBB8 (Phòng Online) từng KHÔNG nối (chốt 10/11/2026), nay nối khi `rules.yml` → `phong_online.nhap_ton` bật (CEO 18/12/2026):
+    mọi hàm dưới đây bỏ qua khi không nối."""
+    from app import phong_online as po
+    return bc.PHONG_ONLINE not in phong or po.nhap_ton_bat()
+
+
+def tu_dong(phong: list[str]) -> bool:
+    """Nhóm IBB8: điền ngày triển khai (Hẹn thi công) ở Nhập tồn là ca TỰ HIỆN ở Theo dõi Online, không phải bấm "Thêm tất cả" (CEO 18/12/2026). Phòng khác (IBB7) giữ cách cũ."""
+    return bc.PHONG_ONLINE in phong and noi_ton(phong)
 
 
 def _moc(mas) -> dict[str, dict]:
@@ -81,7 +87,7 @@ def ca_sang_ton(ma: str, ghi_chu: str, phong: list[str], ai: str) -> None:
 def _ton(phong: list[str]):
     if not noi_ton(phong):
         return pd.DataFrame(columns=["hop_dong"])
-    return pt.hop_dong_ton(list(phong))
+    return nt.ton_cua(list(phong))
 
 
 def hen_cho_ngay(phong: list[str], ngay: date) -> dict[str, list[dict]]:
@@ -155,3 +161,95 @@ def dong_bo_tt(ma: str, tt: str, phong: list[str], ai: str) -> None:
         nt.luu(ma, {"phuong_an": pa}, list(phong), ai, ghi_ten=ai)
     except nt.LoiNhapTon:
         return
+
+
+# ------------------------------------------------------------------ nhóm IBB8: ca tự hiện từ Nhập tồn (CEO 18/12/2026)
+AI_TU_DONG = "Nhập tồn (tự động)"
+_TRE_TU_DONG = 15                                   # giây: nhịp tự nạp của bảng không được kéo theo một lượt đọc Nhập tồn mỗi lần
+_lan_cuoi: dict[tuple, float] = {}
+
+
+def tu_tao_ca(phong: list[str], ngay: date, ai: str = AI_TU_DONG) -> int:
+    """HĐ mà Nhập tồn hẹn thi công đúng `ngay` (từ hôm nay tới ngày xa nhất) mà chưa có ca thì tạo ca ở khung "Chưa hẹn giờ" cho đúng người bán, ghi chú lấy từ Nhập tồn.
+    Bỏ HĐ đã chọn Huỷ / Đã triển khai (cùng luật `hen_cho_ngay`). Chỉ nhóm IBB8. Trả số ca đã tạo."""
+    from app import online_ca as oc
+    if not tu_dong(phong) or not bc.hom_nay() <= ngay <= bc.ngay_xa_nhat():
+        return 0
+    n = 0
+    for acc, ds in hen_cho_ngay(phong, ngay).items():
+        try:
+            n += len(oc.them_nhieu(" ".join(x["ma"] for x in ds), acc, "chua", phong, ai, ngay, xac_nhan=True)["them"])
+        except oc.LoiOnline:
+            continue                                  # người đó không còn trong danh sách nhân sự đang làm, hoặc mã đã có ca
+    return n
+
+
+def go_ca_da_huy(phong: list[str], ma: str | None = None, ai: str = AI_TU_DONG) -> int:
+    """Ca còn sống (Dự kiến / Đang triển khai, từ hôm nay trở đi) của HĐ mà Nhập tồn đã chọn phương án Huỷ thì ẨN (xoá phiếu) để không tính vào số chờ / đã online
+    (CEO 18/12/2026). Ca đã online thì giữ. Chỉ nhóm IBB8. `ma`: chỉ một HĐ. Trả số ca đã ẩn."""
+    from app.auth import ghi_log_cho
+    if not tu_dong(phong):
+        return 0
+    nt.dam_bao_bang()
+    with session_scope() as s:
+        huy = select(TonTheoDoi.hop_dong).where(TonTheoDoi.phuong_an == nt.PA_HUY)
+        if ma:
+            huy = huy.where(TonTheoDoi.hop_dong == ma)
+        rows = s.execute(select(OnlineCa).where(OnlineCa.ma_hd.in_(huy), OnlineCa.phong_code.in_(phong), OnlineCa.ngay >= bc.hom_nay(),
+                                                OnlineCa.trang_thai.in_(("du_kien", "dang_lam")))).scalars().all()
+        dau = [(r.ma_hd, r.ngay) for r in rows]
+        for r in rows:
+            s.delete(r)
+    for m, d in dau:
+        ghi_log_cho(ai, "online_xoa", f"{m} {d:%d/%m/%Y} ONLINE (Nhập tồn đã chọn Huỷ)")
+    return len(dau)
+
+
+def dong_bo_tu_ton(phong: list[str], ngay: date, ep: bool = False) -> None:
+    """Ẩn ca đã huỷ + tạo ca còn thiếu từ Nhập tồn cho `ngay`. Không ném lỗi (không được làm hỏng mục / bảng đang nạp). `ep=False`: nhiều lần gọi liền nhau chỉ chạy một lần mỗi `_TRE_TU_DONG` giây."""
+    import logging
+    import time
+    if not tu_dong(phong):
+        return
+    khoa = (tuple(phong), ngay)
+    if not ep and time.monotonic() - _lan_cuoi.get(khoa, -1e9) < _TRE_TU_DONG:
+        return
+    _lan_cuoi[khoa] = time.monotonic()
+    try:
+        go_ca_da_huy(phong)
+        tu_tao_ca(phong, ngay)
+    except Exception:                                  # noqa: BLE001
+        logging.getLogger(__name__).exception("Không đồng bộ được ca từ Nhập tồn")
+
+
+def huy_theo_ca(ma: str, phong: list[str], ai: str) -> None:
+    """Sale bấm "Hủy ca" ở Theo dõi Online: nhóm IBB8 thì phương án ở Nhập tồn thành Huỷ (nếu không, ca sẽ tự hiện lại vì Nhập tồn vẫn hẹn ngày đó)."""
+    if not tu_dong(phong):
+        return
+    try:
+        nt.luu(ma, {"phuong_an": nt.PA_HUY}, list(phong), ai, ghi_ten=ai)
+    except nt.LoiNhapTon:
+        return                                         # không còn trong tồn (đã online theo file): không có gì để huỷ ở Nhập tồn
+
+
+def can_nhap(phong: list[str], ngay: date) -> dict[str, list[dict]]:
+    """CẢNH BÁO: HĐ tồn của nhóm mà Nhập tồn chưa có ngày triển khai (`vi` = "chua"), hoặc đã hẹn mà quá ngày vẫn chưa online (`vi` = "qua"): {acc: [{ma, ton, vi}]}.
+    Bỏ HĐ đã chọn Huỷ / Đã triển khai và HĐ ghi mốc Trả về (đã có hạn riêng ở Nhập tồn). Chỉ nhóm IBB8, chỉ khi xem hôm nay hoặc ngày sau."""
+    if not tu_dong(phong) or ngay < bc.hom_nay():
+        return {}
+    ton = _ton(phong)
+    if ton.empty:
+        return {}
+    moc, hom, out = _moc(ton.hop_dong), bc.hom_nay(), {}
+    for r in ton.assign(acc=nt._acc(ton)[1]).sort_values("so_ngay_cho", ascending=False).itertuples():
+        x = moc.get(r.hop_dong) or {}
+        if x.get("pa") in (nt.PA_HUY, nt.PA_DA_TRIEN_KHAI) or (x.get("loai") == "tra_ve" and x.get("ngay")):
+            continue
+        if x.get("loai") == "hen" and x.get("ngay"):
+            if x["ngay"] >= hom:
+                continue
+            vi = "qua"
+        else:
+            vi = "chua"
+        out.setdefault(r.acc, []).append({"ma": r.hop_dong, "ton": int(r.so_ngay_cho or 0), "vi": vi})
+    return out

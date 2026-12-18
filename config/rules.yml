@@ -92,10 +92,10 @@ ban_tinh:
 # theo dõi. IBB2 vẫn hiển thị đủ người như cũ. Chỉ BGĐ (role admin, không phải tài khoản kỹ thuật) và tài khoản vai trò "online" xem được.
 phong_online:
   phong_goc: IBB2
-  onl_tu_ca: true             # ONL sáng / chiều / Đã online tự đếm từ ca ở Theo dõi Online (nhóm này KHÔNG nối Nhập tồn)
+  onl_tu_ca: true             # ONL sáng / chiều / Đã online tự đếm từ ca ở Theo dõi Online; ca tự hiện từ ngày triển khai ở Nhập tồn (nhap_ton bên dưới)
   bao_cao_ngay: true          # tài khoản vai trò online có Báo cáo ngày + KHTN riêng của nhóm (mã ảo ONLINE, tách hẳn IBB7)
   nhap_ton: true              # tài khoản vai trò online có Nhập tồn riêng của nhóm (mã ảo ONLINE, chốt 18/12/2026)
-  luu_ten_khach: false        # true = lưu tên khách của đúng các acc dưới đây từ file Internet kế tiếp để Nhập tồn hiện tên KH; để false tới khi chủ app đồng ý
+  luu_ten_khach: true         # lưu tên khách của đúng các acc dưới đây từ file Internet kế tiếp để Nhập tồn hiện tên KH (CEO đồng ý 18/12/2026)
   khtn_tu_lead: true          # KHTN của Báo cáo ngày nhóm tự đếm từ Lead Online (số lead đang mở), không gõ tay (chốt 19/11/2026)
   acc: [dng.hieunt310, dng.haoctp2, dng.mottm, dng.thutu, dng.vannhk, dng.tungthh]   # Ngô Trung Hiếu, Cao Trần Phong Hào, Trần Thị Mi Mơ, Trần Uyên Thư, Nguyễn Hà Khánh Vân, TungTHH (thêm 20/11/2026)
 

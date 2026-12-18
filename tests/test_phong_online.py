@@ -161,8 +161,8 @@ def test_quyen_bao_cao_ngay_va_cong_cu_cua_nhom():
     assert trang_mo_dau(online) == "/baocaongay"
 
 
-# ------------------------------------------------------------------ Theo dõi Online của nhóm: cập nhật khung giờ, KHÔNG nối Nhập tồn (10/11/2026)
-def test_theo_doi_online_cua_nhom_khong_noi_nhap_ton():
+# ------------------------------------------------------------------ Theo dõi Online của nhóm: nối Nhập tồn từ 18/12/2026 (trước đó KHÔNG nối, 10/11/2026)
+def test_theo_doi_online_cua_nhom_them_ca_tay_van_chay():
     from sqlalchemy import delete, func, select
 
     from app import bao_cao_ngay as bc
@@ -173,7 +173,7 @@ def test_theo_doi_online_cua_nhom_khong_noi_nhap_ton():
     ngay, acc = date(2026, 9, 10), po.acc_nhom()[0]
     ph = [bc.PHONG_ONLINE]
     assert {x["a"] for x in oc.nhan_vien(tuple(ph), ngay.isoformat())} <= set(po.acc_nhom())         # chỉ người của nhóm
-    assert not ot.noi_ton(ph) and ot.noi_ton(["IBB7"]) and ot._ton(ph).empty
+    assert ot.noi_ton(ph) and ot.tu_dong(ph) and ot.noi_ton(["IBB7"]) and not ot.tu_dong(["IBB7"]) and not ot._ton(ph).empty
     oc.dam_bao_bang()
     with session_scope() as sess:
         sess.execute(delete(OnlineCa).where(OnlineCa.phong_code == bc.PHONG_ONLINE))
@@ -186,9 +186,9 @@ def test_theo_doi_online_cua_nhom_khong_noi_nhap_ton():
         oc.doi_trang_thai(ca[0]["id"], "da_online", ph, "kiemthu")
         oc.doi_khung(ca[1]["id"], "chua", ph, "kiemthu")
         gd = oc.du_lieu(ph, ngay)
-        assert gd["tu_ca"] is True and gd["hen"] == {} and gd["lech"] == {} and gd["ton"] == {}
+        assert gd["tu_ca"] is True and gd["tu_ton"] is True and gd["hen"] == {} and gd["lech"] == {} and set(gd["ton"]) <= set(po.acc_nhom())
         with session_scope() as sess:
-            assert sess.execute(select(func.count()).select_from(TonTheoDoi)).scalar() == truoc    # không ghi gì sang Nhập tồn
+            assert sess.execute(select(func.count()).select_from(TonTheoDoi)).scalar() == truoc    # mã lạ (không có trong tồn) thì không ghi gì sang Nhập tồn
         d = bc.bang(ph, ngay).set_index("acc_norm").loc[acc]                                       # ngày đã qua: người có ca thì tự đếm
         assert d.tu_ca and d.thuc_hien == 1 and d.onl_sang == 1 and d.chua_xep == 1
         assert bc.khoa_onl(acc, ph, ngay) and not bc.che_do_onl(ngay, ["IBB7"])                    # IBB7 vẫn tạm dừng, không bị ảnh hưởng
@@ -389,7 +389,7 @@ def test_chi_luu_ten_khach_cua_dung_nhom_online_khong_phai_ca_ibb2(monkeypatch):
     monkeypatch.setattr(cm, "assign_phong", lambda acc, *a: ("IBB2", False))
     df = pd.DataFrame([{"hop_dong": "HD1", "acc_nhan_vien": "DNG.MotTM", "ten_khach_hang": "Nguyen Van A"},
                        {"hop_dong": "HD2", "acc_nhan_vien": "DNG.LongPH", "ten_khach_hang": "Tran Thi B"}])    # cùng IBB2 nhưng không thuộc nhóm
-    assert cm.acc_luu_ten_kh() == set()                                                     # mặc định TẮT: chưa được chủ app đồng ý lưu tên khách
+    assert cm.acc_luu_ten_kh() == set(po.acc_nhom())                                         # chủ app đồng ý lưu tên khách 18/12/2026 (rules.yml luu_ten_khach: true)
     monkeypatch.setattr(po, "luu_ten_khach", lambda: True)
     assert cm.acc_luu_ten_kh() == set(po.acc_nhom())
     rows = cm._fact_rows(SimpleNamespace(df=df, dataset="internet"), {}, 1)
@@ -431,3 +431,110 @@ def test_mau_htkh_o_nao_cung_co_mau_va_so_voi_muc_chung_ca_nhom():
           f"return [{', '.join(dk)}].findIndex(Boolean); }})))")
     # 40,4% hiện là 40% nên dưới mức chung 41%; 31,4% hiện là 31%, thấp hơn đúng 10 điểm
     assert json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout) == [2, 2, 1, 1, 1, 0, 0]
+
+
+# ------------------------------------------------------------------ Nhập tồn -> Theo dõi Online tự hiện ca, ca huỷ tự ẩn, cảnh báo chưa có ngày (CEO 18/12/2026)
+@pytest.fixture
+def nhom_ton():
+    """Hợp đồng tồn của nhóm để thử; dọn sạch ca và phần sale ghi sau khi thử."""
+    from sqlalchemy import delete
+
+    from app import bao_cao_ngay as bc
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app.db import session_scope
+    from app.models import OnlineCa, TonTheoDoi
+    ton = nt.ton_cua(["ONLINE"])
+    if len(ton) < 2:
+        pytest.skip("database kiểm thử không đủ HĐ tồn của nhóm")
+    oc.dam_bao_bang()
+    nt.dam_bao_bang()
+    ma = list(ton.hop_dong)
+
+    def don():
+        with session_scope() as s:
+            s.execute(delete(OnlineCa).where(OnlineCa.phong_code == bc.PHONG_ONLINE))
+            s.execute(delete(TonTheoDoi).where(TonTheoDoi.hop_dong.in_(ma)))
+    don()
+    yield ton, bc.hom_nay()
+    don()
+
+
+def test_dien_ngay_trien_khai_la_ca_tu_hien_dung_nguoi_va_ghi_chu(nhom_ton):
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    r = ton.iloc[0]
+    ph = ["ONLINE"]
+    assert ot.tu_tao_ca(ph, hom) == 0 and oc.ds_ca(ph, hom) == []                       # chưa điền ngày thì chưa có ca
+    nt.luu(r.hop_dong, {"loai_moc": "hen", "ngay_moc": hom.isoformat(), "ghi_chu": "khách hẹn chiều"}, ph, "kiemthu")
+    assert ot.tu_tao_ca(ph, hom) == 1
+    ca = oc.ds_ca(ph, hom)
+    assert [c["ma"] for c in ca] == [r.hop_dong] and ca[0]["khung"] == "chua" and ca[0]["tt"] == "du_kien"
+    assert ca[0]["acc"] == nt._acc(ton.iloc[:1])[1].iloc[0] and ca[0]["gc"] == "khách hẹn chiều"
+    assert ot.tu_tao_ca(ph, hom) == 0 and len(oc.ds_ca(ph, hom)) == 1                    # gọi lại không tạo thêm
+    assert r.hop_dong not in {m for ds in ot.can_nhap(ph, hom).values() for m in [x["ma"] for x in ds]}
+    d = oc.du_lieu(ph, hom)
+    assert d["tu_ton"] is True and d["hen"] == {} and len(d["ca"]) == 1 and d["moc"].count("|") == 5
+
+
+def test_ca_da_huy_o_nhap_ton_tu_an_va_khong_tinh_vao_so_cho(nhom_ton):
+    from app import bao_cao_ngay as bc
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph = ["ONLINE"]
+    a, b = ton.iloc[0].hop_dong, ton.iloc[1].hop_dong
+    for ma in (a, b):
+        nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    assert ot.tu_tao_ca(ph, hom) == 2
+    nt.luu(a, {"phuong_an": nt.PA_HUY}, ph, "kiemthu")
+    assert ot.go_ca_da_huy(ph) == 1
+    assert [c["ma"] for c in oc.ds_ca(ph, hom)] == [b]
+    assert sum(v["tong"] for v in oc.dem_theo_nguoi(ph, hom).values()) == 1              # số ca chờ / đã online không còn tính HĐ đã huỷ
+    assert ot.tu_tao_ca(ph, hom) == 0                                                     # không tự hiện lại
+    assert a not in {x["ma"] for ds in ot.can_nhap(ph, hom).values() for x in ds}        # huỷ rồi thì không cảnh báo
+    oc.doi_trang_thai(oc.ds_ca(ph, hom)[0]["id"], "da_online", ph, "kiemthu")
+    nt.luu(b, {"phuong_an": nt.PA_HUY}, ph, "kiemthu")
+    assert ot.go_ca_da_huy(ph) == 0 and len(oc.ds_ca(ph, hom)) == 1                      # ca đã online thì giữ
+    assert bc.PHONG_ONLINE in ph
+
+
+def test_huy_ca_o_theo_doi_online_dat_phuong_an_huy_o_nhap_ton(nhom_ton):
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    ot.tu_tao_ca(ph, hom)
+    oc.xoa(oc.ds_ca(ph, hom)[0]["id"], ph, "kiemthu")
+    assert nt.danh_sach(ph).set_index("hop_dong").loc[ma].phuong_an == nt.PA_HUY
+    assert ot.tu_tao_ca(ph, hom) == 0 and oc.ds_ca(ph, hom) == []                        # Nhập tồn vẫn hẹn hôm nay mà ca không bị tạo lại
+
+
+def test_canh_bao_hop_dong_chua_co_ngay_trien_khai_hoac_qua_hen(nhom_ton):
+    from datetime import timedelta
+
+    from app import nhap_ton as nt
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph = ["ONLINE"]
+    if len(ton) < 4:
+        pytest.skip("cần ít nhất 4 HĐ tồn của nhóm")
+    chua, qua, dung, huy = (ton.iloc[i].hop_dong for i in range(4))
+    nt.luu(qua, {"loai_moc": "hen", "ngay_moc": (hom - timedelta(days=2)).isoformat()}, ph, "kiemthu")
+    nt.luu(dung, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    nt.luu(huy, {"phuong_an": nt.PA_HUY}, ph, "kiemthu")
+    can = {x["ma"]: x["vi"] for ds in ot.can_nhap(ph, hom).values() for x in ds}
+    assert can[chua] == "chua" and can[qua] == "qua" and dung not in can and huy not in can
+    assert len(can) == len(ton) - 2                                                      # mọi HĐ còn lại (chưa ghi gì) đều bị nhắc
+    assert ot.can_nhap(ph, hom - timedelta(days=1)) == {} and ot.can_nhap(["IBB7"], hom) == {}   # ngày đã qua / phòng khác: không nhắc
+
+
+def test_nhom_khac_ibb7_van_giu_cach_cu_khong_tu_hien_ca():
+    from app import online_ton as ot
+    assert ot.tu_tao_ca(["IBB7"], ot.bc.hom_nay()) == 0 and ot.go_ca_da_huy(["IBB7"]) == 0
+    ot.huy_theo_ca("KHONGCO999", ["IBB7"], "kiemthu")                                    # không ném lỗi, không ghi gì

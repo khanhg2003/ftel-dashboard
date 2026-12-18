@@ -37,6 +37,7 @@ def khung(dang_chay: bool = False) -> list:
                 html.Div(id="onl-hero"),
                 html.Div(id="onl-msg"),
                 html.Div(id="onl-hen"),
+                html.Div(id="onl-can"),
                 html.Div(id="onl-doi"),
                 html.Div(id="onl-xuly"),
                 html.Div(id="onl-bang"),
