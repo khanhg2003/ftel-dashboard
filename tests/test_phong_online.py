@@ -655,3 +655,12 @@ def test_nhap_ton_ibb8_thu_cot_ten_khach_nhung_giu_dong_tieu_de_cum():
     c = ten(ui._cot(3, ["x"], an_ten=True))
     assert c["headerName"] == "" and c["cellClass"] == "cot-ten-an" and c["maxWidth"] <= 8 and "colSpan" in c
     assert "NHOM" not in c["valueFormatter"]["function"] and "'nhom'" in c["valueFormatter"]["function"]
+
+
+def test_nhap_ton_ibb8_cot_moc_va_phuong_an_rong_ra_ghi_chu_hep_lai():
+    from app.ui.pages import nhapton as ui
+    def lay(an):
+        return {c["field"]: c for c in ui._cot(3, ["x"], an_ten=an)}
+    cu, moi = lay(False), lay(True)
+    assert moi["loai_moc"]["width"] > cu["loai_moc"]["width"] and moi["phuong_an"]["width"] > cu["phuong_an"]["width"]
+    assert moi["ghi_chu"]["flex"] < cu["ghi_chu"]["flex"]

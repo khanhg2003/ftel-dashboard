@@ -109,7 +109,19 @@ def _cot_ten(an: bool) -> dict:
 
 
 def _cot(han: int, pa: list[str], an_ten: bool = False) -> list[dict]:
-    """4 cột sale phải điền mang lớp `o-sale` (nền kem, có vạch ngăn với phần hệ thống tự lấy)."""
+    """4 cột sale phải điền mang lớp `o-sale` (nền kem, có vạch ngăn với phần hệ thống tự lấy). `an_ten` (IBB8): Mốc tick + Phương án rộng ra, Ghi chú hẹp lại (CEO 18/12/2026)."""
+    cot = _cot_goc(han, pa, an_ten)
+    if an_ten:
+        rong = {"loai_moc": (150, 180), "phuong_an": (200, 240)}
+        for c in cot:
+            if c["field"] in rong:
+                c.update(width=rong[c["field"]][0], minWidth=rong[c["field"]][0], maxWidth=rong[c["field"]][1])
+            elif c["field"] == "ghi_chu":
+                c.update(minWidth=150, flex=1.2)
+    return cot
+
+
+def _cot_goc(han: int, pa: list[str], an_ten: bool) -> list[dict]:
     sua = {"editable": {"function": SUA}, "cellClass": "o-sale", "cellClassRules": THIEU}
     return [
         {"field": "hop_dong", "headerName": "Hợp đồng", "pinned": "left", "width": 114, "minWidth": 114,
