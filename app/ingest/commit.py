@@ -35,6 +35,13 @@ def phong_luu_ten_kh() -> set[str]:
     return set((rules_config().get("nhap_ton") or {}).get("phong") or [])
 
 
+def acc_luu_ten_kh() -> set[str]:
+    """Người của nhóm IBB8 (`rules.yml` → `phong_online.acc`) được lưu tên khách khi nhóm bật Nhập tồn VÀ công tắc `luu_ten_khach` (mặc định tắt, chờ chủ app đồng ý).
+    Chỉ đúng các acc đó, không phải cả IBB2."""
+    from app import phong_online as po
+    return set(po.acc_nhom()) if po.luu_ten_khach() else set()
+
+
 def file_hash(path: str | Path) -> str:
     h = hashlib.sha1()
     with open(path, "rb") as f:
@@ -145,6 +152,7 @@ def _fact_rows(res: LoadResult, staff_map: dict, batch_id: int) -> list[dict]:
     df = res.df.copy()
     rows: list[dict] = []
     giu_ten = phong_luu_ten_kh() if res.dataset == "internet" else set()
+    giu_acc = acc_luu_ten_kh() if res.dataset == "internet" else set()
     for r in df.to_dict("records"):
         acc = r.get("acc_nhan_vien", "")
         code, la_ecom = assign_phong(acc, r.get("phong_he_thong"), r.get("cn_ban"),
@@ -152,10 +160,10 @@ def _fact_rows(res: LoadResult, staff_map: dict, batch_id: int) -> list[dict]:
                                      r.get("doi_tuong_kh"), r.get("hop_dong"))
         r["phong_code"] = code
         r["la_ecom"] = la_ecom
-        if not LUU_TEN_KHACH_HANG and code not in giu_ten:
+        r["acc_norm"] = norm_acc(acc)
+        if not LUU_TEN_KHACH_HANG and code not in giu_ten and r["acc_norm"] not in giu_acc:
             # báo cáo không dùng tên khách -> không lưu, tránh mang dữ liệu cá nhân lên cloud
             r["ten_khach_hang"] = None
-        r["acc_norm"] = norm_acc(acc)
         r["batch_id"] = batch_id
         if res.dataset == "fptplay":
             r["la_vvip"] = norm_text(r.get("goi_fpt_play")).lower() in goi_vvip

@@ -49,7 +49,7 @@ ROLE_XEM_NHAN_SU = {"admin", "phong", "nvkd"}
 # chi tiết nhân sự chỉ phòng mình, Ads chỉ khi phòng mình là phòng chạy Ads.
 TRANG_NVKD = {"/baocaongay", "/nhapton", "/soanmail", "/danhba", "/giafpt", "/phong", "/ads", "/taikhoan", "/huongdan"}
 # Tài khoản vai trò "online" (Phòng Online, chốt 07/11/2026) chỉ vào đúng trang này (+ Tài khoản, Hướng dẫn).
-TRANG_ONLINE = {"/phongonline", "/baocaongay", "/soanmail", "/danhba", "/giafpt", "/taikhoan", "/huongdan"}
+TRANG_ONLINE = {"/phongonline", "/baocaongay", "/nhapton", "/soanmail", "/danhba", "/giafpt", "/taikhoan", "/huongdan"}
 PHONG_ADS = "IBB7"
 
 
@@ -146,7 +146,11 @@ class SessionUser(UserMixin):
         return [c for c in bat if c in set(pham_vi)]
 
     def phong_nhap_ton(self) -> list[str]:
-        """Phòng được xem / ghi Nhập tồn."""
+        """Phòng được xem / ghi Nhập tồn. Vai trò "online": Nhập tồn riêng của nhóm IBB8 (mã ảo ONLINE, chốt 18/12/2026), không liên quan IBB7;
+        BGĐ và tài khoản kỹ thuật không có mã này."""
+        if self.role == "online":
+            from app import phong_online as po
+            return [po.MA] if po.nhap_ton_bat() else []
         return self._phong_bat("nhap_ton")
 
     def phong_bao_cao_ngay(self) -> list[str]:

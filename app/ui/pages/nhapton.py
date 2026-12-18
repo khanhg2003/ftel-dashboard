@@ -15,6 +15,7 @@ from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
 from app import nhap_ton as nt
+from app import phong_online as po
 from app.auth import ghi_log
 from app.org import phong_order
 from app.thoi_gian import gio_viet_nam
@@ -71,8 +72,8 @@ def topbar():
 
 
 def _dung_chung() -> bool:
-    """Tài khoản dùng chung của phòng: phải chọn tên mình mới sửa được (chốt 21/09/2026)."""
-    return current_user.role == "nvkd"
+    """Tài khoản dùng chung của phòng (Nhân viên KD, và tài khoản IBB8): phải chọn tên mình mới ghi đúng tên, không xuất Excel / nạp sheet (chốt 21/09/2026)."""
+    return current_user.role in ("nvkd", "online")
 
 
 def _nguoi_ghi(acc) -> tuple[str | None, str | None]:
@@ -158,8 +159,8 @@ def layout():
         return alert("Tài khoản này không dùng mục Nhập tồn.", "bad")
     nt.dam_bao_bang()
     ch = nt.cau_hinh()
-    ten = {p["code"]: p["ten"] for p in phong_order()}
-    xem_tong = current_user.role != "nvkd"
+    ten = {**{p["code"]: p["ten"] for p in phong_order()}, po.MA: po.TEN}
+    xem_tong = not _dung_chung()
     return html.Div([
         html.Div([
             html.Div(field("Phòng", dcc.Dropdown(id="nt-phong", options=[{"label": ten.get(c, c), "value": c}
@@ -402,7 +403,9 @@ def _ten_nguong(ton_tu) -> str:
 # ------------------------------------------------------------------ callbacks
 def _ghi_chu_sang_online(hd, ghi_chu, phong, acc) -> None:
     """Ghi chú tình trạng liên kết hai chiều với ghi chú của ca ở Theo dõi Online (chủ app 13/10/2026): chép sang các ca đang còn của HĐ.
-    Lỗi ở đây không được làm hỏng việc lưu Nhập tồn nên chỉ ghi log."""
+    Lỗi ở đây không được làm hỏng việc lưu Nhập tồn nên chỉ ghi log. Nhóm IBB8 không nối Theo dõi Online (như `online_ton.noi_ton`)."""
+    if po.MA in phong:
+        return
     try:
         from app import online_ca as oc
         oc.ghi_chu_tu_ton(hd, ghi_chu, phong, _nguoi_ghi(acc)[1] or current_user.username)
@@ -411,7 +414,9 @@ def _ghi_chu_sang_online(hd, ghi_chu, phong, acc) -> None:
 
 
 def _ca_theo_moc(hd, phong, acc) -> None:
-    """Đổi mốc Hẹn thi công thì ca của HĐ ở Theo dõi Online dời theo (xem `online_ca.keo_ca_theo_ton`). Lỗi ở đây không làm hỏng việc lưu Nhập tồn."""
+    """Đổi mốc Hẹn thi công thì ca của HĐ ở Theo dõi Online dời theo (xem `online_ca.keo_ca_theo_ton`). Lỗi ở đây không làm hỏng việc lưu Nhập tồn. Nhóm IBB8 không nối Theo dõi Online."""
+    if po.MA in phong:
+        return
     try:
         from app import online_ca as oc
         oc.keo_ca_theo_ton(hd, phong, _nguoi_ghi(acc)[1] or current_user.username)
@@ -569,7 +574,7 @@ def register(app):
     def _excel(_n, code, acc, nhanh, tim, ton_tu):
         # `nt-nhanh` là dcc.Store nên prop là "data": lấy "value" thì luôn rỗng và file xuất ra
         # không theo bộ lọc nhanh đang chọn, dù nút ghi là "Xuất đúng danh sách đang lọc".
-        if current_user.role == "nvkd":
+        if _dung_chung():
             raise PreventUpdate
         xem = nt.loc(nt.danh_sach(_phong_hop_le(code)), acc, nhanh, tim, ton_tu)
         ghi_log("xuat_excel_nhap_ton", f"{code}: {len(xem)} dòng")
@@ -580,7 +585,7 @@ def register(app):
                   Input("nt-file", "contents"), State("nt-file", "filename"), State("nt-phong", "value"),
                   prevent_initial_call=True)
     def _nap_file(noi_dung, ten, code):
-        if not noi_dung or current_user.role == "nvkd":
+        if not noi_dung or _dung_chung():
             raise PreventUpdate
         try:
             kq = nt.nap_sheet(base64.b64decode(noi_dung.split(",", 1)[1]), ten or "", _phong_hop_le(code),

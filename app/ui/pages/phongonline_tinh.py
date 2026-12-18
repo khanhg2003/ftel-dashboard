@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from dash import Input, Output, html
+from dash import Input, Output, State, html
 from dash.exceptions import PreventUpdate
 from flask_login import current_user
 
@@ -16,14 +16,47 @@ from app import phong_online as po
 from app.tinh import NOI_TINH
 from app.ui import ngan_nhan_su as nn
 from app.ui.components import ghi_chu, seg_control
+from app.ui.luoi import SO
 from app.ui.pages.phantich import _dau_the, _graph, _grid
-from app.ui.pages.phantich_tinh import cot_bang_tinh, cot_nv_tinh, hinh_tinh
+from app.ui.pages.phantich_tinh import cot_nv_tinh, hinh_tinh
 
 CHI_SO = {"online": ("Online", "online", "online trong kỳ"), "ban": ("Bán mới", "bán mới", "hợp đồng tạo mới trong kỳ, gồm cả hợp đồng chưa online")}
 
 
+# % online của tỉnh so với mức chung của cả nhóm hợp đồng đang xem: từ mức chung trở lên xanh, thấp hơn dưới 10 điểm vàng, từ 10 điểm đỏ.
+# Tỉnh dưới 5 hợp đồng bán mới thì ít mẫu, để xám. Các điều kiện loại trừ nhau vì dash-ag-grid không đảm bảo thứ tự ưu tiên.
+_TY_LE = {"styleConditions": [
+    {"condition": "params.value == null || params.data.ban < 5", "style": {"color": "#8A94A3"}},
+    {"condition": "params.data.ban >= 5 && params.value >= params.data.ty_le_chung", "style": {"color": "#04843F", "fontWeight": "700"}},
+    {"condition": "params.data.ban >= 5 && params.value < params.data.ty_le_chung && params.value >= params.data.ty_le_chung - 10",
+     "style": {"color": "#8A5A00", "fontWeight": "700"}},
+    {"condition": "params.data.ban >= 5 && params.value < params.data.ty_le_chung - 10", "style": {"color": "#C8372D", "fontWeight": "700"}}]}
+_HUY = {"styleConditions": [{"condition": "params.value > 0", "style": {"color": "#C8372D", "fontWeight": "700"}}]}
+_PCT1 = {"function": "params.value == null ? '–' : params.value.toFixed(1) + '%'"}
+
+
 def _duoc_xem() -> bool:
     return current_user.is_authenticated and current_user.duoc_xem_phong_online
+
+
+def cot_bang_tong_hop() -> list[dict]:
+    """Bảng tỉnh: bán mới chia ra đã online / chờ / hủy, % online, rồi online trong kỳ (xem `phan_tich.bang_tinh_tong_hop`)."""
+    so = {"type": "numericColumn", "valueFormatter": SO, "minWidth": 72, "flex": 1}
+    return [{"field": "tinh", "headerName": "Tỉnh", "pinned": "left", "minWidth": 120, "flex": 1.3},
+            {"field": "ban", "headerName": "Bán mới", **so, "cellStyle": {"fontWeight": "700"},
+             "headerTooltip": "Hợp đồng tạo mới trong kỳ, gồm cả hợp đồng chưa online."},
+            {"field": "da_onl", "headerName": "Đã online", **so,
+             "headerTooltip": "Trong số bán mới ở trên, đã online tính tới ngày đang chọn."},
+            {"field": "cho", "headerName": "Chờ online", **so,
+             "headerTooltip": "Trong số bán mới ở trên, chưa online và chưa hủy.\nCột này là việc cần xử lý."},
+            {"field": "huy", "headerName": "Hủy", **so, "cellStyle": _HUY,
+             "headerTooltip": "Trong số bán mới ở trên, đã hủy trước khi online."},
+            {"field": "ty_le", "headerName": "% online ⓘ", "headerClass": "co-chu-thich", "type": "numericColumn", "minWidth": 84, "flex": 1,
+             "valueFormatter": _PCT1, "cellStyle": _TY_LE,
+             "headerTooltip": "Đã online / Bán mới của tỉnh.\nHợp đồng mới tạo vài ngày nay chưa kịp lắp nên tỷ lệ thấp ở mọi tỉnh: chỉ so tỉnh với mức chung ở dòng cuối.\n"
+                              "Xanh: bằng hoặc cao hơn mức chung. Vàng: thấp hơn dưới 10 điểm. Đỏ: thấp hơn từ 10 điểm. Xám: dưới 5 hợp đồng."},
+            {"field": "online", "headerName": "Online trong kỳ ⓘ", "headerClass": "co-chu-thich", **so, "minWidth": 96,
+             "headerTooltip": "Hợp đồng có ngày online trong kỳ, kể cả hợp đồng bán từ trước.\nVì vậy không bằng cột Đã online."}]
 
 
 def the() -> html.Div:
@@ -36,6 +69,9 @@ def the() -> html.Div:
             html.Div(_graph("po-tinh-bd"), className="chart-col"),
             html.Div(_grid("po-tinh-bang", cao=420, className="ag-theme-quartz ag-theme-ftel luoi-ke"), className="chart-col"),
         ], className="chart-row doi"),
+        ghi_chu("Bảng bên phải gom cả ba con số của mỗi tỉnh, không đổi theo nút Số online / Số bán mới. Bán mới = hợp đồng tạo trong kỳ, chia ra Đã online, Chờ online và Hủy "
+                "(hủy trước khi online). % online = Đã online / Bán mới, so với mức chung ở dòng cuối: tỉnh đỏ là tỉnh cần xử lý hợp đồng chờ. "
+                "Online trong kỳ tính theo ngày online nên gồm cả hợp đồng bán từ trước. Bấm tiêu đề cột để xếp lại.", nhan="Cách đọc bảng tỉnh", style={"margin": "6px 0 0"}),
         html.Div([html.H3("Từng bạn bán ở tỉnh nào", style={"margin": 0, "fontSize": "14px"})], className="the-thanh", style={"margin": "18px 0 6px"}),
         nn.goi_y("Bấm vào tên một bạn để xem chi tiết đầy đủ.", style={"marginBottom": "8px"}),
         ghi_chu("Mỗi dòng một bạn trong nhóm, mỗi cột một tỉnh có số (nhiều trước, kéo ngang để xem hết). Màu theo tỷ trọng trong số của chính người đó: "
@@ -55,14 +91,15 @@ def _ky(ngay_iso: str) -> dict:
 
 def register(app):
     @app.callback(Output("po-tinh-mo-ta", "children"), Output("po-tinh-tom-tat", "children"), Output("po-tinh-bd", "figure"),
-                  Output("po-tinh-bang", "columnDefs"), Output("po-tinh-bang", "rowData"),
+                  Output("po-tinh-bang", "columnDefs"), Output("po-tinh-bang", "rowData"), Output("po-tinh-bang", "dashGridOptions"),
                   Output("po-tinh-nv", "columnDefs"), Output("po-tinh-nv", "rowData"),
-                  Input("po-date", "date"), Input("po-tinh-chi-so", "value"), Input("po-tinh-loai", "value"))
-    def _tinh(ngay_iso, chi_so, loai):
+                  Input("po-date", "date"), Input("po-tinh-chi-so", "value"), Input("po-tinh-loai", "value"),
+                  State("po-tinh-bang", "dashGridOptions"))
+    def _tinh(ngay_iso, chi_so, loai, opts):
         if not _duoc_xem() or not ngay_iso:
             raise PreventUpdate
         theo = chi_so if chi_so in CHI_SO else "online"
-        nhan_cot, nhan_ngan, nhan_dai = CHI_SO[theo]
+        _, nhan_ngan, nhan_dai = CHI_SO[theo]
         ky = _ky(ngay_iso)
         df, df_ck = po.hd_theo_tinh(ky["tu"], ky["den"], theo), po.hd_theo_tinh(*ky["ck"], theo)
         bang = pt.bang_tinh(df, df_ck)
@@ -80,9 +117,13 @@ def register(app):
         x = bang[~bang.noi_tinh] if loai == "ngoai" and len(bang) else bang
         x = x[x.online > 0].head(15)
         mo_ta = f"{po.TEN} · {nhan_dai} {ky['nhan']}, so {ky['ten_ck_day']} · tỉnh theo CN quản lý của hợp đồng (nơi khách ở)"
-        d_nv = df if loai != "ngoai" else df[~df.ma_tinh.isin(NOI_TINH)]
+        loc = (lambda d: d[~d.ma_tinh.isin(NOI_TINH)]) if loai == "ngoai" else (lambda d: d)
+        ban, onl = (df, po.hd_theo_tinh(ky["tu"], ky["den"], "online")) if theo == "ban" else (po.hd_theo_tinh(ky["tu"], ky["den"], "ban"), df)
+        tong_hop, dong_tong = pt.bang_tinh_tong_hop(loc(ban), loc(onl), ky["den"])
+        opts = {**(opts or {}), "pinnedBottomRowData": [dong_tong] if dong_tong else []}
+        d_nv = loc(df)
         mt, tinh = pt.ma_tran_nv_tinh(d_nv, pt.ten_nhan_vien(), {po.phong_goc(): po.TEN})
         mt = mt.drop(columns=["khac"], errors="ignore")
         rows_nv = [{**r, "acc_norm": r["acc_key"]} for r in mt.to_dict("records")] if len(mt) else []
-        return (mo_ta, chips, hinh_tinh(x, ky["ten_ck"]), cot_bang_tinh(ky["ten_ck"], ky["ten_ck_day"], nhan_cot, bam_duoc=False),
-                bang.to_dict("records") if len(bang) else [], [c for c in cot_nv_tinh(tinh, bam_duoc=False) if c["field"] != "phong"], rows_nv)   # cột Phòng thừa: cả nhóm cùng một phòng
+        return (mo_ta, chips, hinh_tinh(x, ky["ten_ck"]), cot_bang_tong_hop(),
+                tong_hop.to_dict("records") if len(tong_hop) else [], opts, [c for c in cot_nv_tinh(tinh, bam_duoc=False) if c["field"] != "phong"], rows_nv)   # cột Phòng thừa: cả nhóm cùng một phòng

@@ -289,7 +289,7 @@ def hd_theo_tinh(tu: str, den: str, chi_phong: list[str] | None = None, theo: st
     chưa online)."""
     from app.tinh import ma_tinh, ten_tinh
     cot = "ngay_tao_hd" if theo == "ban" else "ngay_online"
-    df = pd.read_sql_query(text(f"""SELECT phong_code, cn_quan_ly, goi_dich_vu, quan_huyen, acc_norm, acc_nhan_vien, ngay_online
+    df = pd.read_sql_query(text(f"""SELECT phong_code, cn_quan_ly, goi_dich_vu, quan_huyen, acc_norm, acc_nhan_vien, ngay_online, ngay_huy
                               FROM fact_internet WHERE {cot} >= :tu AND {cot} <= :den"""), engine,
                      params={"tu": tu, "den": den})
     if chi_phong is not None:
@@ -405,6 +405,39 @@ def bang_tinh(df: pd.DataFrame, df_ck: pd.DataFrame) -> pd.DataFrame:
     out["chenh"] = out.online - out.ck
     out["noi_tinh"] = out.ma_tinh.isin(NOI_TINH)
     return out[out.online + out.ck > 0].sort_values(["online", "ck"], ascending=False).reset_index(drop=True)
+
+
+MA_TONG_TINH = "_TONG"
+
+
+def bang_tinh_tong_hop(ban: pd.DataFrame, onl: pd.DataFrame, den: str) -> tuple[pd.DataFrame, dict]:
+    """Dòng = tỉnh, MỘT bảng cho cả ba con số để xử lý tỉnh online thấp (CEO yêu cầu 18/12/2026).
+
+    `ban` = hợp đồng TẠO trong kỳ (`hd_theo_tinh(..., "ban")`), chia thành đã online / hủy / còn chờ tính tới ngày `den`;
+    hủy = hủy TRƯỚC khi online (đúng cách đếm của `thi_truong/dia_ban`). `ty_le` = đã online / bán mới của chính nhóm hợp đồng đó, nên hợp đồng mới
+    tạo vài ngày nay còn chờ lắp làm tỷ lệ thấp ở mọi tỉnh: chỉ so tỉnh với mức chung. `online` = hợp đồng online TRONG kỳ (`hd_theo_tinh(..., "online")`), gồm
+    cả hợp đồng bán từ trước, nên KHÔNG bằng cột đã online. Trả (bảng các tỉnh, dòng tổng); mỗi dòng có `ty_le_chung` để tô màu."""
+    from app.tinh import NOI_TINH
+    cot = ["ma_tinh", "tinh", "ban", "da_onl", "cho", "huy", "ty_le", "online", "noi_tinh", "ty_le_chung"]
+    if ban.empty and onl.empty:
+        return pd.DataFrame(columns=cot), {}
+    hn = pd.Timestamp(den)
+    onl_ngay = pd.to_datetime(ban.ngay_online, errors="coerce")
+    da = onl_ngay.notna() & (onl_ngay <= hn)
+    huy = ~da & pd.to_datetime(ban.ngay_huy, errors="coerce").le(hn)
+    k = ["ma_tinh", "tinh"]
+    g = ban.assign(da_onl=da.astype(int), huy=huy.astype(int)).groupby(k).agg(
+        ban=("da_onl", "size"), da_onl=("da_onl", "sum"), huy=("huy", "sum")) if len(ban) else pd.DataFrame(columns=["ban", "da_onl", "huy"])
+    o = onl.groupby(k).size().rename("online") if len(onl) else pd.Series(dtype=int, name="online")
+    out = pd.concat([g, o], axis=1).fillna(0).astype(int).reset_index()
+    out["cho"] = out.ban - out.da_onl - out.huy
+    tong = {c: int(out[c].sum()) for c in ("ban", "da_onl", "cho", "huy", "online")}
+    chung = round(tong["da_onl"] / tong["ban"] * 100, 1) if tong["ban"] else None
+    out["ty_le"] = pd.Series([round(d / b * 100, 1) if b else None for d, b in zip(out.da_onl, out.ban)], dtype=object)   # None, không phải NaN: ra JSON thành ô trống
+    out["noi_tinh"] = out.ma_tinh.isin(NOI_TINH)
+    out["ty_le_chung"] = chung
+    out = out[out.ban + out.online > 0].sort_values(["ban", "online"], ascending=False).reset_index(drop=True)
+    return out, {"ma_tinh": MA_TONG_TINH, "tinh": "Tất cả tỉnh", **tong, "ty_le": chung, "noi_tinh": None, "ty_le_chung": chung}
 
 
 def ma_tran_tinh_phong(df: pd.DataFrame, thang: str) -> tuple[pd.DataFrame, list[dict]]:

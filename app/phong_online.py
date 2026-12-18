@@ -44,8 +44,26 @@ def khtn_tu_lead() -> bool:
     return bool(_cfg().get("khtn_tu_lead"))
 
 
+def nhap_ton_bat() -> bool:
+    """Tài khoản vai trò "online" có mục Nhập tồn riêng của nhóm (`rules.yml` → `phong_online.nhap_ton`, chốt 18/12/2026). Mã phòng ảo là `MA`."""
+    return bool(_cfg().get("nhap_ton"))
+
+
+def luu_ten_khach() -> bool:
+    """Lưu tên khách hàng của nhóm từ file Internet để Nhập tồn của nhóm hiện tên KH (`rules.yml` → `phong_online.luu_ten_khach`). Mặc định TẮT: chủ app phải đồng ý trước."""
+    return nhap_ton_bat() and bool(_cfg().get("luu_ten_khach"))
+
+
 def la_nguoi_online(acc_norm: str | None) -> bool:
     return (acc_norm or "").strip().lower() in set(acc_nhom())
+
+
+def hop_dong_ton(ten_kh: bool = False) -> pd.DataFrame:
+    """Hợp đồng tồn của nhóm: đúng "Số tồn" của phòng gốc (`phan_tich.hop_dong_ton`), chỉ giữ người trong nhóm. Dùng cho Nhập tồn của nhóm."""
+    from app import phan_tich as pt
+    df = pt.hop_dong_ton([phong_goc()], ten_kh=ten_kh)
+    acc = df.acc_norm.fillna(df.acc_nhan_vien.str.lower())
+    return df[acc.isin(set(acc_nhom()))].reset_index(drop=True)
 
 
 def hd_theo_tinh(tu: str, den: str, theo: str = "online") -> pd.DataFrame:

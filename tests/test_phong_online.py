@@ -68,9 +68,9 @@ def test_quyen_xem_trang():
 
 def test_tai_khoan_online_chi_vao_dung_trang():
     online = _tk("online")
-    for trang in ("/taikhoan", "/huongdan", "/baocaongay", "/soanmail", "/danhba", "/giafpt"):    # báo cáo ngày + 3 công cụ (10/11/2026)
+    for trang in ("/taikhoan", "/huongdan", "/baocaongay", "/soanmail", "/danhba", "/giafpt", "/nhapton"):    # báo cáo ngày + 3 công cụ (10/11/2026) + Nhập tồn (18/12/2026)
         assert online.vao_duoc(trang), trang
-    for trang in ("/", "/phong", "/hr", "/phantich", "/tracking", "/upload", "/quantri", "/ads", "/nhapton", "/dvkh"):
+    for trang in ("/", "/phong", "/hr", "/phantich", "/tracking", "/upload", "/quantri", "/ads", "/dvkh"):
         assert not online.vao_duoc(trang), trang
     assert online.phong_duoc_xem() == [] and online.phong_nhan_su() == []     # không có số chung / nhân sự nào khác
     assert not online.duoc_cau_hinh and not online.duoc_upload and not online.duoc_xem_nhan_su
@@ -322,16 +322,81 @@ def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     luu = {}
     app = SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault("ham", f) or f))
     pt_ui.register(app)
-    kq = luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca")
-    mo_ta, chips, fig, cot_bang, dong, cot_nv, dong_nv = kq
+    kq = luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca", {"suppressCellFocus": True})
+    mo_ta, chips, fig, cot_bang, dong, opts, cot_nv, dong_nv = kq
     assert po.TEN in mo_ta and cot_bang[0]["field"] == "tinh" and "cellClass" not in cot_bang[0]
+    assert [c["field"] for c in cot_bang] == ["tinh", "ban", "da_onl", "cho", "huy", "ty_le", "online"]      # ba con số cùng một bảng
+    assert opts["suppressCellFocus"] and len(opts["pinnedBottomRowData"]) in (0, 1)
     assert all("acc_norm" in r and "ho_ten" in r for r in dong_nv) and len(dong_nv) <= len(po.acc_nhom())
-    ban = luu["ham"](f"{THANG}-{NGAY:02d}", "ban", "ngoai")
-    assert ban[3][1]["headerName"] == "Bán mới"
+    ban = luu["ham"](f"{THANG}-{NGAY:02d}", "ban", "ngoai", {})
+    assert ban[3][1]["headerName"] == "Bán mới" and ban[3] == cot_bang        # bảng không đổi theo nút Số online / Số bán mới
     monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: False)
     from dash.exceptions import PreventUpdate
     with pytest.raises(PreventUpdate):
-        luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca")
+        luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca", {})
+
+
+def test_bang_tinh_tong_hop_chia_ban_thanh_online_huy_cho():
+    """Bán mới = đã online + chờ + hủy (hủy trước khi online); online trong kỳ là số khác, tính theo ngày online (18/12/2026)."""
+    import pandas as pd
+
+    from app import phan_tich as pt
+
+    def hd(tinh, ma, onl, huy):
+        return {"ma_tinh": ma, "tinh": tinh, "ngay_online": onl, "ngay_huy": huy}
+    ban = pd.DataFrame([hd("Đà Nẵng", "DNG", "2026-12-05", None), hd("Đà Nẵng", "DNG", None, None), hd("Đà Nẵng", "DNG", None, "2026-12-07"),
+                        hd("Đồng Nai", "DNI", None, None), hd("Đồng Nai", "DNI", "2026-12-20", None),            # online SAU ngày xem -> còn chờ
+                        hd("Đồng Nai", "DNI", "2026-12-06", "2026-12-17")])                                      # hủy SAU khi đã online -> vẫn là đã online
+    onl = pd.DataFrame([{"ma_tinh": "DNG", "tinh": "Đà Nẵng"}] * 4 + [{"ma_tinh": "BDG", "tinh": "Bình Dương"}] * 2)
+    b, tong = pt.bang_tinh_tong_hop(ban, onl, "2026-12-18")
+    r = b.set_index("tinh")
+    assert list(r.loc["Đà Nẵng", ["ban", "da_onl", "cho", "huy", "online"]]) == [3, 1, 1, 1, 4]
+    assert list(r.loc["Đồng Nai", ["ban", "da_onl", "cho", "huy", "online"]]) == [3, 1, 2, 0, 0]
+    assert list(r.loc["Bình Dương", ["ban", "online"]]) == [0, 2] and r.loc["Bình Dương", "ty_le"] is None      # chỉ có online, chưa bán mới -> không chia cho 0
+    assert (r.ban == r.da_onl + r.cho + r.huy).all()
+    assert tong["tinh"] == "Tất cả tỉnh" and tong["ban"] == 6 and tong["da_onl"] == 2 and tong["huy"] == 1 and tong["online"] == 6
+    assert tong["ty_le"] == 33.3 and set(r.ty_le_chung) == {33.3}
+    assert pt.bang_tinh_tong_hop(ban.iloc[0:0], onl.iloc[0:0], "2026-12-18")[1] == {}
+
+
+def test_nhap_ton_cua_nhom_chi_vao_tai_khoan_online(monkeypatch):
+    """Nhập tồn riêng của nhóm IBB8 (18/12/2026): mã ảo ONLINE, chỉ tài khoản vai trò online; IBB7 và BGĐ không bị đụng."""
+    online, bgd, ky_thuat, nvkd = _tk("online"), _tk("admin"), _tk("admin", username=ADMIN_USERNAME), _tk("nvkd", scope=["IBB7"])
+    assert online.phong_nhap_ton() == ["ONLINE"] and online.duoc_nhap_ton and online.vao_duoc("/nhapton")
+    assert "ONLINE" not in bgd.phong_nhap_ton() and "ONLINE" not in ky_thuat.phong_nhap_ton() and "ONLINE" not in nvkd.phong_nhap_ton()
+    assert nvkd.phong_nhap_ton() == ["IBB7"]
+    monkeypatch.setattr(po, "nhap_ton_bat", lambda: False)                                  # tắt công tắc thì mất mục
+    assert online.phong_nhap_ton() == []
+
+
+def test_nhap_ton_cua_nhom_chi_thay_hop_dong_cua_nhom():
+    from app import nhap_ton as nt
+    from app import phan_tich as pt
+    ton = nt.ton_cua(["ONLINE"], ten_kh=True)
+    goc = pt.hop_dong_ton([po.phong_goc()])
+    assert len(ton) <= len(goc) and set(ton.phong_code) <= {po.phong_goc()}
+    assert set(ton.acc_norm.fillna(ton.acc_nhan_vien.str.lower())) <= set(po.acc_nhom())
+    assert nt.ton_cua(["IBB7"]).equals(pt.hop_dong_ton(["IBB7"]))                           # phòng khác không đổi
+    with_nhom = nt.ton_cua(["IBB7", "ONLINE"])
+    assert len(with_nhom) == len(nt.ton_cua(["IBB7"])) + len(ton)
+
+
+def test_chi_luu_ten_khach_cua_dung_nhom_online_khong_phai_ca_ibb2(monkeypatch):
+    import pandas as pd
+
+    from app.ingest import commit as cm
+    monkeypatch.setattr(cm, "LUU_TEN_KHACH_HANG", False)
+    monkeypatch.setattr(cm, "assign_phong", lambda acc, *a: ("IBB2", False))
+    df = pd.DataFrame([{"hop_dong": "HD1", "acc_nhan_vien": "DNG.MotTM", "ten_khach_hang": "Nguyen Van A"},
+                       {"hop_dong": "HD2", "acc_nhan_vien": "DNG.LongPH", "ten_khach_hang": "Tran Thi B"}])    # cùng IBB2 nhưng không thuộc nhóm
+    assert cm.acc_luu_ten_kh() == set()                                                     # mặc định TẮT: chưa được chủ app đồng ý lưu tên khách
+    monkeypatch.setattr(po, "luu_ten_khach", lambda: True)
+    assert cm.acc_luu_ten_kh() == set(po.acc_nhom())
+    rows = cm._fact_rows(SimpleNamespace(df=df, dataset="internet"), {}, 1)
+    assert [r["ten_khach_hang"] for r in rows] == ["Nguyen Van A", None]
+    monkeypatch.setattr(po, "luu_ten_khach", lambda: False)
+    rows = cm._fact_rows(SimpleNamespace(df=df, dataset="internet"), {}, 1)
+    assert [r["ten_khach_hang"] for r in rows] == [None, None]
 
 
 def test_cot_htkh_la_online_chia_muc_tieu_va_de_trong_khi_chua_co_muc_tieu():

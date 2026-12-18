@@ -85,6 +85,17 @@ def trang_thai(loai: str | None, ngay: date | None, phuong_an: str | None, hom: 
     return "", "", 5
 
 
+def ton_cua(phong: list[str], ten_kh: bool = False) -> pd.DataFrame:
+    """Hợp đồng tồn của các phòng. Mã phòng ảo của nhóm IBB8 (`phong_online.MA`) = người của nhóm trong IBB2 (chốt 18/12/2026)."""
+    from app import phong_online as po
+    ds = list(phong)
+    if po.MA not in ds:
+        return pt.hop_dong_ton(ds, ten_kh=ten_kh)
+    khac = [c for c in ds if c != po.MA]
+    nhom = po.hop_dong_ton(ten_kh=ten_kh)
+    return pd.concat([pt.hop_dong_ton(khac, ten_kh=ten_kh), nhom], ignore_index=True) if khac else nhom
+
+
 def _acc(ton: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
     """(acc hiển thị, acc_norm) của từng HĐ; thiếu acc chuẩn hoá thì lấy acc viết thường."""
     acc = ton.acc_nhan_vien.fillna(ton.acc_norm).fillna("Chưa rõ")
@@ -120,7 +131,7 @@ def danh_sach(phong: list[str]) -> pd.DataFrame:
     """Mỗi dòng một HĐ tồn của các phòng, kèm phần sale đã ghi và cảnh báo. Xếp theo nhân viên, trong nhóm:
     đỏ -> vàng -> chưa cập nhật -> còn lại -> đã triển khai -> huỷ, cùng mức thì HĐ cũ trước."""
     dam_bao_bang()
-    ton = pt.hop_dong_ton(list(phong), ten_kh=True)
+    ton = ton_cua(phong, ten_kh=True)
     if ton.empty:
         return pd.DataFrame()
     ghi = pd.read_sql_query(text("SELECT * FROM ton_theo_doi"), engine)
@@ -251,7 +262,7 @@ def luu(hop_dong: str, truong: dict, phong: list[str], nguoi: str, chi_acc: str 
     cho tên tài khoản dùng chung (nhật ký vẫn ghi tài khoản thật)."""
     dam_bao_bang()
     hop_dong = _nfc(hop_dong)
-    ton = pt.hop_dong_ton(list(phong))
+    ton = ton_cua(phong)
     dong = ton[ton.hop_dong == hop_dong]
     if dong.empty:
         raise LoiNhapTon(f"{hop_dong} không còn trong danh sách tồn (có thể đã online).")
@@ -319,7 +330,7 @@ def nap_sheet(noi_dung: bytes, ten_file: str, phong: list[str], nguoi: str) -> d
     c_moc, c_pa = _cot(df.columns, "mốc"), _cot(df.columns, "phương án", "chốt")
     if not c_hd:
         raise LoiNhapTon("File không có cột Hợp đồng.")
-    ton = set(pt.hop_dong_ton(list(phong)).hop_dong)
+    ton = set(ton_cua(phong).hop_dong)
     ch, hom = cau_hinh(), hom_nay()
     pa_chuan = {_nfc(x).lower().replace("hủy", "huỷ"): x for x in ch["phuong_an"]}
     with session_scope() as s:

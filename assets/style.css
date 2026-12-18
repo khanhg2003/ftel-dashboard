@@ -2778,3 +2778,6 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .tc-chieu { margin-top: 5px; font-size: 12px; line-height: 1.45; }
 .tc-ul { margin: 3px 0 2px; padding-left: 16px; }
 .tc-ul li { margin-bottom: 2px; color: #344054; }
+
+/* Phòng Online - bảng tỉnh (bán / online / hủy): dòng tổng ghim cuối đậm, nền như các dòng tổng khác */
+#po-tinh-bang .ag-floating-bottom .ag-cell { font-weight: 700; background: var(--row-total); }
