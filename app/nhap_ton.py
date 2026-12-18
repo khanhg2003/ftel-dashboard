@@ -118,8 +118,10 @@ def ten_cua(acc_norm: str) -> str | None:
 
 
 def _ten_ngan(ai) -> str:
-    """"Bùi Ngô Anh Thắng" -> "Thắng"; tên tài khoản (không có dấu cách) giữ nguyên."""
+    """"Bùi Ngô Anh Thắng" -> "Thắng"; tên tài khoản (không có dấu cách) giữ nguyên; ghi tự động (`online_ton.AI_TU_DONG`) -> "Tự động" (cắt theo từ cuối thì ra "động)")."""
     ai = str(ai or "").strip()
+    if "(tự động)" in ai:
+        return "Tự động"
     return ai.split()[-1] if " " in ai else ai
 
 

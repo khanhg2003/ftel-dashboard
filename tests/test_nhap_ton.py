@@ -319,3 +319,8 @@ def test_mau_dong_huy_phai_dung_sau_mau_canh_bao():
     css = (Path(__file__).resolve().parent.parent / "assets" / "style.css").read_text(encoding="utf-8")
     assert css.index(".ag-row.dong-suy-nghi") < css.index(".ag-row.dong-do")
     assert css.index(".ag-row.dong-do") < css.index(".ag-row.dong-huy,")
+
+
+def test_ten_ngan_ghi_tu_dong_khong_bi_cat_thanh_dong():
+    from app import nhap_ton as nt
+    assert nt._ten_ngan("Nhập tồn (tự động)") == "Tự động" and nt._ten_ngan("Bùi Ngô Anh Thắng") == "Thắng"
