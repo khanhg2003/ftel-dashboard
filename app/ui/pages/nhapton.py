@@ -98,14 +98,23 @@ def _phong_hop_le(code) -> list[str]:
     return [code]
 
 
-def _cot(han: int, pa: list[str]) -> list[dict]:
+def _cot_ten(an: bool) -> dict:
+    """Cột tên khách. `an` (nhóm IBB8, CEO 18/12/2026): thu thành vạch 6 px và chỉ còn chữ ở dòng tiêu đề cụm nhân viên - dòng đó nằm trong chính cột này
+    (`colSpan` kéo qua các cột bên phải) nên không thể bỏ hẳn cột."""
+    if not an:
+        return {"field": "ten_khach_hang", "headerName": "Tên khách hàng", "minWidth": 130, "flex": 1.5,
+                "tooltipField": "ten_khach_hang", "colSpan": {"function": f"{NHOM} ? 20 : 1"}}
+    return {"field": "ten_khach_hang", "headerName": "", "width": 6, "minWidth": 6, "maxWidth": 6, "resizable": False,
+            "valueFormatter": {"function": f"{NHOM} ? params.value : ''"}, "colSpan": {"function": f"{NHOM} ? 20 : 1"}}
+
+
+def _cot(han: int, pa: list[str], an_ten: bool = False) -> list[dict]:
     """4 cột sale phải điền mang lớp `o-sale` (nền kem, có vạch ngăn với phần hệ thống tự lấy)."""
     sua = {"editable": {"function": SUA}, "cellClass": "o-sale", "cellClassRules": THIEU}
     return [
         {"field": "hop_dong", "headerName": "Hợp đồng", "pinned": "left", "width": 114, "minWidth": 114,
          "maxWidth": 126, "cellClass": "o-dam"},
-        {"field": "ten_khach_hang", "headerName": "Tên khách hàng", "minWidth": 130, "flex": 1.5,
-         "tooltipField": "ten_khach_hang", "colSpan": {"function": f"{NHOM} ? 20 : 1"}},
+        _cot_ten(an_ten),
         {"field": "ngay_tao_hd", "headerName": "Ngày tạo", "width": 74, "minWidth": 74, "maxWidth": 82,
          "valueFormatter": NGAY_DM, "headerTooltip": "Ngày tạo hợp đồng."},
         {"field": "so_ngay_cho", "headerName": "Ngày tồn", "width": 70, "minWidth": 66, "maxWidth": 84,
@@ -210,7 +219,7 @@ def layout():
             ], className="toolbar nt-loc"),
             html.Div([html.H3(id="nt-tieu-de-ds", style={"margin": 0}),
                       html.Div(id="nt-mo-ta", className="desc", style={"margin": "2px 0 0"})], className="the-thanh"),
-            html.Div(bang("nt-luoi", _cot(ch["han_tra_ve"], ch["phuong_an"]), cao=640,
+            html.Div(bang("nt-luoi", _cot(ch["han_tra_ve"], ch["phuong_an"], po.MA in ds), cao=640,
                           lop=f"ag-theme-quartz ag-theme-ftel luoi-ke {nn.lop('ten')}",
                           cot_mac_dinh={"resizable": True, "sortable": False, "suppressMovable": True,
                                         "wrapHeaderText": True},

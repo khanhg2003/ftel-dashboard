@@ -645,3 +645,13 @@ def test_hd_roi_khoi_ton_thi_nhac_kiem_tra_khong_tu_doi_trang_thai(nhom_ton, mon
     monkeypatch.setattr(ot, "_ton", lambda phong: pd.DataFrame(columns=["hop_dong"]))
     assert ot.roi_ton(ph, oc.ds_ca(ph, hom)) == []                                        # chưa nạp file tồn: không nhắc oan
     assert ot.roi_ton(["IBB7"], ca) == []
+
+
+def test_nhap_ton_ibb8_thu_cot_ten_khach_nhung_giu_dong_tieu_de_cum():
+    """IBB8 không hiện cột Tên khách hàng (CEO 18/12/2026) nhưng dòng tiêu đề cụm nhân viên nằm trong cột đó nên chỉ thu hẹp, không bỏ."""
+    from app.ui.pages import nhapton as ui
+    ten = lambda cot: next(c for c in cot if c["field"] == "ten_khach_hang")   # noqa: E731
+    assert ten(ui._cot(3, ["x"]))["headerName"] == "Tên khách hàng"
+    c = ten(ui._cot(3, ["x"], an_ten=True))
+    assert c["headerName"] == "" and c["maxWidth"] <= 8 and "colSpan" in c
+    assert "NHOM" not in c["valueFormatter"]["function"] and "'nhom'" in c["valueFormatter"]["function"]
