@@ -178,7 +178,7 @@ def tu_tao_ca(phong: list[str], ngay: date, ai: str = AI_TU_DONG) -> int:
     n = 0
     for acc, ds in hen_cho_ngay(phong, ngay).items():
         try:
-            n += len(oc.them_nhieu(" ".join(x["ma"] for x in ds), acc, "chua", phong, ai, ngay, xac_nhan=True)["them"])
+            n += len(oc.them_nhieu(" ".join(x["ma"] for x in ds), acc, "chua", phong, ai, ngay, xac_nhan=True, tu_dong=True)["them"])
         except oc.LoiOnline:
             continue                                  # người đó không còn trong danh sách nhân sự đang làm, hoặc mã đã có ca
     return n
@@ -217,6 +217,7 @@ def dong_bo_tu_ton(phong: list[str], ngay: date, ep: bool = False) -> None:
     _lan_cuoi[khoa] = time.monotonic()
     try:
         go_ca_da_huy(phong)
+        nap_moc_tu_ca(phong)
         tu_tao_ca(phong, ngay)
     except Exception:                                  # noqa: BLE001
         logging.getLogger(__name__).exception("Không đồng bộ được ca từ Nhập tồn")
@@ -232,6 +233,57 @@ def huy_theo_ca(ma: str, phong: list[str], ai: str) -> None:
         return                                         # không còn trong tồn (đã online theo file): không có gì để huỷ ở Nhập tồn
 
 
+def _ca_song(phong: list[str], mas=None) -> set[str]:
+    """Mã HĐ đang có ca CÒN SỐNG (không phải đã dời đi) từ hôm nay trở đi ở Theo dõi Online."""
+    with session_scope() as s:
+        q = select(OnlineCa.ma_hd).where(OnlineCa.phong_code.in_(phong), OnlineCa.trang_thai != "doi_mai", OnlineCa.ngay >= bc.hom_nay())
+        if mas is not None:
+            q = q.where(OnlineCa.ma_hd.in_(list(mas)))
+        return set(s.execute(q).scalars())
+
+
+def trong_ton(phong: list[str], mas) -> set[str]:
+    """Trong các mã, những mã ĐANG là hợp đồng tồn của nhóm (đã có dòng ở Nhập tồn). Phòng không tự động thì rỗng."""
+    if not tu_dong(phong):
+        return set()
+    ton = _ton(phong)
+    return set(ton.hop_dong) & set(mas) if not ton.empty else set()
+
+
+def nap_moc_tu_ca(phong: list[str], ai: str = AI_TU_DONG) -> int:
+    """HĐ phát sinh đã có ca rồi mới vào tồn (file Internet sau): Nhập tồn chưa có mốc thì ghi Hẹn thi công theo ngày của ca, khỏi nhắc "chưa điền ngày" oan
+    và để hai nơi cùng một sự thật. Chỉ ghi khi Nhập tồn CHƯA có mốc nào (đã có thì Nhập tồn là gốc). Trả số HĐ đã ghi."""
+    if not tu_dong(phong):
+        return 0
+    ton = _ton(phong)
+    if ton.empty:
+        return 0
+    with session_scope() as s:
+        ca = s.execute(select(OnlineCa.ma_hd, OnlineCa.ngay).where(OnlineCa.phong_code.in_(phong), OnlineCa.ma_hd.in_(list(ton.hop_dong)),
+                                                                    OnlineCa.trang_thai.in_(("du_kien", "dang_lam")), OnlineCa.ngay >= bc.hom_nay())
+                       .order_by(OnlineCa.ngay)).all()
+    moc, n = _moc([m for m, _ in ca]), 0
+    for ma, ngay in dict(reversed(ca)).items():            # ngày sớm nhất thắng
+        x = moc.get(ma)
+        if x and x["loai"] and x["ngay"]:
+            continue
+        n += dong_bo_hen([ma], ngay, phong, ai)
+    return n
+
+
+def ca_theo_phuong_an(ma: str, phong: list[str], ai: str) -> int:
+    """Sale chọn phương án "Đã triển khai" ở Nhập tồn thì ca còn sống của HĐ đó thành "Đã online" (chiều ngược của `dong_bo_tt`), khỏi bấm hai nơi. Trả số ca đã đổi."""
+    from app import online_ca as oc
+    if not tu_dong(phong) or (_moc([ma]).get(ma) or {}).get("pa") != nt.PA_DA_TRIEN_KHAI:
+        return 0
+    with session_scope() as s:
+        ids = list(s.execute(select(OnlineCa.id).where(OnlineCa.ma_hd == ma, OnlineCa.phong_code.in_(phong), OnlineCa.ngay >= bc.hom_nay(),
+                                                       OnlineCa.trang_thai.in_(("du_kien", "dang_lam")))).scalars())
+    for i in ids:
+        oc.doi_trang_thai(i, "da_online", phong, ai)
+    return len(ids)
+
+
 def can_nhap(phong: list[str], ngay: date) -> dict[str, list[dict]]:
     """CẢNH BÁO: HĐ tồn của nhóm mà Nhập tồn chưa có ngày triển khai (`vi` = "chua"), hoặc đã hẹn mà quá ngày vẫn chưa online (`vi` = "qua"): {acc: [{ma, ton, vi}]}.
     Bỏ HĐ đã chọn Huỷ / Đã triển khai và HĐ ghi mốc Trả về (đã có hạn riêng ở Nhập tồn). Chỉ nhóm IBB8, chỉ khi xem hôm nay hoặc ngày sau."""
@@ -241,6 +293,8 @@ def can_nhap(phong: list[str], ngay: date) -> dict[str, list[dict]]:
     if ton.empty:
         return {}
     moc, hom, out = _moc(ton.hop_dong), bc.hom_nay(), {}
+    co_ca = _ca_song(phong, ton.hop_dong)                  # HĐ phát sinh đã xếp ca rồi mới vào tồn: đã có ngày, không nhắc
+    ton = ton[~ton.hop_dong.isin(co_ca)]
     for r in ton.assign(acc=nt._acc(ton)[1]).sort_values("so_ngay_cho", ascending=False).itertuples():
         x = moc.get(r.hop_dong) or {}
         if x.get("pa") in (nt.PA_HUY, nt.PA_DA_TRIEN_KHAI) or (x.get("loai") == "tra_ve" and x.get("ngay")):

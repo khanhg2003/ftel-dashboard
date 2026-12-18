@@ -538,3 +538,85 @@ def test_nhom_khac_ibb7_van_giu_cach_cu_khong_tu_hien_ca():
     from app import online_ton as ot
     assert ot.tu_tao_ca(["IBB7"], ot.bc.hom_nay()) == 0 and ot.go_ca_da_huy(["IBB7"]) == 0
     ot.huy_theo_ca("KHONGCO999", ["IBB7"], "kiemthu")                                    # không ném lỗi, không ghi gì
+
+
+def test_hd_da_co_o_nhap_ton_khong_them_tay_duoc_chi_ca_phat_sinh(nhom_ton):
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    acc = ot.nt._acc(ton.iloc[:1])[1].iloc[0]
+    with pytest.raises(oc.LoiOnline, match="đã có ở Nhập tồn"):
+        oc.them_nhieu(ma, acc, "08-10", ph, "kiemthu", hom)                              # trùng mã với Nhập tồn: không thêm tay được
+    assert oc.ds_ca(ph, hom) == []
+    kq = oc.them_nhieu(f"{ma} PHATSINH1", acc, "08-10", ph, "kiemthu", hom)              # ca phát sinh chưa có ở Nhập tồn vẫn thêm được, mã trùng bị bỏ qua
+    assert kq["them"] == ["PHATSINH1"] and kq["bo_qua"][0][0] == ma
+    assert oc.ton_tat_ca(ph, hom) == {}                                                   # không còn danh sách "Từ HĐ tồn" để bấm thêm
+
+
+def test_doi_ngay_o_theo_doi_online_keo_theo_nhap_ton_va_khong_tao_lai_ca_cu(nhom_ton):
+    from datetime import timedelta
+
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    mai = hom + timedelta(days=1)
+    nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    ot.tu_tao_ca(ph, hom)
+    oc.doi_ngay(oc.ds_ca(ph, hom)[0]["id"], ph, "kiemthu", mai.isoformat())
+    assert ot._moc([ma])[ma]["ngay"] == mai                                               # Nhập tồn đổi ngày hẹn theo
+    assert ot.tu_tao_ca(ph, hom) == 0 and oc.ds_ca(ph, hom) == []                         # hôm nay không tự hiện lại
+    assert [c["ma"] for c in oc.ds_ca(ph, mai)] == [ma]
+    assert ma not in {x["ma"] for ds in ot.can_nhap(ph, hom).values() for x in ds}
+
+
+def test_doi_ngay_o_nhap_ton_keo_ca_theo(nhom_ton):
+    from datetime import timedelta
+
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    mai = hom + timedelta(days=1)
+    nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    ot.tu_tao_ca(ph, hom)
+    import time
+    time.sleep(1.1)
+    nt.luu(ma, {"loai_moc": "hen", "ngay_moc": mai.isoformat()}, ph, "kiemthu")           # sale sửa ngày ở Nhập tồn
+    assert oc.keo_ca_theo_ton(ma, ph, "kiemthu") is True
+    assert oc.ds_ca(ph, hom) == [] and [c["ma"] for c in oc.ds_ca(ph, mai)] == [ma]
+
+
+def test_phuong_an_da_trien_khai_o_nhap_ton_thanh_da_online_o_theo_doi(nhom_ton):
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    nt.luu(ma, {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    ot.tu_tao_ca(ph, hom)
+    nt.luu(ma, {"phuong_an": nt.PA_DA_TRIEN_KHAI}, ph, "kiemthu")
+    assert ot.ca_theo_phuong_an(ma, ph, "kiemthu") == 1
+    assert oc.ds_ca(ph, hom)[0]["tt"] == "da_online"
+    assert ot.ca_theo_phuong_an(ma, ph, "kiemthu") == 0                                    # gọi lại không làm gì
+
+
+def test_ca_phat_sinh_vao_ton_sau_thi_nhap_ton_nhan_ngay_va_khong_bi_nhac(nhom_ton):
+    """HĐ có ca trước, hôm sau mới vào file tồn: Nhập tồn lấy ngày của ca, không báo "chưa điền ngày"."""
+    from app import online_ca as oc
+    from app import online_ton as ot
+    from app.db import session_scope
+    from app.models import OnlineCa
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], ton.iloc[0].hop_dong
+    acc = ot.nt._acc(ton.iloc[:1])[1].iloc[0]
+    with session_scope() as s:                                                            # ca có sẵn (như thêm tay khi HĐ chưa vào tồn), Nhập tồn chưa có mốc
+        s.add(OnlineCa(ngay=hom, phong_code="ONLINE", ma_hd=ma, acc_norm=acc, khung="08-10", khung_dau="08-10", trang_thai="du_kien"))
+    assert ma not in {x["ma"] for ds in ot.can_nhap(ph, hom).values() for x in ds}
+    assert ot.nap_moc_tu_ca(ph) == 1
+    assert ot._moc([ma])[ma]["loai"] == "hen" and ot._moc([ma])[ma]["ngay"] == hom
+    assert ot.nap_moc_tu_ca(ph) == 0
+    assert len(oc.ds_ca(ph, hom)) == 1

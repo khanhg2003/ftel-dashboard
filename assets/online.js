@@ -236,6 +236,7 @@
         const kh = themKhung || (macDinh ? macDinh.ma : '');
         const opt = function (v, t, chon) { return '<option value="' + esc(v) + '"' + (chon ? ' selected' : '') + '>' + esc(t) + '</option>'; };
         return '<div class="onl-them-f">'
+            + (du.tu_ton ? '<div class="onl-them-ghi">Chỉ thêm ca <b>phát sinh</b> chưa có ở Nhập tồn. Hợp đồng đã có ở Nhập tồn thì điền ngày triển khai ở đó, ca sẽ tự hiện.</div>' : '')
             + '<label>Mã hợp đồng<input class="t-ma" type="text" placeholder="VD: DAAAP6381 (dán nhiều mã được)" autocomplete="off"></label>'
             + '<label>Người phụ trách<select class="t-nv" data-act="them-nv">' + opt('', 'Chọn người…', !themNv)
             + du.nv.map(function (n) { return opt(n.a, n.t, n.a === themNv); }).join('') + '</select></label>'
@@ -367,7 +368,7 @@
             return '<button type="button" data-act="them-ton" data-khung="' + esc(k.ma) + '" data-ma="' + esc(x.ma) + '"><b>' + esc(x.ma) + '</b><span>' + (henMa[x.ma] ? '<i>hẹn hôm nay</i> · ' : '')
                 + 'tồn ' + x.ton + ' ngày</span></button>';
         }).join('') + '</div></details>' : '';
-        return '<div class="onl-chan"><input type="text" class="onl-nhap" data-khung="' + esc(k.ma) + '" maxlength="400" autocomplete="off" placeholder="+ Thêm mã HĐ (dán nhiều mã)">' + dd + '</div>';
+        return '<div class="onl-chan"><input type="text" class="onl-nhap" data-khung="' + esc(k.ma) + '" maxlength="400" autocomplete="off" placeholder="' + (du.tu_ton ? '+ Thêm HĐ phát sinh (chưa có ở Nhập tồn)' : '+ Thêm mã HĐ (dán nhiều mã)') + '">' + dd + '</div>';
     }
 
     function veBang(ca, goc) {

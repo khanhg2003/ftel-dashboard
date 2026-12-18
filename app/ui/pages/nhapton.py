@@ -226,14 +226,6 @@ def layout():
                                                       "dong-vang": f"{LA_CA} && params.data.muc == 'vang'"}}),
                      className="nt-laptop"),
             html.Div(id="nt-the", className="nt-dien-thoai"),
-            html.Div("Bấm vào ô để sửa, sửa xong tự lưu. Nhấn Tab để nhảy sang ô kế tiếp: "
-                     "ghi chú → mốc → ngày → phương án, không cần dùng chuột. "
-                     "Gõ nhầm thì Ctrl+Z lùi lại, Ctrl+Shift+Z làm lại. "
-                     "Ô viền cam là mục bắt buộc chưa điền. "
-                     "Bấm đúp vào dòng tên nhân viên (đầu mỗi cụm) để xem hồ sơ bán hàng của người đó. "
-                     "Trong lúc nhập, danh sách giữ nguyên thứ tự - đổi bộ lọc hoặc bấm ô số ở trên "
-                     "để xếp lại theo mức ưu tiên mới.",
-                     className="goi-y-bam nt-laptop"),
         ], className="card"),
 
         _nap_sheet() if xem_tong else None,
@@ -417,7 +409,9 @@ def _ca_theo_moc(hd, phong, acc) -> None:
         from app import bao_cao_ngay as bc
         from app import online_ca as oc
         from app import online_ton as ot
-        oc.keo_ca_theo_ton(hd, phong, _nguoi_ghi(acc)[1] or current_user.username)
+        ten = _nguoi_ghi(acc)[1] or current_user.username
+        oc.keo_ca_theo_ton(hd, phong, ten)
+        ot.ca_theo_phuong_an(hd, phong, ten)
         ot.dong_bo_tu_ton(phong, bc.hom_nay(), ep=True)
     except Exception:                                      # noqa: BLE001
         logging.getLogger(__name__).exception("Không dời được ca %s theo mốc Nhập tồn", hd)

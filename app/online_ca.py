@@ -312,10 +312,11 @@ def tach_ma(chu) -> tuple[list[str], list[str]]:
     return dung, sai
 
 
-def them_nhieu(chu, acc_norm: str, khung_ma: str, phong: list[str], ai: str, ngay: date, ghi_chu: str = "", xac_nhan: bool = False) -> dict:
+def them_nhieu(chu, acc_norm: str, khung_ma: str, phong: list[str], ai: str, ngay: date, ghi_chu: str = "", xac_nhan: bool = False, tu_dong: bool = False) -> dict:
     """Thêm một hoặc nhiều ca cùng nhân viên + khung giờ. Trả {"them": [mã], "bo_qua": [(mã hoặc chữ, lý do)], "hoi": [{ma, loai, ngay}]}.
     Mã đã có trong ngày thì bỏ qua và báo lại, các mã còn lại vẫn thêm. Mã mà Nhập tồn đang hẹn / trả về NGÀY KHÁC thì KHÔNG thêm mà đưa vào "hoi"
-    để trang hỏi sale xác nhận; xác nhận rồi (`xac_nhan=True`) thì thêm và ngày hẹn ở Nhập tồn tự đổi theo (`online_ton`)."""
+    để trang hỏi sale xác nhận; xác nhận rồi (`xac_nhan=True`) thì thêm và ngày hẹn ở Nhập tồn tự đổi theo (`online_ton`).
+    Nhóm IBB8: HĐ ĐÃ có ở Nhập tồn thì KHÔNG thêm tay được (báo lại, ngày triển khai điền ở Nhập tồn, ca tự hiện); chỉ ca phát sinh chưa có ở đó mới thêm tay. `tu_dong=True` là đường tự tạo."""
     dam_bao_bang()
     ma_ds, sai = tach_ma(chu)
     if not ma_ds:
@@ -327,10 +328,14 @@ def them_nhieu(chu, acc_norm: str, khung_ma: str, phong: list[str], ai: str, nga
     xd = {x["ma"]: x for x in ot.xung_dot(ma_ds, ngay, phong)}
     gc_ton = ot.ghi_chu_ton(ma_ds, phong)
     ket = {"them": [], "bo_qua": [(t, "mã không hợp lệ") for t in sai], "hoi": []}
+    da_o_ton = set() if tu_dong else ot.trong_ton(phong, ma_ds)
     sang_ton = {}                                           # mã -> ghi chú mới cần chép sang Nhập tồn
     with session_scope() as s:
         da = {r.ma_hd: r for r in s.execute(select(OnlineCa).where(OnlineCa.ngay == ngay, OnlineCa.phong_code == phong[0])).scalars()}
         for ma in ma_ds:
+            if ma in da_o_ton:
+                ket["bo_qua"].append((ma, "đã có ở Nhập tồn: điền ngày triển khai ở đó, ca sẽ tự hiện"))
+                continue
             if ma in da and da[ma].trang_thai != "doi_mai":
                 ket["bo_qua"].append((ma, "đã có trong ngày"))
                 continue
@@ -595,6 +600,9 @@ def ton_tat_ca(phong: list[str], ngay: date) -> dict[str, list[dict]]:
     """Hợp đồng TỒN (đã ký, chưa online, xem trang Nhập tồn) của từng nhân viên mà hôm nay chưa có ca: {acc: [{ma, ton: số ngày chờ, goi}]}.
     Gửi cả phòng một lần cùng gói dữ liệu để sale chọn mã thay vì gõ. Không lấy tên khách hàng."""
     from app import nhap_ton as nt
+    from app import online_ton as ot
+    if ot.tu_dong(phong):                                  # nhóm IBB8: HĐ tồn không thêm tay được (ca tự hiện từ Nhập tồn)
+        return {}
     ton = nt.ton_cua(list(phong))
     if ton.empty:
         return {}
