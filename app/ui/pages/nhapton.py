@@ -52,7 +52,6 @@ MAU_PA = {lop: f"params.value == '{pa}'" for pa, lop in LOP_PA.items()}
 DONG_HUY = f"{LA_CA} && params.data.phuong_an == '{nt.PA_HUY}'"
 DONG_SUY_NGHI = f"{LA_CA} && params.data.phuong_an == '{nt.PA_SUY_NGHI}'"
 GOI_Y_GHI_CHU = "Nguyên nhân tồn + thời gian hẹn thực tế. Treo, CPTC... cũng ghi ở đây."
-GHI_TEN = "Tick tên mình ở ô Nhân viên để phần \"cập nhật bởi\" ghi đúng tên."
 NHAN_O_NV = {"select_all": "Chọn tất cả", "deselect_all": "Bỏ chọn tất cả", "search": "Tìm tên...",
              "selected_count": "{num_selected} người", "clear_search": "Xoá tìm", "clear_selection": "Bỏ chọn",
              "no_options_found": "Không có tên nào khớp"}
@@ -459,9 +458,7 @@ def register(app):
         dien_thoai = (vw or {}).get("w", 1440) < 768
         loc_ten = " · ".join(x for x in (TEN_LOC[nhanh], _ten_nguong(ton_tu)) if x)
         tieu_de = " · ".join(x for x in (_tieu_de(tong, chon), loc_ten, f"{len(xem)} ca") if x)
-        mo_ta = f"{len(xem)} / {len(df)} hợp đồng của phòng. Số tồn tính theo file Internet mới nhất đã nạp."
-        if _dung_chung() and len(chon) != 1:
-            mo_ta = html.Span([mo_ta, " ", html.I(GHI_TEN)])
+        mo_ta = ""                                # chủ app bỏ dòng "x / y hợp đồng của phòng... tick tên mình" (18/12/2026)
         return (ds_nv, _pham_vi(tong, chon), kpi, dong_nv, opts_nv,
                 [] if dien_thoai else _dong_luoi(xem, len(chon) != 1), no_update,
                 _the(xem) if dien_thoai else [], tieu_de, mo_ta)

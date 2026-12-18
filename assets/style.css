@@ -2795,3 +2795,8 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .onl-can-ma span.qua { border-color: #E9B0A9; color: #8C2A1F; }
 .onl-can-ma span.qua small { color: #B42318; font-weight: 600; }
 .onl-can-ma em { font-size: 12px; color: #8A6A1A; font-style: normal; }
+
+/* Danh sách xổ xuống khi sửa ô (Mốc tick, Phương án, Trạng thái...): luôn nằm trên mọi ô khác, nền đặc, đủ rộng để đọc hết chữ (chủ app báo bị ẩn / mờ 18/12/2026) */
+.ag-theme-ftel .ag-popup-child, .ag-popup .ag-popup-child { z-index: 1000 !important; opacity: 1 !important; background-color: #fff; box-shadow: 0 6px 18px rgba(16, 24, 40, .18); border: 1px solid #D0D5DD; border-radius: 6px; }
+.ag-select-list.ag-popup-child { min-width: 220px !important; }
+.ag-theme-ftel .ag-select-list .ag-list-item { white-space: nowrap; opacity: 1; color: #1D2939; }
