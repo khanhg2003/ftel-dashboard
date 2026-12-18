@@ -2801,3 +2801,10 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .ag-select-list.ag-popup-child { min-width: 220px !important; }
 .ag-theme-ftel .ag-select-list .ag-list-item { white-space: nowrap; opacity: 1; color: #1D2939; }
 .onl-them-ghi { grid-column: 1 / -1; padding: 8px 10px; border-radius: 6px; background: #F1F6FD; color: #344054; font-size: 12.5px; line-height: 1.45; }
+
+/* Theo dõi Online (IBB8): HĐ vừa rời Nhập tồn, nhắc kiểm tra đã online chưa */
+.onl-roi { margin-top: 8px; }
+.onl-roi-ds { display: flex; flex-direction: column; gap: 6px; }
+.onl-roi-dong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.onl-roi-dong .ma { font-variant-numeric: tabular-nums; font-weight: 600; color: #5E4300; min-width: 120px; }
+.onl-roi-dong .nguoi { color: #7A5C12; min-width: 110px; }

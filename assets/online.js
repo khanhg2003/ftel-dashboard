@@ -228,6 +228,21 @@
             }).join('') + '</div>';
     }
 
+    /* Nhóm IBB8: HĐ từng ở Nhập tồn mà nay không còn trong tồn (thường đã online theo file Internet, cũng có thể đã huỷ) nhưng ca vẫn Dự kiến / Đang lắp:
+       KHÔNG tự đổi trạng thái (đoán sai là đếm sai số online), nhắc sale kiểm tra rồi bấm xác nhận một trong hai nút. */
+    function veRoiTon() {
+        if (!du.tu_ton || !du.roi_ton || !du.roi_ton.length) { return ''; }
+        const ds = du.ca.filter(function (c) { return du.roi_ton.indexOf(c.id) >= 0 && (c.tt === 'du_kien' || c.tt === 'dang_lam') && (!loc || c.acc === loc); });
+        if (!ds.length) { return ''; }
+        return '<div class="onl-can onl-roi"><div class="onl-can-tt"><b>' + ds.length + ' hợp đồng không còn trong Nhập tồn: kiểm tra đã online chưa</b>'
+            + '<span>Thường là đã online theo file Internet mới nhất, cũng có thể đã huỷ. Bấm xác nhận để số online khớp.</span></div>'
+            + '<div class="onl-roi-ds">' + ds.map(function (c) {
+                return '<div class="onl-roi-dong"><span class="ma">' + esc(c.ma) + '</span><span class="nguoi">' + esc(tenCua(c.acc)) + '</span>'
+                    + '<button type="button" class="onl-b chinh" data-act="tt" data-id="' + c.id + '" data-val="da_online">✓ Đã online</button>'
+                    + '<button type="button" class="onl-b" data-act="xoa" data-id="' + c.id + '" data-ma="' + esc(c.ma) + '">Hủy ca</button></div>';
+            }).join('') + '</div></div>';
+    }
+
     /* Ca phát sinh trong ngày mà chưa kịp có ở Nhập tồn: ngoài trang chỉ có MỘT nút, bấm mới mở khung 4 ô (mã HĐ, người phụ trách, khung giờ, ghi chú).
        Khung nằm trong hộp thoại `onl-tm` (Python dựng), nội dung vẽ ở đây và không phụ thuộc bộ lọc đang chọn nên chữ đang gõ không bị xoá khi bảng vẽ lại. */
     function veThem() {
@@ -410,6 +425,7 @@
         dat('onl-them', veThem());
         dat('onl-hen', veHen());
         dat('onl-can', veCanNhap());
+        dat('onl-roi', veRoiTon());
         dat('onl-doi', veDoi());
         dat('onl-xuly', veXuLy(goc));
         dat('onl-bang', veBang(ca, goc));

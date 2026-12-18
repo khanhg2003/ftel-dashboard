@@ -620,3 +620,28 @@ def test_ca_phat_sinh_vao_ton_sau_thi_nhap_ton_nhan_ngay_va_khong_bi_nhac(nhom_t
     assert ot._moc([ma])[ma]["loai"] == "hen" and ot._moc([ma])[ma]["ngay"] == hom
     assert ot.nap_moc_tu_ca(ph) == 0
     assert len(oc.ds_ca(ph, hom)) == 1
+
+
+def test_hd_roi_khoi_ton_thi_nhac_kiem_tra_khong_tu_doi_trang_thai(nhom_ton, monkeypatch):
+    """HĐ từng ở Nhập tồn nay không còn trong tồn mà ca vẫn Dự kiến: nhắc xác nhận. HĐ phát sinh chưa từng vào tồn, ca đã online, hoặc file tồn rỗng: không nhắc."""
+    import pandas as pd
+
+    from app import nhap_ton as nt
+    from app import online_ca as oc
+    from app import online_ton as ot
+    ton, hom = nhom_ton
+    ph, ma = ["ONLINE"], list(ton.hop_dong)
+    nt.luu(ma[0], {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    nt.luu(ma[1], {"loai_moc": "hen", "ngay_moc": hom.isoformat()}, ph, "kiemthu")
+    ot.tu_tao_ca(ph, hom)
+    ca = oc.ds_ca(ph, hom)
+    assert len(ca) == 2 and ot.roi_ton(ph, ca) == []                                      # còn trong tồn: không nhắc
+    con = ton[ton.hop_dong != ma[0]]
+    monkeypatch.setattr(ot, "_ton", lambda phong: con)
+    id0 = next(c["id"] for c in ca if c["ma"] == ma[0])
+    assert ot.roi_ton(ph, ca) == [id0]                                                    # rời tồn: nhắc đúng HĐ đó
+    oc.doi_trang_thai(id0, "da_online", ph, "kiemthu")
+    assert ot.roi_ton(ph, oc.ds_ca(ph, hom)) == []                                        # sale đã xác nhận: hết nhắc
+    monkeypatch.setattr(ot, "_ton", lambda phong: pd.DataFrame(columns=["hop_dong"]))
+    assert ot.roi_ton(ph, oc.ds_ca(ph, hom)) == []                                        # chưa nạp file tồn: không nhắc oan
+    assert ot.roi_ton(["IBB7"], ca) == []

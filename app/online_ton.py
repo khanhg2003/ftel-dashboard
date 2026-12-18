@@ -284,6 +284,23 @@ def ca_theo_phuong_an(ma: str, phong: list[str], ai: str) -> int:
     return len(ids)
 
 
+def roi_ton(phong: list[str], ca: list[dict]) -> list[int]:
+    """Id ca (Dự kiến / Đang triển khai) mà HĐ ĐÃ TỪNG ở Nhập tồn (có dòng ghi) nhưng nay không còn trong tồn: thường là đã online theo file Internet, cũng có thể đã huỷ.
+    Không tự đổi trạng thái (đoán sai là đếm sai số online), chỉ để trình duyệt nhắc sale xác nhận. HĐ phát sinh chưa từng vào tồn thì không nhắc.
+    File tồn chưa nạp (rỗng) thì không nhắc, vì khi đó mọi HĐ đều "không còn trong tồn". Chỉ nhóm IBB8."""
+    if not tu_dong(phong):
+        return []
+    song = [c for c in ca if c.get("tt") in ("du_kien", "dang_lam")]
+    ton = _ton(phong)
+    if not song or ton.empty:
+        return []
+    nt.dam_bao_bang()
+    with session_scope() as s:
+        tung = set(s.execute(select(TonTheoDoi.hop_dong).where(TonTheoDoi.hop_dong.in_([c["ma"] for c in song]))).scalars())
+    con = set(ton.hop_dong)
+    return [c["id"] for c in song if c["ma"] in tung and c["ma"] not in con]
+
+
 def can_nhap(phong: list[str], ngay: date) -> dict[str, list[dict]]:
     """CẢNH BÁO: HĐ tồn của nhóm mà Nhập tồn chưa có ngày triển khai (`vi` = "chua"), hoặc đã hẹn mà quá ngày vẫn chưa online (`vi` = "qua"): {acc: [{ma, ton, vi}]}.
     Bỏ HĐ đã chọn Huỷ / Đã triển khai và HĐ ghi mốc Trả về (đã có hạn riêng ở Nhập tồn). Chỉ nhóm IBB8, chỉ khi xem hôm nay hoặc ngày sau."""

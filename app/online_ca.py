@@ -273,7 +273,7 @@ def du_lieu(phong: list[str], ngay: date) -> dict:
         logging.getLogger(__name__).exception("Không đồng bộ được ghi chú Nhập tồn")
     nv = nhan_vien(tuple(phong), ngay.isoformat())
     ca = ds_ca(phong, ngay)
-    return {"ngay": ngay.isoformat(), "hom_nay": bc.hom_nay().isoformat(), "tu_ca": bc.onl_tu_ca_bat(phong), "khung": khung(), "nv": nv, "ca": ca, "hen": ot.hen_cho_ngay(phong, ngay), "tu_ton": ot.tu_dong(phong), "can_nhap": ot.can_nhap(phong, ngay),
+    return {"ngay": ngay.isoformat(), "hom_nay": bc.hom_nay().isoformat(), "tu_ca": bc.onl_tu_ca_bat(phong), "khung": khung(), "nv": nv, "ca": ca, "hen": ot.hen_cho_ngay(phong, ngay), "tu_ton": ot.tu_dong(phong), "can_nhap": ot.can_nhap(phong, ngay), "roi_ton": ot.roi_ton(phong, ca),
             "lech": ot.lech_ngay(ca, ngay, phong),
             "ton": ton_tat_ca(phong, ngay), "doi": ca_doi(phong, ngay), "xa_nhat": bc.ngay_xa_nhat().isoformat(), "moc": moc(phong, ngay)}
 
