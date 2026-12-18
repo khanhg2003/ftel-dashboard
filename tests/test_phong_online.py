@@ -653,5 +653,5 @@ def test_nhap_ton_ibb8_thu_cot_ten_khach_nhung_giu_dong_tieu_de_cum():
     ten = lambda cot: next(c for c in cot if c["field"] == "ten_khach_hang")   # noqa: E731
     assert ten(ui._cot(3, ["x"]))["headerName"] == "Tên khách hàng"
     c = ten(ui._cot(3, ["x"], an_ten=True))
-    assert c["headerName"] == "" and c["maxWidth"] <= 8 and "colSpan" in c
+    assert c["headerName"] == "" and c["cellClass"] == "cot-ten-an" and c["maxWidth"] <= 8 and "colSpan" in c
     assert "NHOM" not in c["valueFormatter"]["function"] and "'nhom'" in c["valueFormatter"]["function"]

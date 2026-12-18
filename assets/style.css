@@ -2808,3 +2808,7 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .onl-roi-dong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .onl-roi-dong .ma { font-variant-numeric: tabular-nums; font-weight: 600; color: #5E4300; min-width: 120px; }
 .onl-roi-dong .nguoi { color: #7A5C12; min-width: 110px; }
+
+/* Nhập tồn IBB8: cột tên khách thu thành vạch 6 px, bỏ viền để không thành đường kẻ thừa cạnh cột Ngày tạo */
+.ag-theme-ftel.luoi-ke .cot-ten-an { border-right: 0 !important; padding: 0 !important; }
+.ag-theme-ftel .ag-header-cell.cot-ten-an::after, .ag-theme-ftel .ag-header-cell.cot-ten-an .ag-header-cell-resize { display: none !important; }

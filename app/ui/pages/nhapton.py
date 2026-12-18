@@ -105,7 +105,7 @@ def _cot_ten(an: bool) -> dict:
         return {"field": "ten_khach_hang", "headerName": "Tên khách hàng", "minWidth": 130, "flex": 1.5,
                 "tooltipField": "ten_khach_hang", "colSpan": {"function": f"{NHOM} ? 20 : 1"}}
     return {"field": "ten_khach_hang", "headerName": "", "width": 6, "minWidth": 6, "maxWidth": 6, "resizable": False,
-            "valueFormatter": {"function": f"{NHOM} ? params.value : ''"}, "colSpan": {"function": f"{NHOM} ? 20 : 1"}}
+            "cellClass": "cot-ten-an", "headerClass": "cot-ten-an", "valueFormatter": {"function": f"{NHOM} ? params.value : ''"}, "colSpan": {"function": f"{NHOM} ? 20 : 1"}}
 
 
 def _cot(han: int, pa: list[str], an_ten: bool = False) -> list[dict]:
