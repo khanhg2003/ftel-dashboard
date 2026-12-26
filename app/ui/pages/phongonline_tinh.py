@@ -1,7 +1,7 @@
 """Phòng Online - thẻ "Bán / online theo tỉnh" (CEO yêu cầu 20/11/2026): khách của nhóm ở tỉnh nào, so cùng kỳ tháng trước, từng bạn bán ở tỉnh nào.
 
 Số liệu đúng như thẻ "Bán theo tỉnh" của Phân tích bán hàng (`phan_tich.hd_theo_tinh` / `bang_tinh` / `ma_tran_nv_tinh`, biểu đồ và cột dùng chung ở
-`phantich_tinh`), chỉ giữ người của nhóm (`phong_online.hd_theo_tinh`). Luỹ kế từ ngày 01 tới ngày chọn ở đầu trang, so cùng kỳ tháng trước.
+`phantich_tinh`), chỉ giữ người của nhóm (`phong_online.hd_theo_tinh`). Theo khoảng ngày chọn ở đầu trang: từ ngày 01 thì so cùng kỳ tháng trước, khoảng khác so khoảng liền trước.
 Quyền như trang Phòng Online (BGĐ và vai trò "online"); callback kiểm lại ở máy chủ."""
 from __future__ import annotations
 
@@ -80,27 +80,29 @@ def the() -> html.Div:
     ], className="card")
 
 
-def _ky(ngay_iso: str) -> dict:
-    """Luỹ kế 01 -> ngày chọn và khoảng cùng kỳ tháng trước (cùng quy tắc `phan_tich.khoang_so_sanh` của trang Phân tích)."""
-    d = date.fromisoformat(ngay_iso)
-    tu, den = d.replace(day=1).isoformat(), d.isoformat()
-    (ck_tu, ck_den), _ = pt.khoang_so_sanh(tu, den)
-    return {"tu": tu, "den": den, "ck": (ck_tu, ck_den), "ten_ck": f"cùng kỳ t{int(ck_tu[5:7]):02d}",
-            "ten_ck_day": f"{ck_tu[8:10]}/{ck_tu[5:7]} - {ck_den[8:10]}/{ck_den[5:7]}", "nhan": f"01 - {d:%d/%m}"}
+def _ky(tu: str, den: str) -> dict:
+    """Khoảng đang xem và khoảng so sánh (cùng quy tắc `phan_tich.khoang_so_sanh` của trang Phân tích)."""
+    d, d_tu = date.fromisoformat(den), date.fromisoformat(tu)
+    (ck_tu, ck_den), luy_ke = pt.khoang_so_sanh(tu, den)
+    return {"tu": tu, "den": den, "ck": (ck_tu, ck_den), "ten_ck": f"cùng kỳ t{int(ck_tu[5:7]):02d}" if luy_ke else "khoảng trước",
+            "ten_ck_day": f"{ck_tu[8:10]}/{ck_tu[5:7]} - {ck_den[8:10]}/{ck_den[5:7]}",
+            "nhan": f"01 - {d:%d/%m}" if luy_ke else f"{d_tu:%d/%m} - {d:%d/%m}"}
 
 
 def register(app):
+    from app.ui.pages.phongonline import khoang_xem
+
     @app.callback(Output("po-tinh-mo-ta", "children"), Output("po-tinh-tom-tat", "children"), Output("po-tinh-bd", "figure"),
                   Output("po-tinh-bang", "columnDefs"), Output("po-tinh-bang", "rowData"), Output("po-tinh-bang", "dashGridOptions"),
                   Output("po-tinh-nv", "columnDefs"), Output("po-tinh-nv", "rowData"),
-                  Input("po-date", "date"), Input("po-tinh-chi-so", "value"), Input("po-tinh-loai", "value"),
-                  State("po-tinh-bang", "dashGridOptions"))
-    def _tinh(ngay_iso, chi_so, loai, opts):
-        if not _duoc_xem() or not ngay_iso:
+                  Input("po-khoang", "start_date"), Input("po-khoang", "end_date"), Input("po-tinh-chi-so", "value"),
+                  Input("po-tinh-loai", "value"), State("po-tinh-bang", "dashGridOptions"))
+    def _tinh(tu, den, chi_so, loai, opts):
+        if not _duoc_xem() or not den:
             raise PreventUpdate
         theo = chi_so if chi_so in CHI_SO else "online"
         _, nhan_ngan, nhan_dai = CHI_SO[theo]
-        ky = _ky(ngay_iso)
+        ky = _ky(*khoang_xem(tu, den)[:2])
         df, df_ck = po.hd_theo_tinh(ky["tu"], ky["den"], theo), po.hd_theo_tinh(*ky["ck"], theo)
         bang = pt.bang_tinh(df, df_ck)
         tong = int(bang.online.sum()) if len(bang) else 0

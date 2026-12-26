@@ -75,9 +75,9 @@ def hd_theo_tinh(tu: str, den: str, theo: str = "online") -> pd.DataFrame:
     return df[acc.isin(set(acc_nhom()))]
 
 
-def bang_nhan_su(thang: str, ngay: int) -> pd.DataFrame:
-    """Bảng nhân sự của nhóm: cùng cột với Báo cáo phòng, hạng và TỔNG tính trong riêng nhóm."""
-    kq = bp.bang_nhan_su(thang, ngay, phong_goc(), acc=acc_nhom())
+def bang_nhan_su(thang: str, ngay: int, tu: str | None = None) -> pd.DataFrame:
+    """Bảng nhân sự của nhóm: cùng cột với Báo cáo phòng, hạng và TỔNG tính trong riêng nhóm. `tu`: xem khoảng tự chọn trong tháng."""
+    kq = bp.bang_nhan_su(thang, ngay, phong_goc(), acc=acc_nhom(), tu=tu)
     kq.loc[kq.loai_dong == "total", "ho_ten"] = f"TỔNG {TEN.upper()}"
     return kq
 
@@ -102,12 +102,18 @@ def dat_muc_tieu_nguoi(thang: str, acc_norm: str, gia_tri, nguoi: str) -> int | 
     return int(so)
 
 
-def so_theo_ngay(thang: str, ngay: int, khoi: str, cong_don: bool = False) -> pd.DataFrame:
-    """Số từng ngày của từng người trong nhóm (cùng bảng với khối "Số bán theo ngày" của Báo cáo phòng)."""
-    df = bang_ngay_theo_acc(thang, khoi, chi_phong=[phong_goc()], den_ngay=ngay, cong_don=cong_don)
+def so_theo_ngay(thang: str, ngay: int, khoi: str, cong_don: bool = False, tu_ngay: int = 1) -> pd.DataFrame:
+    """Số từng ngày của từng người trong nhóm (cùng bảng với khối "Số bán theo ngày" của Báo cáo phòng).
+    Chỉ giữ các ngày từ `tu_ngay`; Tổng và cộng dồn tính trong đúng các ngày đó."""
+    df = bang_ngay_theo_acc(thang, khoi, chi_phong=[phong_goc()], den_ngay=ngay)
+    df = df.drop(columns=[c for c in df.columns if c.isdigit() and int(c) < tu_ngay])
     cot_ngay = [c for c in df.columns if c.isdigit()]
     giu = set(acc_nhom())
     nguoi = df[(df.loai_dong == "data") & df.acc_norm.isin(giu)].copy()
+    nguoi["Tổng"] = nguoi[cot_ngay].sum(axis=1)
+    nguoi = nguoi.sort_values("Tổng", ascending=False, kind="stable")
+    if cong_don:
+        nguoi[cot_ngay] = nguoi[cot_ngay].cumsum(axis=1)
     if not nguoi.empty:
         tong = {c: int(nguoi[c].sum()) for c in cot_ngay}
         tong["Tổng"] = int(nguoi["Tổng"].sum())      # cột Tổng của mỗi người là tổng thật kể cả khi xem cộng dồn
@@ -118,11 +124,12 @@ def so_theo_ngay(thang: str, ngay: int, khoi: str, cong_don: bool = False) -> pd
     return pd.concat([nguoi, pd.DataFrame([dong_tong])], ignore_index=True)
 
 
-def khtn_theo_ngay(thang: str, ngay: int) -> pd.DataFrame:
+def khtn_theo_ngay(thang: str, ngay: int, tu_ngay: int = 1) -> pd.DataFrame:
     """Báo cáo KHTN của từng người trong nhóm, lấy từ ô KHTN ở Báo cáo ngày của nhóm (khách đang theo, chưa lên hợp đồng).
 
     Mỗi dòng một người; cột `d01`... là số KHTN người đó báo từng ngày (None = ngày đó người đó chưa có báo cáo nào, khác hẳn số 0 đã nhập).
-    Cột `hom_nay` / `hom_qua` là hai ngày cuối kỳ, `tb` bình quân các ngày ĐÃ nhập, `cao_nhat`, `so_ngay_nhap`."""
+    Cột `hom_nay` / `hom_qua` là hai ngày cuối kỳ, `tb` bình quân các ngày ĐÃ nhập, `cao_nhat`, `so_ngay_nhap`.
+    Cột ngày, `tb`, `cao_nhat`, `so_ngay_nhap` chỉ tính từ `tu_ngay`."""
     from datetime import date
 
     from sqlalchemy import text
@@ -144,7 +151,9 @@ def khtn_theo_ngay(thang: str, ngay: int) -> pd.DataFrame:
     cot = [f"d{n:02d}" for n in range(1, ngay + 1)]
     so = out[cot].apply(pd.to_numeric, errors="coerce")
     out["hom_nay"] = so[cot[-1]]
-    out["hom_qua"] = so[cot[-2]] if len(cot) > 1 else None
+    out["hom_qua"] = so[cot[-2]] if len(cot) > 1 else None      # ngày liền trước, kể cả khi nằm ngoài khoảng đang xem
+    out = out.drop(columns=cot[:tu_ngay - 1])
+    so = so[cot[tu_ngay - 1:]]
     out["tb"] = so.mean(axis=1).round(1)
     out["cao_nhat"] = so.max(axis=1)
     out["so_ngay_nhap"] = so.notna().sum(axis=1)

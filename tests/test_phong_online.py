@@ -322,18 +322,18 @@ def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     luu = {}
     app = SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault("ham", f) or f))
     pt_ui.register(app)
-    kq = luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca", {"suppressCellFocus": True})
+    kq = luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {"suppressCellFocus": True})
     mo_ta, chips, fig, cot_bang, dong, opts, cot_nv, dong_nv = kq
     assert po.TEN in mo_ta and cot_bang[0]["field"] == "tinh" and "cellClass" not in cot_bang[0]
     assert [c["field"] for c in cot_bang] == ["tinh", "ban", "da_onl", "cho", "huy", "ty_le", "online"]      # ba con số cùng một bảng
     assert opts["suppressCellFocus"] and len(opts["pinnedBottomRowData"]) in (0, 1)
     assert all("acc_norm" in r and "ho_ten" in r for r in dong_nv) and len(dong_nv) <= len(po.acc_nhom())
-    ban = luu["ham"](f"{THANG}-{NGAY:02d}", "ban", "ngoai", {})
+    ban = luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "ban", "ngoai", {})
     assert ban[3][1]["headerName"] == "Bán mới" and ban[3] == cot_bang        # bảng không đổi theo nút Số online / Số bán mới
     monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: False)
     from dash.exceptions import PreventUpdate
     with pytest.raises(PreventUpdate):
-        luu["ham"](f"{THANG}-{NGAY:02d}", "online", "tat_ca", {})
+        luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {})
 
 
 def test_bang_tinh_tong_hop_chia_ban_thanh_online_huy_cho():
@@ -664,3 +664,59 @@ def test_nhap_ton_ibb8_cot_moc_va_phuong_an_rong_ra_ghi_chu_hep_lai():
     cu, moi = lay(False), lay(True)
     assert moi["loai_moc"]["width"] > cu["loai_moc"]["width"] and moi["phuong_an"]["width"] > cu["phuong_an"]["width"]
     assert moi["ghi_chu"]["flex"] < cu["ghi_chu"]["flex"]
+
+
+# ------------------------------------------------------------------ lọc theo khoảng ngày (26/12/2026)
+def test_khoang_xem_chi_trong_mot_thang():
+    from app.ui.pages import phongonline as trang
+    assert trang.khoang_xem("2026-09-05", "2026-09-11") == ("2026-09-05", "2026-09-11", False)
+    assert trang.khoang_xem(None, "2026-09-11") == ("2026-09-01", "2026-09-11", False)
+    assert trang.khoang_xem("2026-09-20", "2026-09-11") == ("2026-09-01", "2026-09-11", False)      # từ ngày sau đến ngày: về luỹ kế
+    assert trang.khoang_xem("2026-08-28", "2026-09-05") == ("2026-09-01", "2026-09-05", True)       # vắt hai tháng: cắt về đầu tháng và báo
+
+
+def test_bang_nhan_su_theo_khoang_khop_bang_tung_ngay_va_so_voi_khoang_lien_truoc():
+    tu, den = 6, NGAY
+    nhom = po.bang_nhan_su(THANG, den, f"{THANG}-{tu:02d}")
+    ngay = po.so_theo_ngay(THANG, den, "online", tu_ngay=tu)
+    assert [c for c in ngay.columns if c.isdigit()] == [str(i) for i in range(tu, den + 1)]
+    theo_nguoi = ngay[ngay.loai_dong == "data"].set_index("acc_norm")["Tổng"]
+    for r in nhom[nhom.loai_dong == "data"].itertuples():
+        assert r.online == int(theo_nguoi.get(r.acc_norm, 0)), r.acc_norm
+    tong = nhom[nhom.loai_dong == "total"].iloc[0]
+    assert tong.online == ngay[ngay.loai_dong == "subtotal"].iloc[0]["Tổng"]
+    # khoảng so sánh = 6 ngày liền trước (31/08 - 05/09), không phải cùng kỳ tháng trước
+    from app import phan_tich as pt
+    truoc = pt.hop_dong_online("2026-08-31", "2026-09-05", ["IBB2"])
+    assert tong.ck_online == int(truoc.acc_norm.isin(po.acc_nhom()).sum())
+    cong_don = po.so_theo_ngay(THANG, den, "online", cong_don=True, tu_ngay=tu)
+    cuoi = cong_don[cong_don.loai_dong == "data"]
+    assert (cuoi[str(den)] == cuoi["Tổng"]).all()
+
+
+def test_bang_nhan_su_tu_ngay_01_giu_nguyen_so_cu():
+    assert po.bang_nhan_su(THANG, NGAY, f"{THANG}-01").equals(po.bang_nhan_su(THANG, NGAY))
+
+
+def test_tieu_de_khi_xem_khoang_tu_chon_bo_cung_ky_va_htkh():
+    from app.ui.pages import phongonline as trang
+    nv = po.bang_nhan_su(THANG, NGAY, f"{THANG}-06")
+    rows, tong = trang.cp.dong_nhan_su(nv)
+    cols = trang._them_muc_tieu(trang._cot_nv(THANG, NGAY, tong, "tat_ca"), rows, tong, THANG, co_htkh=False)
+    trang._doi_tieu_de(cols, f"{THANG}-06", f"{THANG}-{NGAY:02d}")
+    la = [x for c in cols for x in (c.get("children") or [c])]
+    chu = [str(c.get("headerName")) for c in cols + la]
+    assert "TỪ 06/09 ĐẾN 11/09" in chu and "Khoảng trước" in chu and "Bán mới trong khoảng" in chu
+    assert not any("LUỸ KẾ" in x or "Cùng kỳ" in x for x in chu) and not any(c.get("field") == "htkh" for c in la)
+
+
+def test_nut_chon_khoang(monkeypatch):
+    from app.ui.pages import phongonline as trang
+    ngays = [f"{THANG}-{i:02d}" for i in range(1, NGAY + 1)]
+    den = f"{THANG}-{NGAY:02d}"
+    assert trang.chon_ky("po-nhanh", "7ngay", None, den, ngays) == (f"{THANG}-05", den, False)
+    assert trang.chon_ky("po-lui", None, f"{THANG}-06", den, ngays) == (f"{THANG}-05", f"{THANG}-10", False)      # dời cả khoảng
+    assert trang.chon_ky("po-lui", None, f"{THANG}-01", den, ngays) == (f"{THANG}-01", f"{THANG}-10", False)      # đang luỹ kế thì giữ luỹ kế
+    assert trang.chon_ky("po-p-moinhat", None, f"{THANG}-06", f"{THANG}-09", ngays) == (f"{THANG}-01", den, False)
+    assert trang.chon_ky("po-toi", None, f"{THANG}-01", den, ngays) is None
+

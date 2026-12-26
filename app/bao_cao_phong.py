@@ -46,13 +46,15 @@ def phong_cung_nhom(code: str, thang: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ nhân sự
-def bang_nhan_su(thang: str, ngay: int, code: str, acc: list[str] | None = None) -> pd.DataFrame:
+def bang_nhan_su(thang: str, ngay: int, code: str, acc: list[str] | None = None, tu: str | None = None) -> pd.DataFrame:
     """Một dòng = một nhân sự của phòng, kèm dòng TỔNG PHÒNG ở cuối.
 
     `acc` (danh sách acc_norm) chỉ giữ một nhóm nhân sự của phòng đó (Phòng Online gom 5 người của IBB2):
     hạng, TỔNG và mọi tỷ lệ tính lại trong riêng nhóm, các cột còn lại tính y hệt phòng thường.
+    `tu` (trong cùng tháng) đổi số bán sang khoảng tự chọn, khi đó cột cùng kỳ là khoảng liền trước cùng số ngày;
+    số tồn và nhịp có số vẫn là tình trạng tính đến ngày cuối.
     """
-    tu, den = f"{thang}-01", f"{thang}-{ngay:02d}"
+    tu, den = tu or f"{thang}-01", f"{thang}-{ngay:02d}"
     d_den = date.fromisoformat(den)
 
     hd = pt.hop_dong_online(tu, den, [code])
@@ -108,7 +110,7 @@ def bang_nhan_su(thang: str, ngay: int, code: str, acc: list[str] | None = None)
         out["ty_le_mttn"] = (out.mttn / out.online.replace(0, np.nan) * 100).round(0)
 
     # --- cùng kỳ tháng trước (theo acc, dù khi đó ở phòng nào)
-    tu_t, den_t = pt.cung_ky_thang_truoc(thang, ngay)
+    (tu_t, den_t), _ = pt.khoang_so_sanh(tu, den)
     acc_list = list(out.index)
     lich_su = _q("""SELECT acc_norm, ngay_online FROM fact_internet
                     WHERE ngay_online >= :tu AND ngay_online <= :den""",
