@@ -2862,3 +2862,19 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 @media (min-width: 700px) and (max-width: 1180px), (min-width: 1700px) { .bgd-so { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bgd-cuon { overflow-x: auto; }
 .bgd-cuon .bgd-bang th, .bgd-cuon .bgd-bang td { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.bgd-phong { display: grid; grid-template-columns: 82px minmax(30px, 1fr) 62px 38px 48px; align-items: center; gap: 8px; font-size: 12.5px; padding: 2.5px 0; font-variant-numeric: tabular-nums; }
+.bgd-phong .ten { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgd-phong .nen { height: 8px; background: var(--row-sub); border-radius: 4px; overflow: hidden; }
+.bgd-phong .nen i { display: block; height: 100%; background: var(--fpt-blue); }
+.bgd-phong .nen i.do { background: var(--bad); }
+.bgd-phong .nen i.vang { background: var(--warn); }
+.bgd-phong .nen i.xanh { background: var(--fpt-green); }
+.bgd-phong .ghi, .bgd-phong .dat, .bgd-phong .du { text-align: right; white-space: nowrap; }
+.bgd-phong .ghi { color: var(--text-muted); }
+.bgd-phong .dat { font-weight: 700; }
+.bgd-phong .du.do { color: var(--bad); }
+.bgd-phong .du.vang { color: var(--warn); }
+.bgd-phong .du.xanh { color: var(--fpt-green-700); }
+.bgd-phong.dau { color: var(--text-muted); font-size: 11.5px; border-bottom: 1px solid var(--border-strong); padding-bottom: 4px; }
+.bgd-phong.dau .dat { font-weight: 400; }
+.bgd-khac { font-size: 11.5px; color: var(--text-muted); padding-top: 5px; }

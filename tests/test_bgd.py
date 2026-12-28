@@ -141,14 +141,21 @@ def test_khoi_nhan_su_sau_khi_nap(khong_de_lai):
     assert [c["muc"] for c in k["canh_bao"]] == sorted((c["muc"] for c in k["canh_bao"]), key=["do", "vang"].index)
 
 
-def test_khoi_kinh_doanh_khop_bao_cao_tong():
-    from app import overview
+def test_khoi_kinh_doanh_chi_da_nang_va_khop_bao_cao_tong():
+    from app import org, overview
     k = bgd.kinh_doanh()
-    df, _ = overview.bang_tong_quan("2026-09", 11, chi_nhanh="all")
+    ma = org.loc_chi_nhanh(None, "DNG", "2026-09")
+    df, _ = overview.bang_tong_quan("2026-09", 11, chi_phong=ma, chi_nhanh="DNG")
     tong = df[df.loai_dong == "total"].iloc[0]
     assert k["so"][0]["gia_tri"] == f"{int(tong['online']):,}".replace(",", ".")
-    assert len(k["phong"]) == 12 and len(k["canh_bao"]) <= 3
-    assert sum(p["online"] for p in k["phong"]) <= int(tong["online"])
+    ten = {p["ten"] for p in k["phong"]}
+    assert {"IBB1", "IBB7", "KT DNG1", "KT DNG2", "CUS DNG1", "CUS DNG2"} <= ten
+    assert not ten & {"Hội An", "Tam Kỳ", "Núi Thành", "Đại Lộc", "Điện Bàn", "KT QNM", "CUS QNM", "ECOM QNM", "ANCS"}
+    theo_bang = {str(r["phong"]).removeprefix("Phòng "): r for _, r in df[df.loai_dong == "data"].iterrows()}
+    for p in k["phong"]:                                     # % đạt đúng cột của Báo cáo Tổng, không phải số dự báo
+        assert (p["online"], p["mt"], p["dat"]) == tuple(float(theo_bang[p["ten"]][c]) for c in ("online", "mt_internet", "htkh_internet"))
+    assert sum(p["online"] for p in k["phong"]) + k["khac"] == int(tong["online"]) and k["khac"] >= 0
+    assert len(k["canh_bao"]) <= 3
 
 
 def test_chi_ban_giam_doc_duoc_xem():

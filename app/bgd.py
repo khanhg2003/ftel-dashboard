@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 
 from app import ban_tin as bt
-from app import ban_tin_nd, bgd_ky_thuat, bgd_nhan_su, du_bao, metrics
+from app import ban_tin_nd, bgd_ky_thuat, bgd_nhan_su, du_bao, metrics, org, overview, phan_tich
 from app.config import rules_config
 from app.dvkh import insight, so_lieu as sl, tong_quan as tq_dvkh
 from app.thoi_gian import gio_viet_nam
@@ -19,6 +19,8 @@ TOR_DO, TOR_VANG = 50.0, 35.0          # ngưỡng tỷ lệ nghỉ việc: cùn
 NGHI_MOI_DO = 50.0                     # % người nghỉ làm chưa tới 3 tháng
 SO_CU_SAU_NGAY = 7
 TOI_DA_CANH_BAO = 3
+LOAI_BAN = ("IBB", "KT", "CUS", "ECOM")     # đơn vị có bán hàng trong ô Kinh doanh
+MAU_DU_BAO = {du_bao.AN_TOAN: XANH, du_bao.TANG_TOC: VANG, du_bao.RUI_RO: DO}
 
 
 def _ngay(d: date | str | None) -> str:
@@ -50,40 +52,67 @@ def _lech(hien, truoc) -> str:
 
 
 # ------------------------------------------------------------------ Kinh doanh
+def _bang_dng(thang: str, ngay: int, ma: list[str]):
+    """Báo cáo Tổng lọc Đà Nẵng: (bảng, dòng tổng)."""
+    tq, _ = overview.bang_tong_quan(thang, ngay, chi_phong=ma, chi_nhanh="DNG")
+    return tq, tq[tq.loai_dong == "total"].iloc[0]
+
+
+def _phong_dng(tq, db_phong, thang: str) -> list[dict]:
+    """Mọi đơn vị bán hàng Đà Nẵng có mục tiêu (IBB, KT, CUS, ECOM), xếp theo % đã đạt."""
+    loai = {p["code"]: p["loai"] for p in org.phong_order(thang)}
+    du = db_phong.set_index("phong_code")
+    bo = overview.phong_khong_cong_tong()
+    ra = []
+    for _, r in tq[tq.loai_dong == "data"].iterrows():
+        ma = r["phong_code"]
+        if not r["mt_internet"] or ma in bo or loai.get(ma) not in LOAI_BAN:
+            continue
+        ra.append({"ten": str(r["phong"]).removeprefix("Phòng "), "online": int(r["online"]), "mt": int(r["mt_internet"]),
+                   "dat": float(r["htkh_internet"] or 0), "du_bao": du.at[ma, "pct_mt"], "muc": MAU_DU_BAO.get(du.at[ma, "danh_gia"], "")})
+    return sorted(ra, key=lambda x: -x["dat"])
+
+
 def kinh_doanh() -> dict | None:
+    """Chỉ Đà Nẵng (chủ app 28/12/2026): số bằng đúng Báo cáo Tổng khi lọc Đà Nẵng."""
     moi = metrics.ngay_moi_nhat()
     if not moi:
         return None
-    s = bt._so_lieu_bgd(str(moi)[:10])
-    t, db, truoc = s["tong"], s["du_bao"], s["truoc"]
-    online, mt = int(t["online"] or 0), int(db["mt"] or 0)
-    muc_db = {du_bao.AN_TOAN: XANH, du_bao.TANG_TOC: VANG, du_bao.RUI_RO: DO}.get(db["danh_gia"], "")
+    d = date.fromisoformat(str(moi)[:10])
+    thang, ngay = f"{d:%Y-%m}", d.day
+    ma = org.loc_chi_nhanh(None, "DNG", thang)
+    tq, t = _bang_dng(thang, ngay, ma)
+    du = du_bao.du_bao_thang(thang, ngay, ma)
+    db = du[du.phong_code == "TOTAL"].iloc[0]
+    pm = metrics.prev_month(thang)
+    truoc = _bang_dng(pm, min(ngay, metrics.month_range(pm)[2]), ma)[1]
+    truoc = truoc if float(truoc["online"] or 0) > 0 else None
+    online, mt = int(t["online"] or 0), int(t["mt_internet"] or 0)
+    muc_db = MAU_DU_BAO.get(db["danh_gia"], "")
     vvip, camera = t["vvip_ty_le"], _pct(t["camera"], t["online"])
     vvip_cu = None if truoc is None else truoc["vvip_ty_le"]
     camera_cu = None if truoc is None else _pct(truoc["camera"], truoc["online"])
     so = [
-        _o("Online luỹ kế", bt._so(online), f"{insight._p(_pct(online, mt), 0)} mục tiêu {bt._so(mt)} · cùng kỳ {_lech(online, t['ck_online']) or '–'}",
+        _o("Online luỹ kế", bt._so(online), f"{insight._p(t['htkh_internet'], 0)} mục tiêu {bt._so(mt)} · cùng kỳ {_lech(online, t['ck_online']) or '–'}",
            DO if online < float(t["ck_online"] or 0) else XANH),
         _o("Dự báo cuối tháng", f"{bt._so(db['du_bao'])} ({bt._so(db['du_bao_nhip'])})",
            f"{insight._p(db['pct_mt'], 0)} mục tiêu · {db['danh_gia']}", muc_db),
         _o("Bán kèm V.VIP", insight._p(vvip, 0), f"tháng trước {insight._p(vvip_cu, 0)}" if vvip_cu is not None else ""),
         _o("Camera / online", insight._p(camera, 0), f"tháng trước {insight._p(camera_cu, 0)}" if camera_cu is not None else ""),
     ]
-    phong = [{"ten": str(r["phong"]), "online": int(r["luy_ke"]), "mt": int(r["mt"]), "du_bao": r["pct_mt"],
-              "muc": {du_bao.AN_TOAN: XANH, du_bao.TANG_TOC: VANG, du_bao.RUI_RO: DO}.get(r["danh_gia"], "")}
-             for _, r in s["phong"].iterrows() if r["mt"] and r["phong_code"] in ban_tin_nd._ma_ban_hang(s)]
-    phong.sort(key=lambda x: -(x["du_bao"] or 0))
-    ton_lau, _ = ban_tin_nd._ton_lau_theo_phong(s)
+    phong = _phong_dng(tq, du[du.phong_code != "TOTAL"], thang)
+    ton = phan_tich.hop_dong_ton()
+    ton_lau = int((ton["phong_code"].isin(ma) & (ton["so_ngay_cho"] >= ban_tin_nd.TON_QUA_NGAY)).sum())
     canh_bao = []
     if mt and db["danh_gia"] != du_bao.AN_TOAN:
         canh_bao.append((muc_db, f"Cần {bt._so(db['can_moi_ngay'])} online mỗi ngày để đạt mục tiêu, đang {insight._s(db['tb_ngay'])}."))
-    rui_ro = [p for p in phong if p["muc"] == DO]
+    rui_ro = sorted((p for p in phong if p["muc"] == DO), key=lambda p: p["du_bao"] or 0)
     if rui_ro:
-        thap = ", ".join(f"{p['ten']} {insight._p(p['du_bao'], 0)}" for p in rui_ro[-3:][::-1])
-        canh_bao.append((DO, f"{len(rui_ro)}/{len(phong)} phòng bán hàng rủi ro. Thấp nhất: {thap}."))
+        thap = ", ".join(f"{p['ten']} {insight._p(p['du_bao'], 0)}" for p in rui_ro[:3])
+        canh_bao.append((DO, f"{len(rui_ro)}/{len(phong)} phòng rủi ro theo dự báo. Thấp nhất: {thap}."))
     if ton_lau:
         canh_bao.append((VANG, f"{bt._so(ton_lau)} hợp đồng chờ online từ {ban_tin_nd.TON_QUA_NGAY} ngày (tổng tồn {bt._so(t['so_ton'])})."))
-    return {"ngay": _ngay(moi), "so": so, "phong": phong, "canh_bao": _xep(canh_bao)}
+    return {"ngay": _ngay(moi), "so": so, "phong": phong, "khac": online - sum(p["online"] for p in phong), "canh_bao": _xep(canh_bao)}
 
 
 # ------------------------------------------------------------------ Dịch vụ khách hàng

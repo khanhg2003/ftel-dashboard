@@ -71,13 +71,22 @@ def _trong(chu: str):
     return html.Div(chu, className="bgd-trong")
 
 
+def _dong_phong(ten: str, rong: float, muc: str, so: str, dat: str, du_bao: str, lop: str = ""):
+    thanh = html.Div(html.I(style={"width": f"{max(0.0, min(rong, 100.0)):.1f}%"}, className=muc), className="nen") if not lop else html.Span()
+    return html.Div([html.Span(ten, className="ten"), thanh, html.Span(so, className="ghi"), html.Span(dat, className="dat"),
+                     html.Span(du_bao, className=f"du {muc}".strip())], className=f"bgd-phong {lop}".strip())
+
+
 def _kd(d):
     if d is None:
         return _khung("Kinh doanh", "", _lien_ket("", "/"), [_trong("Chưa có số bán hàng.")])
-    thanh = [_thanh(p["ten"], p["du_bao"] or 0, p["muc"], f"{_p(p['du_bao'], 0)} · {_so(p['online'])}/{_so(p['mt'])}") for p in d["phong"]]
-    return _khung("Kinh doanh", f"số tới {d['ngay']}", _lien_ket("", "/"), [
+    dong = [_dong_phong("Phòng", 0, "", "Online / MT", "Đạt", "Dự báo", "dau")]
+    dong += [_dong_phong(p["ten"], p["dat"], p["muc"], f"{_so(p['online'])}/{_so(p['mt'])}", _p(p["dat"], 0), _p(p["du_bao"], 0))
+             for p in d["phong"]]
+    khac = html.Div(f"Tổng Đà Nẵng còn {_so(d['khac'])} online ngoài các phòng trên (ANCS, chưa gán phòng).", className="bgd-khac") if d["khac"] else None
+    return _khung("Kinh doanh", f"Đà Nẵng · số tới {d['ngay']}", _lien_ket("", "/"), [
         _so_chinh(d["so"]),
-        html.Div([html.H4("Phòng bán hàng: dự báo % mục tiêu · online / mục tiêu"), *thanh], className="bgd-phan"),
+        html.Div([html.H4("Theo phòng (màu theo dự báo cuối tháng)"), *dong, khac], className="bgd-phan"),
         _canh_bao(d["canh_bao"])])
 
 
