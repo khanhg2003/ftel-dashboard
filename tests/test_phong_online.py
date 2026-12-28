@@ -320,20 +320,22 @@ def test_the_theo_tinh_dung_duoc_va_callback_tra_du_cot(monkeypatch):
     from app.ui.pages import phongonline_tinh as pt_ui
     monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: True)
     luu = {}
-    app = SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault("ham", f) or f))
+    app = SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault(f.__name__, f) or f))
     pt_ui.register(app)
-    kq = luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {"suppressCellFocus": True})
+    kq = luu["_tinh"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {"suppressCellFocus": True})
     mo_ta, chips, fig, cot_bang, dong, opts, cot_nv, dong_nv = kq
     assert po.TEN in mo_ta and cot_bang[0]["field"] == "tinh" and "cellClass" not in cot_bang[0]
     assert [c["field"] for c in cot_bang] == ["tinh", "ban", "da_onl", "cho", "huy", "ty_le", "online"]      # ba con số cùng một bảng
     assert opts["suppressCellFocus"] and len(opts["pinnedBottomRowData"]) in (0, 1)
     assert all("acc_norm" in r and "ho_ten" in r for r in dong_nv) and len(dong_nv) <= len(po.acc_nhom())
-    ban = luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "ban", "ngoai", {})
+    mo_ta2, dong_nv2, ghim = luu["_nhan_su"](f"{THANG}-01", f"{THANG}-{NGAY:02d}")                              # bảng tổng quan từng bạn: luôn đủ người của nhóm + dòng tổng
+    assert po.TEN in mo_ta2 and {r["acc_norm"] for r in dong_nv2} == set(po.acc_nhom()) and (not ghim or ghim[0]["ho_ten"] == "Cả nhóm")
+    ban = luu["_tinh"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "ban", "ngoai", {})
     assert ban[3][1]["headerName"] == "Bán mới" and ban[3] == cot_bang        # bảng không đổi theo nút Số online / Số bán mới
     monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: False)
     from dash.exceptions import PreventUpdate
     with pytest.raises(PreventUpdate):
-        luu["ham"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {})
+        luu["_tinh"](f"{THANG}-01", f"{THANG}-{NGAY:02d}", "online", "tat_ca", {})
 
 
 def test_bang_tinh_tong_hop_chia_ban_thanh_online_huy_cho():
@@ -720,3 +722,58 @@ def test_nut_chon_khoang(monkeypatch):
     assert trang.chon_ky("po-p-moinhat", None, f"{THANG}-06", f"{THANG}-09", ngays) == (f"{THANG}-01", den, False)
     assert trang.chon_ky("po-toi", None, f"{THANG}-01", den, ngays) is None
 
+
+def test_bang_nhan_su_tong_hop_dem_ban_online_huy_va_tinh_top():
+    import pandas as pd
+
+    from app import phan_tich as pt
+
+    def hd(acc, cn, onl=None, huy=None):
+        return {"acc_norm": acc, "acc_nhan_vien": acc, "cn_quan_ly": cn, "ngay_online": onl, "ngay_huy": huy}
+    ban = pd.DataFrame([hd("a", "DNG_01", "2026-12-02"), hd("a", "DNG_01"), hd("a", "BTN", None, "2026-12-05"), hd("a", "BTN", "2026-12-20"),
+                        hd("b", "DNI_01", "2026-12-03")])
+    from app.tinh import ma_tinh, ten_tinh
+    ban["ma_tinh"] = [ma_tinh(x) for x in ban.cn_quan_ly]
+    ban["tinh"] = [ten_tinh(m) for m in ban.ma_tinh]
+    onl = ban[ban.ngay_online.notna()]
+    bang, tong = pt.bang_nhan_su_tong_hop(ban, onl, "2026-12-10", {"a": "An"}, ["a", "b", "c"])
+    a = bang[bang.acc_norm == "a"].iloc[0]
+    assert (a.ban, a.da_onl, a.cho, a.huy) == (4, 1, 2, 1)                       # online 20/12 chưa tới ngày 10/12 nên tính là chờ
+    assert a.ty_le == 25.0 and a.ty_huy == 25.0
+    c = bang[bang.acc_norm == "c"].iloc[0]                                        # người chưa bán vẫn có dòng, ô tỷ lệ trống
+    assert c.ban == 0 and c.ty_le is None and c.ho_ten == "c"
+    assert (tong["ban"], tong["da_onl"], tong["huy"], tong["cho"]) == (5, 2, 1, 2) and tong["ty_le"] == 40.0
+
+
+def test_trang_phong_online_dung_duoc_the_nhan_su():
+    from app.ui.pages import phongonline_tinh as pt_ui
+    the = pt_ui.the_nhan_su()
+    assert "po-nvth" in repr(the) and [c["field"] for c in pt_ui.cot_nhan_su()][:2] == ["ho_ten", "ban"]
+
+
+def test_chi_tiet_mot_nguoi_theo_tinh_dung_voi_dong_cua_nguoi_do(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.ui.pages import phongonline_tinh as pt_ui
+    monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: True)
+    luu = {}
+    pt_ui.register(SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault(f.__name__, f) or f)))
+    acc = po.acc_nhom()[0]
+    cls, tieu_de, than = luu["_chi_tiet_nguoi"]([{"acc_norm": acc, "ho_ten": "Bạn A"}], f"{THANG}-01", f"{THANG}-{NGAY:02d}")
+    assert cls == "modal mo" and "Bạn A" in tieu_de and than
+    assert luu["_chi_tiet_nguoi"]([], f"{THANG}-01", f"{THANG}-{NGAY:02d}")[0] == "modal"
+    assert luu["_chi_tiet_nguoi"]([{"acc_norm": "khong.phai.nguoi.nhom", "ho_ten": "X"}], f"{THANG}-01", f"{THANG}-{NGAY:02d}")[0] == "modal"
+    assert luu["_dong_chi_tiet"](1, None) == ("modal", [])
+
+
+def test_the_tung_ban_theo_dung_khoang_ngay_dang_chon(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.ui.pages import phongonline_tinh as pt_ui
+    monkeypatch.setattr(pt_ui, "_duoc_xem", lambda: True)
+    luu = {}
+    pt_ui.register(SimpleNamespace(callback=lambda *a, **k: (lambda f: luu.setdefault(f.__name__, f) or f)))
+    for tu in (f"{THANG}-01", f"{THANG}-06"):
+        mo_ta, dong, _ = luu["_nhan_su"](tu, f"{THANG}-{NGAY:02d}")
+        assert sum(r["ban"] for r in dong) == len(po.hd_theo_tinh(tu, f"{THANG}-{NGAY:02d}", "ban"))
+        assert sum(r["online"] for r in dong) == len(po.hd_theo_tinh(tu, f"{THANG}-{NGAY:02d}", "online")) and f"{tu[8:10]}" in mo_ta

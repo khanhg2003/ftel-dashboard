@@ -281,6 +281,8 @@ def layout(ky: dict | None = None):
                 *DINH_NGHIA[2:]]),
         ], className="card"),
 
+        phongonline_tinh.the_nhan_su(),
+
         phongonline_tinh.the(),
 
         html.Div([

@@ -104,7 +104,9 @@ from app.api_lead import bp as _api_lead  # noqa: E402
 from app.api_thuyet_trinh import bp as _api_thuyet_trinh  # noqa: E402
 from app.api_thi_truong import bp as _api_thi_truong  # noqa: E402
 from app.api_inside import bp as _api_inside  # noqa: E402
+from app.api_bang_tv import bp as _api_bang_tv  # noqa: E402
 
+server.register_blueprint(_api_bang_tv)
 server.register_blueprint(_api_thi_truong)
 server.register_blueprint(_api_inside)
 
@@ -129,6 +131,8 @@ def _bat_buoc_dang_nhap():
     if path == "/api/inside/dong-bo":         # tiện ích đồng bộ từ inside.fpt.net: tự xác thực bằng mã đồng bộ (app/api_inside.py)
         return None
     if path.startswith("/api/lead/"):         # cron cảnh báo SLA lead + webhook Messenger/Zalo nhận lead: tự xác thực (app/api_lead.py)
+        return None
+    if path.startswith("/tv/"):               # màn hình TV bảng thi đua, chỉ xem: xác thực bằng mã trong link (app/api_bang_tv.py)
         return None
     if path.startswith(("/thi-truong/s", "/thi-truong/nen/", "/api/thi-truong/")):   # trang + đường ghi điểm của sale đi thị trường: xác thực bằng mã trong link cá nhân (app/api_thi_truong.py)
         return None
@@ -581,13 +585,13 @@ def _register_pages():
     from app import phan_hoi
 
     from app.ui.pages import ads as ads_page
-    from app.ui.pages import baocaongay, danhba, giafpt, nhapton, quantri_ban_tin, soanmail
+    from app.ui.pages import baocaongay, danhba, giafpt, nhapton, quantri_ban_tin, quantri_bang_tv, soanmail
     from app.ui.pages import dvkh as dvkh_page
     from app.ui.pages import phongonline, thitruong, thuyettrinh, trolydh
     from app.ui.pages import leads as leads_page
     for mod in (dvkh_page, tongquan, phong, phongonline, leads_page, phantich, tracking, sosanh, dienbien, hr_page, chatluong, upload, quantri,
                 settings_page, huongdan, taikhoan, tro_ly, ads_page, nhapton, baocaongay, ngan_nhan_su,
-                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, trolydh, thuyettrinh, thitruong):
+                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, quantri_bang_tv, trolydh, thuyettrinh, thitruong):
         mod.register(app)
 
 

@@ -32,7 +32,7 @@ TRANG_THAI_TK = ["Đang dùng", "Ngừng dùng"]
 
 TAB = [("user", "Tài khoản"), ("staff", "Danh mục nhân sự"), ("cocau", "Cơ cấu tổ chức"),
        ("chitieu", "Chỉ tiêu"), ("nhatky", "Nhật ký"), ("ai", "Trợ lý AI"), ("phanhoi", "Phản hồi"),
-       ("bantin", "Bản tin Zalo")]
+       ("bantin", "Bản tin Zalo"), ("bangtv", "Bảng TV")]
 
 
 def topbar():
@@ -116,7 +116,7 @@ def _hop_thoai_staff():
 def layout(tab: str | None = None):
     from app import phan_hoi
     from app.ui import tro_ly
-    from app.ui.pages import quantri_ban_tin
+    from app.ui.pages import quantri_ban_tin, quantri_bang_tv
     from app.ui.pages import settings as st
     tab = tab if tab in dict(TAB) else "user"
     an = {"display": "none"}
@@ -192,6 +192,7 @@ def layout(tab: str | None = None):
         tro_ly.pane_cau_hinh(tab),
         phan_hoi.pane_quan_tri(tab),
         quantri_ban_tin.pane(tab),
+        quantri_bang_tv.pane(tab),
     ])
 
 

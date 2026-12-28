@@ -99,6 +99,18 @@ phong_online:
   khtn_tu_lead: true          # KHTN của Báo cáo ngày nhóm tự đếm từ Lead Online (số lead đang mở), không gõ tay (chốt 19/11/2026)
   acc: [dng.hieunt310, dng.haoctp2, dng.mottm, dng.thutu, dng.vannhk, dng.tungthh]   # Ngô Trung Hiếu, Cao Trần Phong Hào, Trần Thị Mi Mơ, Trần Uyên Thư, Nguyễn Hà Khánh Vân, TungTHH (thêm 20/11/2026)
 
+# Bảng thi đua chiếu TV (app/bang_tv.py, chốt 28/12/2026): 8 phòng = IBB1..IBB7 và IBB8. IBB8 tự thêm từ `phong_online` và
+# được TRỪ khỏi IBB2 riêng ở bảng này (các trang khác vẫn tính trong IBB2).
+bang_tv:
+  phong: [IBB1, IBB2, IBB3, IBB4, IBB5, IBB6, IBB7]
+  tru_muc_tieu_ibb8: true      # trừ luôn mục tiêu IBB8 khỏi mục tiêu IBB2 (false = IBB2 giữ nguyên mục tiêu)
+  top: 10
+  giay_dien_lai: 45            # bao nhiêu giây thì diễn lại hiệu ứng vào sân
+  thong_diep: Kick Off Tháng 1 DNG        # thông điệp chính: chữ lớn màu trắng
+  thong_diep_phu: Quyết tâm về đích!      # thông điệp phụ: chữ vàng nhỏ hơn, ngay bên dưới
+  # tên ba bảng nằm sẵn trong ảnh nền app/bang_tv_web/nen.jpg
+  dia_danh: ĐÀ NẴNG
+
 nhap_ton:
   phong: [IBB7]
   han_tra_ve_ngay: 3

@@ -410,6 +410,41 @@ def bang_tinh(df: pd.DataFrame, df_ck: pd.DataFrame) -> pd.DataFrame:
 MA_TONG_TINH = "_TONG"
 
 
+def _da_online_huy(ban: pd.DataFrame, den: str) -> tuple[pd.Series, pd.Series]:
+    """Hợp đồng bán mới nào đã online / đã hủy trước khi online, tính tới ngày `den` (cùng cách đếm của `thi_truong/dia_ban`)."""
+    hn = pd.Timestamp(den)
+    onl_ngay = pd.to_datetime(ban.ngay_online, errors="coerce")
+    da = onl_ngay.notna() & (onl_ngay <= hn)
+    return da, ~da & pd.to_datetime(ban.ngay_huy, errors="coerce").le(hn)
+
+
+def bang_nhan_su_tong_hop(ban: pd.DataFrame, onl: pd.DataFrame, den: str, ten_nv: dict, acc_ds: list[str]) -> tuple[pd.DataFrame, dict]:
+    """Dòng = một nhân sự, MỘT bảng nhìn tổng quan (CEO yêu cầu 21/12/2026): bán mới chia ra đã online / chờ / hủy, % online, % hủy và online trong kỳ.
+    `ban` / `onl` như `bang_tinh_tong_hop`; `acc_ds` là mọi người của nhóm (người chưa bán vẫn có dòng, bán mới 0). % hủy = hủy / bán mới.
+    `ty_le_chung` / `ty_huy_chung` là mức của cả nhóm để tô màu. Chi tiết từng tỉnh của một người: gọi `bang_tinh_tong_hop` với hợp đồng của riêng người đó. Trả (bảng, dòng tổng)."""
+    acc = lambda d: d.acc_norm.fillna(d.acc_nhan_vien.str.lower())            # noqa: E731
+    da, huy = _da_online_huy(ban, den)
+    b = ban.assign(acc=acc(ban).values, da_onl=da.astype(int).values, huy=huy.astype(int).values)
+    g = b.groupby("acc").agg(ban=("da_onl", "size"), da_onl=("da_onl", "sum"), huy=("huy", "sum")) if len(b) else pd.DataFrame(columns=["ban", "da_onl", "huy"])
+    o = acc(onl).value_counts().rename("online") if len(onl) else pd.Series(dtype=int, name="online")
+    rows = []
+    for a in dict.fromkeys(acc_ds):
+        r = g.loc[a] if a in g.index else None
+        n_ban, n_da, n_huy = (int(r.ban), int(r.da_onl), int(r.huy)) if r is not None else (0, 0, 0)
+        rows.append({"acc_norm": a, "ho_ten": ten_nv.get(a) or a, "ban": n_ban, "da_onl": n_da, "cho": n_ban - n_da - n_huy, "huy": n_huy,
+                     "ty_le": round(n_da / n_ban * 100, 1) if n_ban else None, "ty_huy": round(n_huy / n_ban * 100, 1) if n_ban else None,
+                     "online": int(o.get(a, 0))})
+    out = pd.DataFrame(rows).sort_values(["ban", "online"], ascending=False, kind="stable").reset_index(drop=True) if rows else pd.DataFrame()
+    if out.empty:
+        return out, {}
+    tong = {c: int(out[c].sum()) for c in ("ban", "da_onl", "cho", "huy", "online")}
+    chung = round(tong["da_onl"] / tong["ban"] * 100, 1) if tong["ban"] else None
+    chung_huy = round(tong["huy"] / tong["ban"] * 100, 1) if tong["ban"] else None
+    out["ty_le_chung"], out["ty_huy_chung"] = chung, chung_huy
+    out = out.astype(object).where(out.notna(), None)                       # ô trống thành None (NaN ra JSON hỏng bảng)
+    return out, {"acc_norm": "", "ho_ten": "Cả nhóm", **tong, "ty_le": chung, "ty_huy": chung_huy, "ty_le_chung": chung, "ty_huy_chung": chung_huy}
+
+
 def bang_tinh_tong_hop(ban: pd.DataFrame, onl: pd.DataFrame, den: str) -> tuple[pd.DataFrame, dict]:
     """Dòng = tỉnh, MỘT bảng cho cả ba con số để xử lý tỉnh online thấp (CEO yêu cầu 18/12/2026).
 
@@ -421,10 +456,7 @@ def bang_tinh_tong_hop(ban: pd.DataFrame, onl: pd.DataFrame, den: str) -> tuple[
     cot = ["ma_tinh", "tinh", "ban", "da_onl", "cho", "huy", "ty_le", "online", "noi_tinh", "ty_le_chung"]
     if ban.empty and onl.empty:
         return pd.DataFrame(columns=cot), {}
-    hn = pd.Timestamp(den)
-    onl_ngay = pd.to_datetime(ban.ngay_online, errors="coerce")
-    da = onl_ngay.notna() & (onl_ngay <= hn)
-    huy = ~da & pd.to_datetime(ban.ngay_huy, errors="coerce").le(hn)
+    da, huy = _da_online_huy(ban, den)
     k = ["ma_tinh", "tinh"]
     g = ban.assign(da_onl=da.astype(int), huy=huy.astype(int)).groupby(k).agg(
         ban=("da_onl", "size"), da_onl=("da_onl", "sum"), huy=("huy", "sum")) if len(ban) else pd.DataFrame(columns=["ban", "da_onl", "huy"])
