@@ -195,3 +195,8 @@ inside_dong_bo:
     internet: [1]
     fptplay: [9]
     camera: [4]
+
+# Trang Tổng quan 4 khối (/bgd, chỉ Ban Giám đốc): đường dẫn "Chi tiết" sang dashboard của khối không nằm trong app.
+bgd:
+  link_ky_thuat: "https://claude.ai/artifact/68B8ZYKDRVBcUbHL93BYmX"
+  link_nhan_su: "https://dng-new-hr-realtime.huynhthithucoanh.chatgpt.site/"

@@ -2812,3 +2812,51 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 /* Nhập tồn IBB8: cột tên khách thu thành vạch 6 px, bỏ viền để không thành đường kẻ thừa cạnh cột Ngày tạo */
 .ag-theme-ftel.luoi-ke .cot-ten-an { border-right: 0 !important; padding: 0 !important; }
 .ag-theme-ftel .ag-header-cell.cot-ten-an::after, .ag-theme-ftel .ag-header-cell.cot-ten-an .ag-header-cell-resize { display: none !important; }
+
+/* Tổng quan 4 khối (/bgd, Ban Giám đốc): bốn ô phẳng, số to, ít chữ (chủ app 28/12/2026) */
+.bgd-nap { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin-bottom: 10px; }
+.bgd-nap .alert { margin: 0; padding: 7px 12px; }
+.bgd-luoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bgd-khoi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; min-width: 0; }
+.bgd-khoi > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 12px; }
+.bgd-khoi > header h3 { margin: 0; font-size: 17px; }
+.bgd-moc { font-size: 12px; color: var(--text-muted); }
+.bgd-xem { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--fpt-blue); }
+.bgd-so { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.bgd-o { background: var(--card); padding: 10px 12px; }
+.bgd-o .nhan { font-size: 12px; color: var(--text-muted); }
+.bgd-o .so { font-size: 22px; font-weight: 700; line-height: 1.25; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.bgd-o .phu { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; }
+.bgd-o .so.do, .bgd-bang .do { color: var(--bad); font-weight: 700; }
+.bgd-o .so.vang, .bgd-bang .vang { color: var(--warn); font-weight: 700; }
+.bgd-o .so.xanh { color: var(--fpt-green-700); }
+.bgd-phan { margin-top: 14px; }
+.bgd-phan h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.bgd-doi { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.bgd-thanh { display: grid; grid-template-columns: 88px minmax(40px, 1fr) max-content; align-items: center; gap: 8px; font-size: 12.5px; padding: 2.5px 0; }
+.bgd-thanh .ten { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgd-thanh .nen { height: 8px; background: var(--row-sub); border-radius: 4px; overflow: hidden; }
+.bgd-thanh .nen i { display: block; height: 100%; background: var(--fpt-blue); }
+.bgd-thanh .nen i.do { background: var(--bad); }
+.bgd-thanh .nen i.vang { background: var(--warn); }
+.bgd-thanh .nen i.xanh { background: var(--fpt-green); }
+.bgd-thanh .ghi { text-align: right; min-width: 96px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.bgd-doi .bgd-thanh { grid-template-columns: 78px minmax(40px, 1fr) max-content; gap: 6px; }
+.bgd-doi .bgd-thanh .ghi { min-width: 62px; }
+.bgd-bang { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bgd-bang th { text-align: right; font-weight: 600; color: var(--text-muted); padding: 5px 6px; border-bottom: 1px solid var(--border-strong); }
+.bgd-bang td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+.bgd-bang th:first-child, .bgd-bang td:first-child { text-align: left; }
+.bgd-bang tr.tong td { font-weight: 700; background: var(--row-total); }
+.bgd-cot { display: flex; align-items: flex-end; gap: 4px; height: 118px; }
+.bgd-cot .cot { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-rows: 15px 1fr 15px; justify-items: center; font-size: 11px; color: var(--text-muted); }
+.bgd-cot .cot i { align-self: end; width: 100%; max-width: 22px; background: var(--fpt-blue); border-radius: 2px 2px 0 0; grid-row: 2; }
+.bgd-cot .cot .v { grid-row: 1; }
+.bgd-cot .cot .t { grid-row: 3; }
+.bgd-cb { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bgd-cb li { font-size: 12.5px; line-height: 1.4; padding: 6px 10px; border-radius: 6px; background: var(--row-sub); }
+.bgd-cb li.do { background: var(--bad-soft); color: #93241C; }
+.bgd-cb li.vang { background: var(--warn-soft); color: #8A5709; }
+.bgd-trong { font-size: 13px; color: var(--text-muted); padding: 14px 0; }
+@media (max-width: 1180px) { .bgd-luoi { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 700px) and (max-width: 1180px), (min-width: 1700px) { .bgd-so { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

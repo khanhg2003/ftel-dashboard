@@ -105,6 +105,11 @@ class SessionUser(UserMixin):
         return self.role == "admin" and not self.la_superadmin
 
     @property
+    def duoc_tong_quan_chung(self) -> bool:
+        """Trang Tổng quan 4 khối: chỉ Ban Giám đốc, không gồm tài khoản kỹ thuật (chủ app chốt 28/12/2026)."""
+        return self.role == "admin" and not self.la_superadmin
+
+    @property
     def duoc_di_thi_truong(self) -> bool:
         """Mục Đi thị trường: BGĐ (không gồm tài khoản kỹ thuật); trưởng phòng bán hàng DNG chỉ khi BGĐ bật công tắc mở (`app/thi_truong/quyen.py`)."""
         from app.thi_truong import quyen

@@ -227,6 +227,7 @@ def _chon_khoi_ui(khoi_dang_xem: str):
     ], className="khoi-doi")
 
 
+NHOM_BGD = ("Ban Giám đốc", [("/bgd", "Tổng quan 4 khối", "dashboard", None)])
 MUC_TRO_LY = ("/trolydieuhanh", "Trợ lý điều hành", "sparkle", None)
 MUC_THUYET_TRINH = ("/thuyettrinh", "Thuyết trình AI", "mic", None)
 
@@ -242,7 +243,8 @@ def _muc_he_thong(muc: list, khoi: str = kh.KD) -> list:
 
 def _sidebar(path: str, khoi_dang_xem: str = kh.KD):
     items = []
-    for nhom, muc in NAV_THEO_KHOI[khoi_dang_xem]:
+    dau = [NHOM_BGD] if current_user.duoc_tong_quan_chung else []
+    for nhom, muc in [*dau, *NAV_THEO_KHOI[khoi_dang_xem]]:
         muc = _muc_he_thong(muc, khoi_dang_xem) if nhom == "Hệ thống" else muc
         muc_hien = []
         for href, label, ico, quyen in muc:
@@ -470,6 +472,11 @@ def _router(path, search=None, store=None):
     from app.ui.pages import phantich, phong, taikhoan, tongquan, upload
 
     path = path or "/"
+    if path == "/bgd":
+        from app.ui.pages import bgd
+        if not current_user.duoc_tong_quan_chung:
+            return html.Div("Trang này chỉ dành cho Ban Giám đốc."), _topbar_simple("Tổng quan 4 khối")
+        return bgd.layout(), bgd.topbar()
     tab = (parse_qs((search or "").lstrip("?")).get("tab") or [None])[0]
     if not current_user.vao_duoc(path):
         return (html.Div([html.H3("Tài khoản này không mở được trang này"),
@@ -584,14 +591,14 @@ def _register_pages():
     from app.ui import ngan_nhan_su, tro_ly
     from app import phan_hoi
 
-    from app.ui.pages import ads as ads_page
+    from app.ui.pages import ads as ads_page, bgd
     from app.ui.pages import baocaongay, danhba, giafpt, nhapton, quantri_ban_tin, quantri_bang_tv, soanmail
     from app.ui.pages import dvkh as dvkh_page
     from app.ui.pages import phongonline, thitruong, thuyettrinh, trolydh
     from app.ui.pages import leads as leads_page
     for mod in (dvkh_page, tongquan, phong, phongonline, leads_page, phantich, tracking, sosanh, dienbien, hr_page, chatluong, upload, quantri,
                 settings_page, huongdan, taikhoan, tro_ly, ads_page, nhapton, baocaongay, ngan_nhan_su,
-                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, quantri_bang_tv, trolydh, thuyettrinh, thitruong):
+                danhba, soanmail, giafpt, phan_hoi, quantri_ban_tin, quantri_bang_tv, trolydh, thuyettrinh, thitruong, bgd):
         mod.register(app)
 
 
