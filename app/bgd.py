@@ -1,7 +1,7 @@
 """Số cho trang Tổng quan 4 khối (chỉ Ban Giám đốc): Kinh doanh, Dịch vụ khách hàng, Kỹ thuật, Hành chính nhân sự.
 
 Không có công thức mới cho Kinh doanh và DVKH: gọi lại đúng hàm của Báo cáo Tổng, dự báo, bản tin và khối DVKH. Nhân sự đọc số
-gộp đã nạp (`bgd_nhan_su`). Kỹ thuật chưa có nguồn: trang ghi rõ, không đoán. Mỗi khối trả `so` (4 ô số chính), `canh_bao`
+gộp đã nạp (`bgd_nhan_su`), Kỹ thuật đọc số ngày đã nạp (`bgd_ky_thuat`). Mỗi khối trả `so` (4 ô số chính), `canh_bao`
 (tối đa 3 câu, đỏ trước) và phần bảng / biểu đồ riêng.
 """
 from __future__ import annotations
@@ -9,7 +9,8 @@ from __future__ import annotations
 from datetime import date
 
 from app import ban_tin as bt
-from app import ban_tin_nd, bgd_nhan_su, du_bao, metrics
+from app import ban_tin_nd, bgd_ky_thuat, bgd_nhan_su, du_bao, metrics
+from app.config import rules_config
 from app.dvkh import insight, so_lieu as sl, tong_quan as tq_dvkh
 from app.thoi_gian import gio_viet_nam
 
@@ -124,6 +125,58 @@ def dich_vu() -> dict | None:
     canh_bao += [(muc[x["muc"]], x["tieu_de"] + ".") for x in insight.tao_nhan_dinh() if x["muc"] in muc][:TOI_DA_CANH_BAO]
     moc_chu = " · ".join(f"{ten} {moc[k]:%d/%m}" for k, ten in (("sr_bd", "SR tới"), ("roi_mang", "rời mạng"), ("cong_no", "thu cước")) if moc.get(k))
     return {"ngay": _ngay(ngay), "moc": moc_chu, "so": so, "bang": _dv_dong(r), "canh_bao": _xep(canh_bao)}
+
+
+# ------------------------------------------------------------------ Kỹ thuật
+def _ten_doi(ten: str) -> str:
+    return ten.replace("TIN DNG-0", "DNG").replace("TIN QNM-0", "QNM")
+
+
+def ky_thuat() -> dict | None:
+    d = bgd_ky_thuat.doc()
+    if not d:
+        return None
+    mt = (rules_config().get("bgd") or {}).get("muc_tieu_ky_thuat") or {}
+    mt_cll2, mt_hen = float(mt.get("cll2", 10)), float(mt.get("dung_hen", 95))
+    mt_rp_tk, mt_rp_bt = float(mt.get("rp_tk", 60)), float(mt.get("rp_bt", 20))
+    cn, doi = d["chi_nhanh"], sorted(d["doi"], key=lambda x: (x["hang"] or 99, x["ten"]))
+    tong = {k: sum(x[k] or 0 for x in cn) for k in ("ns", "tk", "bt", "cll2", "csat")}
+    cll2 = _pct(tong["cll2"], tong["bt"])
+    ten_cn = " · ".join(_ten_doi(x["ten"]) for x in cn)
+
+    def hai(khoa: str, ham=insight._p) -> str:
+        return " · ".join(ham(x[khoa]) for x in cn)
+    hut_hen = [x for x in cn if x["dung_hen"] is not None and x["dung_hen"] < mt_hen]
+    so = [
+        _o("Lỗi lặp CLL2", insight._p(cll2), f"{bt._so(tong['cll2'])}/{bt._so(tong['bt'])} ca bảo trì · mục tiêu dưới {mt_cll2:g}%",
+           "" if cll2 is None else (DO if cll2 > mt_cll2 else XANH)),
+        _o("Đúng hẹn", hai("dung_hen"), f"{ten_cn} · mục tiêu {mt_hen:g}%", DO if hut_hen else XANH),
+        _o("Triển khai / bảo trì", f"{bt._so(tong['tk'])} / {bt._so(tong['bt'])}", f"ca trong ngày · {bt._so(tong['ns'])} nhân sự"),
+        _o("Khách chấm 1–2 sao", bt._so(tong["csat"]), "CSAT 1,2 trong ngày", DO if tong["csat"] else XANH),
+    ]
+
+    def o(v, xau: bool, ham=insight._p) -> dict:
+        return {"chu": "–" if v is None else ham(v), "muc": DO if v is not None and xau else ""}
+
+    def dong(x: dict) -> dict:
+        v = x.get
+        return {"ten": _ten_doi(x["ten"]), "o": [
+            o(v("bt"), False, bt._so), o(v("ty_cll2"), (v("ty_cll2") or 0) > mt_cll2), o(v("dung_hen"), (v("dung_hen") or 100) < mt_hen),
+            o(v("rp_tk"), (v("rp_tk") or 0) > mt_rp_tk, lambda n: insight._s(n, 1)),
+            o(v("rp_bt"), (v("rp_bt") or 0) > mt_rp_bt, lambda n: insight._s(n, 1)), o(v("loi_7n"), False)]}
+    canh_bao = []
+    vuot = sorted((x for x in doi if (x["ty_cll2"] or 0) > mt_cll2), key=lambda x: -x["ty_cll2"])
+    if vuot:
+        canh_bao.append((DO, f"{len(vuot)}/{len(doi)} đội vượt mục tiêu CLL2. Cao nhất: {vuot[0]['ten']} {insight._p(vuot[0]['ty_cll2'])}."))
+    tre = sorted((x for x in doi if x["dung_hen"] is not None and x["dung_hen"] < mt_hen), key=lambda x: x["dung_hen"])
+    if tre:
+        canh_bao.append((VANG, f"{len(tre)}/{len(doi)} đội đúng hẹn dưới {mt_hen:g}%. Thấp nhất: {tre[0]['ten']} {insight._p(tre[0]['dung_hen'])}."))
+    nap = date(int(d["nap_luc"][6:10]), int(d["nap_luc"][3:5]), int(d["nap_luc"][:2]))
+    cu = (gio_viet_nam().date() - nap).days
+    if cu > SO_CU_SAU_NGAY:
+        canh_bao.append((DO, f"Số kỹ thuật nạp cách đây {cu} ngày. Cần nạp file mới."))
+    return {"nap": f"số trong ngày · nạp {d['nap_luc']}", "so": so, "chi_nhanh": [dong(x) for x in cn], "doi": [dong(x) for x in doi],
+            "canh_bao": _xep(canh_bao)}
 
 
 # ------------------------------------------------------------------ Hành chính nhân sự

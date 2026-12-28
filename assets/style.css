@@ -2860,3 +2860,5 @@ body:has(#bn-gn-mic) .page { padding-bottom: 110px; }       /* nút micro nổi 
 .bgd-trong { font-size: 13px; color: var(--text-muted); padding: 14px 0; }
 @media (max-width: 1180px) { .bgd-luoi { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 700px) and (max-width: 1180px), (min-width: 1700px) { .bgd-so { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.bgd-cuon { overflow-x: auto; }
+.bgd-cuon .bgd-bang th, .bgd-cuon .bgd-bang td { white-space: nowrap; padding-left: 4px; padding-right: 4px; }

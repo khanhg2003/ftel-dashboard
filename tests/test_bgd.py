@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import openpyxl
 import pytest
 
-from app import bgd, bgd_nhan_su
+from app import bgd, bgd_kho, bgd_ky_thuat, bgd_nhan_su
 from app.auth import ADMIN_USERNAME, SessionUser
 from app.db import session_scope
 from app.models import CaiDat
@@ -57,13 +57,54 @@ def _file_nhan_su() -> bytes:
     return b.getvalue()
 
 
+def _file_ky_thuat() -> bytes:
+    """File giả: dòng block (bỏ), hai dòng chi nhánh, hai đội; một ô RP bị Google Sheet đổi thành ngày 13/08."""
+    wb = openpyxl.Workbook()
+    wb.active.title = "SR bị động"
+    ws = wb.create_sheet("Chỉ số chung kĩ thuật theo chi ")
+    for d in (["PHÒNG/BLOCK", "Số lg NS", "AU", "TK", "BT", "SWAP", "CLL2", "Tỉ lệ CLL2", "ĐÚNG HẸN TK-BT", "RP TK", "RP BT",
+               "7 ngày TK-BT", "CSAT 1,2", "RANK"],
+              ["Phuong X-001", 6, 100, 1, 2, None, 0, "0.00%", "100%", "1", "1", "0%", 0],
+              ["TIN DNG-01", 10, 500, 4, 20, None, 4, "20.00%", "90.00%", "40.5", "11", "7.4%", 1],
+              ["TIN DNG-02", 12, 600, 6, 30, None, 1, "3.33%", "96.00%", "50", "12", "4%", 0],
+              ["Doi A", 5, 200, 2, 10, None, 3, "30.00%", "85.00%", datetime(2026, 8, 13), "11", "5%", 1, 2],
+              ["Doi B", 5, 200, 2, 10, None, 0, 0.0, 0.99, "70", "25", "5%", 0, 1]):
+        ws.append(d)
+    ws["J5"].number_format = "dd.mm"
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
 @pytest.fixture
 def khong_de_lai():
     yield
     with session_scope() as s:
-        r = s.get(CaiDat, bgd_nhan_su.KHOA)
-        if r is not None:
-            s.delete(r)
+        for khoa in (bgd_nhan_su.KHOA, bgd_ky_thuat.KHOA):
+            r = s.get(CaiDat, khoa)
+            if r is not None:
+                s.delete(r)
+
+
+def test_doc_file_ky_thuat_bo_block_va_doc_dung_o_bi_doi_thanh_ngay():
+    d = bgd_ky_thuat.doc_file(_file_ky_thuat())
+    assert [x["ten"] for x in d["chi_nhanh"]] == ["TIN DNG-01", "TIN DNG-02"]
+    assert [x["ten"] for x in d["doi"]] == ["Doi A", "Doi B"]
+    a, b = d["doi"]
+    assert (a["rp_tk"], a["ty_cll2"], a["dung_hen"], a["hang"]) == (13.08, 30.0, 85.0, 2.0)
+    assert (b["ty_cll2"], b["dung_hen"]) == (0.0, 99.0)                      # ô số phần trăm thật (0,99) thành 99%
+    with pytest.raises(bgd_kho.LoiFile, match="kĩ thuật"):
+        bgd_ky_thuat.doc_file(_file_nhan_su())
+
+
+def test_khoi_ky_thuat_sau_khi_nap(khong_de_lai):
+    bgd_ky_thuat.luu(bgd_ky_thuat.doc_file(_file_ky_thuat()), "thu.xlsx", "kiemthu")
+    k = bgd.ky_thuat()
+    assert [o["gia_tri"] for o in k["so"]] == ["10,0%", "90,0% · 96,0%", "10 / 50", "1"]
+    assert [x["ten"] for x in k["chi_nhanh"]] == ["DNG1", "DNG2"]
+    assert [x["ten"] for x in k["doi"]] == ["Doi B", "Doi A"]                 # theo hạng
+    chu = " ".join(c["chu"] for c in k["canh_bao"])
+    assert "1/2 đội vượt mục tiêu CLL2" in chu and "Doi A 85,0%" in chu
 
 
 def test_doc_file_nhan_su_chi_lay_so_gop():

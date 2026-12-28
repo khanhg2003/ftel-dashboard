@@ -7,7 +7,7 @@ import base64
 from dash import Input, Output, State, dcc, html
 from flask_login import current_user
 
-from app import bgd, bgd_nhan_su
+from app import bgd, bgd_kho, bgd_ky_thuat, bgd_nhan_su
 from app.ban_tin import _so
 from app.config import rules_config
 from app.dvkh.insight import _p
@@ -19,11 +19,16 @@ def topbar():
     return [html.Div([html.H1("Tổng quan 4 khối"), html.Div("Kinh doanh · Dịch vụ khách hàng · Kỹ thuật · Hành chính nhân sự", className="sub")])]
 
 
+def _nut(id_: str, chu: str, toi_da: int):
+    return dcc.Upload(id=id_, accept=".xlsx", max_size=toi_da,
+                      children=html.Button([icon("upload", 15), html.Span(chu)], className="btn", type="button"))
+
+
 def layout():
     nap = html.Div([
-        dcc.Upload(id="bgd-nap-ns", accept=".xlsx", max_size=bgd_nhan_su.TOI_DA_BYTE,
-                   children=html.Button([icon("upload", 15), html.Span("Cập nhật file nhân sự")], className="btn", type="button")),
-        html.Div(id="bgd-bao"),
+        _nut("bgd-nap-ns", "Cập nhật file nhân sự", bgd_nhan_su.TOI_DA_BYTE),
+        _nut("bgd-nap-kt", "Cập nhật file kỹ thuật", bgd_ky_thuat.TOI_DA_BYTE),
+        dcc.Loading(html.Div(id="bgd-bao"), type="dot"),
     ], className="bgd-nap")
     return html.Div([nap, dcc.Loading(html.Div(id="bgd-noi-dung"), type="dot")])
 
@@ -85,9 +90,19 @@ def _dv(d):
         _canh_bao(d["canh_bao"])])
 
 
-def _kt():
-    return _khung("Kỹ thuật", "chưa có số", _lien_ket("link_ky_thuat", None), [
-        _trong("Chưa nối nguồn số. Cần file Excel “Chỉ số DVKH 2026” (có sheet chỉ số kỹ thuật theo chi nhánh).")])
+def _kt(d):
+    if d is None:
+        return _khung("Kỹ thuật", "", _lien_ket("link_ky_thuat", None), [_trong("Bấm “Cập nhật file kỹ thuật” và chọn file “Chỉ số DVKH 2026”.")])
+
+    def hang(x, lop=""):
+        return html.Tr([html.Td(x["ten"]), *[html.Td(html.Span(o["chu"], className=o["muc"])) for o in x["o"]]], className=lop)
+    cot = ["Chi nhánh / đội", "Bảo trì", "CLL2", "Đúng hẹn", "RP TK", "RP BT", "Lỗi 7 ngày"]
+    bang = html.Table([html.Thead(html.Tr([html.Th(c) for c in cot])),
+                       html.Tbody([*[hang(x, "tong") for x in d["chi_nhanh"]], *[hang(x) for x in d["doi"]]])], className="bgd-bang")
+    return _khung("Kỹ thuật", d["nap"], _lien_ket("link_ky_thuat", None), [
+        _so_chinh(d["so"]),
+        html.Div([html.H4("Theo chi nhánh và đội trưởng (đội xếp theo hạng)"), html.Div(bang, className="bgd-cuon")], className="bgd-phan"),
+        _canh_bao(d["canh_bao"])])
 
 
 def _ns(d):
@@ -111,22 +126,26 @@ def _ns(d):
 
 
 def noi_dung():
-    return html.Div([_kd(bgd.kinh_doanh()), _dv(bgd.dich_vu()), _kt(), _ns(bgd.nhan_su())], className="bgd-luoi")
+    return html.Div([_kd(bgd.kinh_doanh()), _dv(bgd.dich_vu()), _kt(bgd.ky_thuat()), _ns(bgd.nhan_su())], className="bgd-luoi")
 
 
-def _nap(noi: str, ten_file: str):
+def _nap(nguon, noi: str, ten_file: str, ten_khoi: str):
     try:
-        du_lieu = bgd_nhan_su.doc_file(base64.b64decode(noi.split(",", 1)[1]))
-    except bgd_nhan_su.LoiFile as e:
+        du_lieu = nguon.doc_file(base64.b64decode(noi.split(",", 1)[1]))
+    except bgd_kho.LoiFile as e:
         return alert(str(e), "bad")
-    bgd_nhan_su.luu(du_lieu, ten_file or "", current_user.username)
-    return alert("Đã cập nhật số nhân sự. App chỉ lưu số gộp, không lưu file hay thông tin cá nhân.", "ok")
+    nguon.luu(du_lieu, ten_file or "", current_user.username)
+    return alert(f"Đã cập nhật số {ten_khoi}. App chỉ lưu số gộp, không lưu file.", "ok")
 
 
 def register(app):
     @callback_can_quyen(app, "duoc_tong_quan_chung")(
-        Output("bgd-noi-dung", "children"), Output("bgd-bao", "children"), Output("bgd-nap-ns", "contents"),
-        Input("bgd-nap-ns", "contents"), State("bgd-nap-ns", "filename"))
-    def _ve(noi, ten_file):
-        bao = _nap(noi, ten_file) if noi else None
-        return noi_dung(), bao, None
+        Output("bgd-noi-dung", "children"), Output("bgd-bao", "children"), Output("bgd-nap-ns", "contents"), Output("bgd-nap-kt", "contents"),
+        Input("bgd-nap-ns", "contents"), Input("bgd-nap-kt", "contents"), State("bgd-nap-ns", "filename"), State("bgd-nap-kt", "filename"))
+    def _ve(ns, kt, ten_ns, ten_kt):
+        bao = None
+        if ns:
+            bao = _nap(bgd_nhan_su, ns, ten_ns, "nhân sự")
+        elif kt:
+            bao = _nap(bgd_ky_thuat, kt, ten_kt, "kỹ thuật")
+        return noi_dung(), bao, None, None

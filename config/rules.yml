@@ -200,3 +200,5 @@ inside_dong_bo:
 bgd:
   link_ky_thuat: "https://claude.ai/artifact/68B8ZYKDRVBcUbHL93BYmX"
   link_nhan_su: "https://dng-new-hr-realtime.huynhthithucoanh.chatgpt.site/"
+  # Mục tiêu kỹ thuật để tô màu: lấy theo mặc định của Trung tâm điều hành DVKH - Kỹ thuật (CLL2 dưới, đúng hẹn từ, RP TK / BT tối đa).
+  muc_tieu_ky_thuat: {cll2: 10, dung_hen: 95, rp_tk: 60, rp_bt: 20}
