@@ -281,7 +281,7 @@ def _dong_ibb8(pv: pd.DataFrame, goc: dict) -> dict:
     """Chỉ tiêu riêng của IBB8: phần nằm TRONG chỉ tiêu phòng gốc (không cộng thêm vào tổng). Dùng chung ô
     với Báo cáo ngày của nhóm, bảng TV đọc đúng ô này."""
     co = po.MA in pv.index and bc.CHI_TIEU_THANG in pv.columns and pd.notna(pv.at[po.MA, bc.CHI_TIEU_THANG])
-    return {"phong_code": po.MA, "phong": f"{po.TEN} (nằm trong {goc['phong']})", "bay": goc["bay"],
+    return {"phong_code": po.MA, "phong": po.TEN, "bay": goc["bay"],
             **dict.fromkeys(k for k, _ in CHI_TIEU),
             "internet": float(pv.at[po.MA, bc.CHI_TIEU_THANG]) if co else None}
 
