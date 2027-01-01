@@ -99,8 +99,8 @@ def _bang_phong(thang: str, ngay: int, hd) -> list[dict]:
     ten = {c: tq.phong.get(c, c) for c in codes} | {po.MA: po.TEN}
     mt = {c: float(tq.mt_internet.get(c, 0) or 0) for c in codes}
     mt[po.MA] = float(bc.muc_tieu_thang(thang, [po.MA]))
-    if _cfg().get("tru_muc_tieu_ibb8", True) and mt.get(po.phong_goc(), 0) > mt[po.MA]:
-        mt[po.phong_goc()] -= mt[po.MA]
+    if thang >= po.chi_tieu_rieng_tu() and mt.get(po.phong_goc()):
+        mt[po.phong_goc()] -= bc.muc_tieu_thang_dat(thang, po.MA) or 0   # Báo cáo Tổng cộng IBB8 vào IBB2, bảng này tách ra
     online = hd.groupby("phong").size().to_dict()
     theo_ngay = hd.groupby(["phong", "ngay"]).size().to_dict()
     moi, cu = {}, {}

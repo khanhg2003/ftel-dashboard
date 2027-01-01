@@ -21,7 +21,7 @@ from app.bo_nho import ghi
 from app.db import engine, session_scope
 from app.ingest.normalize import norm_text
 from app.mau_nhap import ap_dung_co_cau, mau_co_cau, xem_truoc_co_cau
-from app.metrics import cac_thang_co_du_lieu, prev_month
+from app.metrics import cac_thang_co_du_lieu, chi_tieu_phong, prev_month
 from app.models import Target
 from app.org import (LOAI_PHONG, bay_info, bay_options, co_cau_rieng, luu_bay, luu_co_cau_thang,
                      luu_phong, phong_order, xoa_bay, xoa_cache_org, xoa_co_cau_thang, xoa_phong)
@@ -197,8 +197,8 @@ def cac_tab(tab: str) -> list:
                 html.Div(id="st-target-msg"),
                 _grid("st-target-grid", cao=460, getRowId="params.data.phong_code"),
             ], title="Chỉ tiêu tháng", desc="Chỉ tiêu của từng phòng - dùng để tính tỷ lệ hoàn thành kế hoạch. "
-                    "Dòng IBB8 nằm trong IBB2, không cộng thêm vào tổng; bảng TV lấy IBB2 trừ IBB8. "
-                    "IBB8 để trống thì lấy tổng mục tiêu từng người."),
+                    "Từ tháng 01/2027, ô IBB2 là của riêng IBB2, báo cáo tự cộng thêm IBB8. "
+                    "IBB8 để trống thì bảng TV lấy tổng mục tiêu từng người."),
         ]),
 
         # ------------------------------------------------ tab Nhật ký
@@ -461,7 +461,8 @@ def register(app):
         bo = phong_khong_cong_tong()
         phong = [r for r in t_rows if r["phong_code"] != po.MA]          # IBB8 đã nằm trong phòng gốc
         co = sum(1 for r in phong if r.get("internet") is not None)
-        tong = sum(r.get("internet") or 0 for r in phong if r["phong_code"] not in bo)
+        ct = chi_tieu_phong([thang])                                      # cùng số với Báo cáo Tổng (IBB2 gồm IBB8)
+        tong = ct[(ct.chi_tieu == "internet") & ct.ma_doi_tuong.isin({r["phong_code"] for r in phong} - set(bo))].gia_tri.sum()
         t_tong = (f"Kỳ {_ten_ky(thang)} · {co}/{len(phong)} phòng có chỉ tiêu Internet · tổng chi nhánh "
                   f"{tong:,.0f}".replace(",", ".") + (" (không cộng ANCS, như Báo cáo Tổng)" if bo else ""))
         opts = bay_options()

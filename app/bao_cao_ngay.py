@@ -183,6 +183,11 @@ def muc_tieu_ngay(mt_thang: int, thang: str) -> int:
     return int(mt_thang / days + 0.5) if days else 0
 
 
+def muc_tieu_thang_dat(thang: str, phong_code: str) -> float | None:
+    """Số đã nhập tay cho mục tiêu tháng của một phòng; None là chưa nhập."""
+    return _muc_tieu(thang, "PHONG", phong_code, CHI_TIEU_THANG)
+
+
 def dat_muc_tieu_thang(thang: str, phong_code: str, gia_tri: float, nguoi: str) -> None:
     dat_muc_tieu(thang, "PHONG", phong_code, CHI_TIEU_THANG, gia_tri, nguoi)
 

@@ -28,7 +28,7 @@ from sqlalchemy import text
 
 from app import mttn
 from app.db import engine
-from app.metrics import month_range, ngay_co_du_lieu
+from app.metrics import chi_tieu_phong, month_range, ngay_co_du_lieu
 from app.org import bay_info, phong_order
 
 CN_NOI_BO = ("DNG_01", "DNG_02", "QNM")
@@ -144,10 +144,7 @@ def _targets(thang: str) -> pd.DataFrame:
 
 def _targets_thang(cac_thang: list[str]) -> dict[str, pd.DataFrame]:
     """{tháng: bảng mục tiêu phòng × chỉ tiêu} của các tháng, đọc trong một câu hỏi."""
-    ten = ", ".join(f":t{i}" for i in range(len(cac_thang)))
-    df = pd.read_sql_query(text(f"""SELECT thang, ma_doi_tuong, chi_tieu, gia_tri FROM target_monthly
-                                   WHERE thang IN ({ten}) AND doi_tuong = 'PHONG'"""),
-                           engine, params={f"t{i}": t for i, t in enumerate(cac_thang)})
+    df = chi_tieu_phong(cac_thang)
     return {t: g.pivot_table(index="ma_doi_tuong", columns="chi_tieu", values="gia_tri")
             for t, g in df.groupby("thang")}
 

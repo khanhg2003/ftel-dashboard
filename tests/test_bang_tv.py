@@ -6,7 +6,6 @@ import json
 import pytest
 
 from app import bang_tv, overview
-from app import bao_cao_ngay as bc
 from app import canh_bao as cb
 from app import phong_online as po
 from app.bo_nho import xoa
@@ -35,15 +34,6 @@ def test_du_8_phong_va_ibb8_khong_bi_dem_hai_lan(du_lieu):
     assert phong["IBB8"]["online"] == int(nhom[nhom.loai_dong == "total"].online.iloc[0])
     for ten in ("IBB1", "IBB7"):
         assert phong[ten]["online"] == int(tq.loc[ten, "online"])
-
-
-def test_muc_tieu_ibb2_tru_phan_ibb8(du_lieu):
-    phong = _phong(du_lieu)
-    tq, _ = overview.bang_tong_quan(THANG, NGAY)
-    goc = int(tq[tq.phong_code == "IBB2"].mt_internet.iloc[0])
-    cua_ibb8 = bc.muc_tieu_thang(THANG, [po.MA])
-    assert phong["IBB8"]["mt"] == cua_ibb8
-    assert phong["IBB2"]["mt"] == (goc - cua_ibb8 if goc > cua_ibb8 else goc)
 
 
 def test_phong_xep_theo_ti_le_dat(du_lieu):
@@ -97,25 +87,35 @@ def test_link_chi_xem_khong_can_dang_nhap_va_cap_moi_thi_link_cu_chet():
     assert khach.get(f"/tv/{ma}").status_code == 404 and khach.get(f"/tv/{moi}").status_code == 200
 
 
-def test_chi_tieu_ibb8_nhap_o_quan_tri_len_tv_ngay_va_khong_cong_them_vao_tong():
+def test_chi_tieu_ibb2_nhap_rieng_bao_cao_cong_them_ibb8(monkeypatch):
+    from app.metrics import tien_do_thang
     from app.ui.pages.settings import _luu_target_rows, _target_rows
 
     def o(ma):
         return next(r for r in _target_rows(THANG)[1] if r["phong_code"] == ma)["internet"]
 
+    def nhap(so):
+        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": so}], "test", xoa_o_trong=True)
+
+    def bao_cao():
+        tq, _ = overview.bang_tong_quan(THANG, NGAY)
+        tq = tq[tq.loai_dong == "data"]
+        return float(tq[tq.phong_code == "IBB2"].mt_internet.iloc[0]), float(tq.mt_internet.sum())
+
     def tv():
         return {r["ten"]: r["mt"] for r in bang_tv._du_lieu_ngay(f"{THANG}-{NGAY:02d}", False)["phong"]}
 
-    cu, goc = o(po.MA), o("IBB2")
-    ibb2_tong, _ = overview.bang_tong_quan(THANG, NGAY)
+    cu = o(po.MA)
+    monkeypatch.setattr(po, "chi_tieu_rieng_tu", lambda: THANG)
     try:
-        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": 40, "camera": 9}], "test", xoa_o_trong=True)
-        assert o(po.MA) == 40 and bc.muc_tieu_thang(THANG, [po.MA]) == 40
-        assert tv()["IBB8"] == 40 and tv()["IBB2"] == int(goc) - 40
-        sau, _ = overview.bang_tong_quan(THANG, NGAY)
-        assert sau.mt_internet.sum() == ibb2_tong.mt_internet.sum()
-        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": None}], "test", xoa_o_trong=True)
-        assert o(po.MA) is None
+        nhap(None)
+        rieng, (_, tong), chi_nhanh = o("IBB2"), bao_cao(), tien_do_thang(THANG)["muc_tieu"]
+        nhap(40)
+        assert o(po.MA) == 40 and o("IBB2") == rieng                      # ô nhập giữ số riêng
+        assert bao_cao() == (rieng + 40, tong + 40)
+        assert tien_do_thang(THANG)["muc_tieu"] == chi_nhanh + 40
+        assert tv()["IBB8"] == 40 and tv()["IBB2"] == int(rieng)
+        monkeypatch.setattr(po, "chi_tieu_rieng_tu", lambda: "2027-01")   # tháng trước mốc giữ nguyên số
+        assert bao_cao() == (rieng, tong)
     finally:
-        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": cu}], "test", xoa_o_trong=True)
-
+        nhap(cu)

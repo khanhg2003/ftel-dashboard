@@ -24,6 +24,11 @@ def phong_goc() -> str:
     return _cfg().get("phong_goc") or "IBB2"
 
 
+def chi_tieu_rieng_tu() -> str:
+    """Từ tháng này ô chỉ tiêu của phòng gốc ở Quản trị KHÔNG gồm nhóm (xem `metrics.chi_tieu_phong`)."""
+    return str(_cfg().get("chi_tieu_rieng_tu") or "9999-99")
+
+
 def acc_nhom() -> list[str]:
     """acc_norm của những người thuộc Phòng Online."""
     return [str(a).strip().lower() for a in (_cfg().get("acc") or [])]

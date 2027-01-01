@@ -92,6 +92,7 @@ ban_tinh:
 # theo dõi. IBB2 vẫn hiển thị đủ người như cũ. Chỉ BGĐ (role admin, không phải tài khoản kỹ thuật) và tài khoản vai trò "online" xem được.
 phong_online:
   phong_goc: IBB2
+  chi_tieu_rieng_tu: "2027-01"  # từ tháng này ô chỉ tiêu IBB2 ở Quản trị là của RIÊNG IBB2, báo cáo tự cộng thêm chỉ tiêu IBB8 (chủ app chốt 01/01/2027)
   onl_tu_ca: true             # ONL sáng / chiều / Đã online tự đếm từ ca ở Theo dõi Online; ca tự hiện từ ngày triển khai ở Nhập tồn (nhap_ton bên dưới)
   bao_cao_ngay: true          # tài khoản vai trò online có Báo cáo ngày + KHTN riêng của nhóm (mã ảo ONLINE, tách hẳn IBB7)
   nhap_ton: true              # tài khoản vai trò online có Nhập tồn riêng của nhóm (mã ảo ONLINE, chốt 18/12/2026)
@@ -103,7 +104,6 @@ phong_online:
 # được TRỪ khỏi IBB2 riêng ở bảng này (các trang khác vẫn tính trong IBB2).
 bang_tv:
   phong: [IBB1, IBB2, IBB3, IBB4, IBB5, IBB6, IBB7]
-  tru_muc_tieu_ibb8: true      # trừ luôn mục tiêu IBB8 khỏi mục tiêu IBB2 (false = IBB2 giữ nguyên mục tiêu)
   top: 10
   giay_dien_lai: 45            # bao nhiêu giây thì diễn lại hiệu ứng vào sân
   thong_diep: Kick Off Tháng 1 DNG        # thông điệp chính: chữ lớn màu trắng

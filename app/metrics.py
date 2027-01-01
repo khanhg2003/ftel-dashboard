@@ -197,9 +197,7 @@ def summary_phong(thang: str, den_ngay: int | None = None,
                                WHERE {dk_ton} GROUP BY phong_code"""), engine, params=p_ton)
     ton = ton.set_index("phong_code")["n"] if not ton.empty else pd.Series(dtype=int)
 
-    tgt = pd.read_sql_query(text("""SELECT ma_doi_tuong, chi_tieu, gia_tri FROM target_monthly
-                              WHERE thang = :t AND doi_tuong = 'PHONG'"""),
-                      engine, params={"t": thang})
+    tgt = chi_tieu_phong([thang])
     tgt_pv = (tgt.pivot_table(index="ma_doi_tuong", columns="chi_tieu", values="gia_tri")
               if not tgt.empty else pd.DataFrame())
 
@@ -224,6 +222,25 @@ def summary_phong(thang: str, den_ngay: int | None = None,
     return out.reset_index(names="phong_code")
 
 
+def chi_tieu_phong(cac_thang: list[str]) -> pd.DataFrame:
+    """Chỉ tiêu phòng (thang, ma_doi_tuong, chi_tieu, gia_tri) mà mọi báo cáo dùng.
+
+    Từ tháng `phong_online.chi_tieu_rieng_tu`, ô IBB2 ở Quản trị là của RIÊNG IBB2. Số IBB2 trên báo cáo gồm cả IBB8
+    nên cộng thêm chỉ tiêu IBB8 đã nhập vào (chủ app chốt 01/01/2027)."""
+    from app import phong_online as po
+    from app.bao_cao_ngay import CHI_TIEU_THANG
+    ten = ", ".join(f":t{i}" for i in range(len(cac_thang)))
+    df = pd.read_sql_query(text(f"""SELECT thang, ma_doi_tuong, chi_tieu, gia_tri FROM target_monthly
+                                   WHERE thang IN ({ten}) AND doi_tuong = 'PHONG'"""),
+                           engine, params={f"t{i}": t for i, t in enumerate(cac_thang)})
+    nhom = df[(df.ma_doi_tuong == po.MA) & (df.chi_tieu == CHI_TIEU_THANG) & (df.thang >= po.chi_tieu_rieng_tu())]
+    them = nhom.set_index("thang").gia_tri.dropna()
+    goc = (df.ma_doi_tuong == po.phong_goc()) & (df.chi_tieu == "internet") & df.thang.isin(them.index)
+    if goc.any():
+        df.loc[goc, "gia_tri"] = df.loc[goc, "gia_tri"] + df.loc[goc, "thang"].map(them)
+    return df
+
+
 def tien_do_thang(thang: str, den_ngay: int | None = None, chi_phong=None) -> dict:
     """Tiến độ tháng: đã chạy bao nhiêu ngày, cần bao nhiêu số/ngày cho phần còn lại.
 
@@ -236,9 +253,8 @@ def tien_do_thang(thang: str, den_ngay: int | None = None, chi_phong=None) -> di
     if chi_phong is not None:
         daily = daily.loc[[c for c in daily.index if c in set(chi_phong)]]
     hien_tai = int(daily.loc[:, :den_ngay].to_numpy().sum())
-    tgt = pd.read_sql_query(text("""SELECT ma_doi_tuong, gia_tri FROM target_monthly
-                              WHERE thang = :t AND doi_tuong = 'PHONG' AND chi_tieu = 'internet'"""),
-                      engine, params={"t": thang})
+    tgt = chi_tieu_phong([thang])
+    tgt = tgt[tgt.chi_tieu == "internet"]
     bo = phong_khong_cong_tong()
     tgt = tgt[~tgt.ma_doi_tuong.isin(bo)]
     if chi_phong is not None:
