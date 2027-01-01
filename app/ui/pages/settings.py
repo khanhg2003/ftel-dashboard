@@ -14,7 +14,10 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from flask_login import current_user
 from sqlalchemy import delete, select, text
 
+from app import bao_cao_ngay as bc
+from app import phong_online as po
 from app.auth import ghi_log
+from app.bo_nho import ghi
 from app.db import engine, session_scope
 from app.ingest.normalize import norm_text
 from app.mau_nhap import ap_dung_co_cau, mau_co_cau, xem_truoc_co_cau
@@ -193,7 +196,9 @@ def cac_tab(tab: str) -> list:
                        trai=[html.Div(id="st-target-tong", className="desc", style={"margin": 0})]),
                 html.Div(id="st-target-msg"),
                 _grid("st-target-grid", cao=460, getRowId="params.data.phong_code"),
-            ], title="Chỉ tiêu tháng", desc="Chỉ tiêu của từng phòng - dùng để tính tỷ lệ hoàn thành kế hoạch"),
+            ], title="Chỉ tiêu tháng", desc="Chỉ tiêu của từng phòng - dùng để tính tỷ lệ hoàn thành kế hoạch. "
+                    "Dòng IBB8 nằm trong IBB2, không cộng thêm vào tổng; bảng TV lấy IBB2 trừ IBB8. "
+                    "IBB8 để trống thì lấy tổng mục tiêu từng người."),
         ]),
 
         # ------------------------------------------------ tab Nhật ký
@@ -272,6 +277,15 @@ def _cocau_rows(thang: str):
     return cols, rows
 
 
+def _dong_ibb8(pv: pd.DataFrame, goc: dict) -> dict:
+    """Chỉ tiêu riêng của IBB8: phần nằm TRONG chỉ tiêu phòng gốc (không cộng thêm vào tổng). Dùng chung ô
+    với Báo cáo ngày của nhóm, bảng TV đọc đúng ô này."""
+    co = po.MA in pv.index and bc.CHI_TIEU_THANG in pv.columns and pd.notna(pv.at[po.MA, bc.CHI_TIEU_THANG])
+    return {"phong_code": po.MA, "phong": f"{po.TEN} (nằm trong {goc['phong']})", "bay": goc["bay"],
+            **dict.fromkeys(k for k, _ in CHI_TIEU),
+            "internet": float(pv.at[po.MA, bc.CHI_TIEU_THANG]) if co else None}
+
+
 def _target_rows(thang: str):
     df = pd.read_sql_query(text("""SELECT ma_doi_tuong, chi_tieu, gia_tri FROM target_monthly
                              WHERE thang = :t AND doi_tuong = 'PHONG'"""),
@@ -287,6 +301,8 @@ def _target_rows(thang: str):
                         if (not pv.empty and p["code"] in pv.index and key in pv.columns
                             and pd.notna(pv.at[p["code"], key])) else None)
         rows.append(row)
+        if p["code"] == po.phong_goc():
+            rows.append(_dong_ibb8(pv, row))
     cols = [{"field": "phong", "headerName": "Phòng", "pinned": "left", "minWidth": 180, "flex": 1.4},
             {"field": "bay", "headerName": "Bầy", "minWidth": 110, "flex": .9}]
     cols += [{"field": k, "headerName": t, "type": "numericColumn", "minWidth": 150, "flex": 1,
@@ -301,14 +317,19 @@ def _target_rows(thang: str):
     return cols, rows
 
 
+@ghi("so_lieu")      # để bảng TV và các báo cáo đọc chỉ tiêu mới ngay
 def _luu_target_rows(thang: str, rows: list[dict], ghi_chu: str, xoa_o_trong: bool = False) -> int:
     n = 0
     with session_scope() as s:
         for r in rows or []:
+            ibb8 = r["phong_code"] == po.MA
             for key, _ in CHI_TIEU:
+                if ibb8 and key != "internet":
+                    continue
                 val = r.get(key)
+                chi_tieu = bc.CHI_TIEU_THANG if ibb8 else key
                 dieu_kien = (Target.thang == thang, Target.doi_tuong == "PHONG",
-                             Target.ma_doi_tuong == r["phong_code"], Target.chi_tieu == key)
+                             Target.ma_doi_tuong == r["phong_code"], Target.chi_tieu == chi_tieu)
                 if val in (None, ""):
                     if xoa_o_trong:
                         s.execute(delete(Target).where(*dieu_kien))
@@ -319,7 +340,7 @@ def _luu_target_rows(thang: str, rows: list[dict], ghi_chu: str, xoa_o_trong: bo
                     continue
                 row = s.execute(select(Target).where(*dieu_kien)).scalars().first()
                 if row is None:
-                    row = Target(thang=thang, doi_tuong="PHONG", ma_doi_tuong=r["phong_code"], chi_tieu=key)
+                    row = Target(thang=thang, doi_tuong="PHONG", ma_doi_tuong=r["phong_code"], chi_tieu=chi_tieu)
                     s.add(row)
                 row.gia_tri = val
                 row.ghi_chu = ghi_chu
@@ -438,9 +459,10 @@ def register(app):
                     html.Span(f"Kỳ {_ten_ky(thang)} đang dùng cơ cấu mặc định", className="badge muted"))
         from app.overview import phong_khong_cong_tong
         bo = phong_khong_cong_tong()
-        co = sum(1 for r in t_rows if r.get("internet") is not None)
-        tong = sum(r.get("internet") or 0 for r in t_rows if r["phong_code"] not in bo)
-        t_tong = (f"Kỳ {_ten_ky(thang)} · {co}/{len(t_rows)} phòng có chỉ tiêu Internet · tổng chi nhánh "
+        phong = [r for r in t_rows if r["phong_code"] != po.MA]          # IBB8 đã nằm trong phòng gốc
+        co = sum(1 for r in phong if r.get("internet") is not None)
+        tong = sum(r.get("internet") or 0 for r in phong if r["phong_code"] not in bo)
+        t_tong = (f"Kỳ {_ten_ky(thang)} · {co}/{len(phong)} phòng có chỉ tiêu Internet · tổng chi nhánh "
                   f"{tong:,.0f}".replace(",", ".") + (" (không cộng ANCS, như Báo cáo Tổng)" if bo else ""))
         opts = bay_options()
         return (b_cols, b_rows, p_cols, p_rows, c_cols, c_rows, cc_badge, t_cols, t_rows, t_tong, opts, opts)
@@ -615,12 +637,13 @@ def register(app):
     @cb(Output("st-modal-target", "className"), Output("st-target-tieu-de", "children"),
         Output("st-target-dang-sua", "data"),
         *[Output(f"st-t-{ma}", "value") for ma, _ in CHI_TIEU], Output("st-t-mttn-o", "style"),
+        Output("st-t-camera-o", "style"), Output("st-t-ngay-o", "style"),
         Output("st-modal-target-msg", "children", allow_duplicate=True),
         Input("st-target-grid", "cellClicked"), Input("st-target-grid", "cellDoubleClicked"),
         Input("st-modal-target-dong", "n_clicks"), Input("st-modal-target-huy", "n_clicks"),
         Input("st-target-msg", "children"), State("st-thang", "value"), prevent_initial_call=True)
     def _mo_dong_target(bam, bam_dup, _d, _h, _m, thang):
-        giu = (no_update,) * (4 + len(CHI_TIEU))
+        giu = (no_update,) * (6 + len(CHI_TIEU))
         if ctx.triggered_id == "st-target-grid":
             code = dong_can_sua(bam, bam_dup)
             _, rows = _target_rows(thang)
@@ -629,7 +652,8 @@ def register(app):
                 return (no_update,) + giu
             from app import mttn
             return ("modal mo", f"Chỉ tiêu tháng {_ten_ky(thang)} · {r['phong']}", code,
-                    *[r.get(ma) for ma, _ in CHI_TIEU], {} if mttn.ap_dung(code) else AN, "")
+                    *[r.get(ma) for ma, _ in CHI_TIEU], {} if mttn.ap_dung(code) else AN,
+                    *[AN if code == po.MA else {}] * 2, "")
         return ("modal",) + giu
 
     @cb(Output("st-target-msg", "children"), Output("st-modal-target-msg", "children"),
@@ -645,7 +669,10 @@ def register(app):
             ghi_log("sao_chep_chi_tieu", f"{thang} <- {truoc}: {n}")
             return alert(f"Đã sao chép {n} giá trị chỉ tiêu từ kỳ {_ten_ky(truoc)}.", "ok"), no_update
         if ctx.triggered_id == "st-modal-target-ok":
-            if code not in {p["code"] for p in phong_order(thang)}:
+            ten_theo_ma = {p["code"]: p["ten"] for p in phong_order(thang)}
+            if po.phong_goc() in ten_theo_ma:
+                ten_theo_ma[po.MA] = po.TEN
+            if code not in ten_theo_ma:
                 return no_update, alert("Phòng này không còn trong danh mục.", "bad")
             d = {"phong_code": code}
             for (ma, ten), v in zip(CHI_TIEU, gia_tri):
@@ -655,7 +682,7 @@ def register(app):
                     return no_update, alert("Tỷ lệ MTTN là phần trăm, từ 0 đến 100 (VD 70).", "bad")
                 d[ma] = v
             _luu_target_rows(thang, [d], f"Cập nhật bởi {current_user.username}", xoa_o_trong=True)
-            ten_p = next(p["ten"] for p in phong_order(thang) if p["code"] == code)
+            ten_p = ten_theo_ma[code]
             ghi_log("luu_chi_tieu", f"{thang} {ten_p}: " + ", ".join(f"{ma}={d[ma]}" for ma, _ in CHI_TIEU))
             return alert(f"Đã lưu chỉ tiêu tháng {_ten_ky(thang)} của {ten_p}.", "ok"), ""
         return no_update, no_update

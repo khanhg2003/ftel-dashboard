@@ -1,9 +1,9 @@
-// Màn hình LED bảng thi đua: ba bảng trên một màn, nạp số mới mỗi 2 phút, định kỳ diễn lại hiệu ứng vào sân.
+// Màn hình LED bảng thi đua: ba bảng trên một màn, nạp số mới mỗi 10 giây, định kỳ diễn lại hiệu ứng vào sân.
 // Không dùng ?. / ?? để chạy được trên TV đời cũ. Địa chỉ: /tv/<mã>. Thêm ?nhe=1 cho TV yếu.
 // F, Enter hoặc bấm chuột = toàn màn hình; phím cách = diễn lại hiệu ứng.
 (function () {
   "use strict";
-  var NAP_MS = 120000, TAI_LAI_MS = 6 * 3600 * 1000;
+  var NAP_MS = 10000, TAI_LAI_MS = 6 * 3600 * 1000;
   var duongSo = window.location.pathname.replace(/\/+$/, "") + "/so";
   // Vị trí đo trên ảnh nền (sân khấu 1920x1080). y = tâm từng dòng, h = chiều cao dòng.
   // Cột: huy (huy hiệu), hang, v1 / v2 (vạch ngăn), ten → tenHet, so (tâm con số), mt (tâm mũi tên).

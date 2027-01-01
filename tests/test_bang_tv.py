@@ -95,3 +95,27 @@ def test_link_chi_xem_khong_can_dang_nhap_va_cap_moi_thi_link_cu_chet():
     moi = bang_tv.cap_link_moi("kiemthu")
     assert moi != ma
     assert khach.get(f"/tv/{ma}").status_code == 404 and khach.get(f"/tv/{moi}").status_code == 200
+
+
+def test_chi_tieu_ibb8_nhap_o_quan_tri_len_tv_ngay_va_khong_cong_them_vao_tong():
+    from app.ui.pages.settings import _luu_target_rows, _target_rows
+
+    def o(ma):
+        return next(r for r in _target_rows(THANG)[1] if r["phong_code"] == ma)["internet"]
+
+    def tv():
+        return {r["ten"]: r["mt"] for r in bang_tv._du_lieu_ngay(f"{THANG}-{NGAY:02d}", False)["phong"]}
+
+    cu, goc = o(po.MA), o("IBB2")
+    ibb2_tong, _ = overview.bang_tong_quan(THANG, NGAY)
+    try:
+        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": 40, "camera": 9}], "test", xoa_o_trong=True)
+        assert o(po.MA) == 40 and bc.muc_tieu_thang(THANG, [po.MA]) == 40
+        assert tv()["IBB8"] == 40 and tv()["IBB2"] == int(goc) - 40
+        sau, _ = overview.bang_tong_quan(THANG, NGAY)
+        assert sau.mt_internet.sum() == ibb2_tong.mt_internet.sum()
+        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": None}], "test", xoa_o_trong=True)
+        assert o(po.MA) is None
+    finally:
+        _luu_target_rows(THANG, [{"phong_code": po.MA, "internet": cu}], "test", xoa_o_trong=True)
+

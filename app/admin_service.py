@@ -161,36 +161,6 @@ def xoa_user(usernames: list[str], nguoi_thuc_hien: str) -> tuple[int, list[str]
     return n, bo_qua
 
 
-SO_NGAY_TU_XOA = 5  # Trưởng phòng không đăng nhập bao nhiêu ngày thì tự xoá
-
-
-def xoa_truong_phong_khong_dang_nhap() -> list[str]:
-    """Tự động xoá tài khoản Trưởng phòng không đăng nhập trong 5 ngày gần nhất.
-
-    Chỉ áp dụng cho role "phong" (Trưởng phòng). Tài khoản chưa từng đăng nhập
-    (last_login IS NULL) thì tính từ lúc tạo tài khoản (created_at).
-    """
-    han = utc_bay_gio() - timedelta(days=SO_NGAY_TU_XOA)
-    da_xoa: list[str] = []
-    with session_scope() as s:
-        tat_ca = s.execute(
-            select(User).where(User.role == "phong", User.active.is_(True))
-        ).scalars().all()
-        for u in tat_ca:
-            # Nếu chưa đăng nhập thì tính từ lúc tạo tài khoản
-            moc_thoi_gian = u.last_login or u.created_at
-            if moc_thoi_gian and moc_thoi_gian < han:
-                da_xoa.append(u.username)
-                s.delete(u)
-        if da_xoa:
-            s.add(AuditLog(
-                username="hệ thống",
-                action="tu_xoa_tp_khong_login",
-                detail=f"{len(da_xoa)} tài khoản: {', '.join(da_xoa)}",
-            ))
-    return da_xoa
-
-
 def lay_user(username: str) -> dict | None:
     """Thông tin một tài khoản để điền sẵn vào hộp thoại Sửa."""
     df = danh_sach_user()
